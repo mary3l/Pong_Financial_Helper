@@ -129,8 +129,11 @@ export type Transaction = {
 
 export type RecurringItem = {
   id: string;
-  /** "bill" is any recurring expense; "income" any recurring income besides payday. */
-  kind: "payday" | "bill" | "income";
+  /**
+   * "bill" is any recurring expense; "income" any recurring income besides
+   * payday; "saving" a set amount into a savings wallet every payday (0032).
+   */
+  kind: "payday" | "bill" | "income" | "saving";
   name: string;
   amount: number | null;
   amountVaries: boolean;
@@ -150,6 +153,8 @@ export type RecurringItem = {
   amounts: (number | null)[] | null;
   /** Daily payday: the weekdays you're paid (migration 0023). Null: every day. */
   weekdays: number[] | null;
+  /** A payday saving: the savings wallet it goes into (migration 0032). */
+  toAccountId: string | null;
 };
 
 export type BillPayment = {
@@ -385,6 +390,8 @@ type RecurringRow = {
   pay_amounts?: (number | string | null)[] | null;
   /** Missing until migration 0023. */
   pay_weekdays?: number[] | null;
+  /** Missing until migration 0032. */
+  to_account_id?: string | null;
 };
 
 export async function getRecurringItems(): Promise<RecurringItem[]> {
@@ -411,7 +418,18 @@ export async function getRecurringItems(): Promise<RecurringItem[]> {
       ? r.pay_amounts.map((a) => (a === null ? null : Number(a)))
       : null,
     weekdays: r.pay_weekdays?.length ? r.pay_weekdays.map(Number) : null,
+    toAccountId: r.to_account_id ?? null,
   }));
+}
+
+/**
+ * Payday savings go into a wallet you still use: an archived one's is left
+ * out until you restore it (getAccounts leaves archived wallets out).
+ */
+function activeSavings(recurring: RecurringItem[], accounts: { id: string }[]) {
+  return recurring.filter(
+    (r) => r.kind !== "saving" || accounts.some((a) => a.id === r.toAccountId),
+  );
 }
 
 /** Bill payments for scheduled dates on or after `from`. */
@@ -1105,7 +1123,7 @@ export async function getBnplCap(
 
 /** Everything the forecast, Safe to spend and Due soon work from. */
 export async function getPlanInputs(today: string, days: number): Promise<PlanInputs> {
-  const [accounts, recurring, billPayments, planned, plans, people] = await Promise.all([
+  const [accounts, allRecurring, billPayments, planned, plans, people] = await Promise.all([
     getAccounts(),
     getRecurringItems(),
     getBillPayments(addDays(today, -LATE_BILL_DAYS)),
@@ -1113,6 +1131,7 @@ export async function getPlanInputs(today: string, days: number): Promise<PlanIn
     getInstallmentPlans(),
     getPeople(),
   ]);
+  const recurring = activeSavings(allRecurring, accounts);
   // Someone else's plan on your credit line never touches your wallets, and a
   // salary loan comes off your payday instead (it's already lower).
   const installments = installmentInputs(plans.filter((p) => !p.personId && p.payBy !== "salary"));
@@ -1271,13 +1290,14 @@ async function withPaidDates(items: ForecastItem[]): Promise<ForecastItem[]> {
 
 /** Plan › Scheduled: every recurring and planned item, and what's coming. */
 export async function getScheduled(today: string) {
-  const [accounts, recurring, billPayments, planned, plans] = await Promise.all([
+  const [accounts, allRecurring, billPayments, planned, plans] = await Promise.all([
     getAccounts(),
     getRecurringItems(),
     getBillPayments(addDays(today, -LATE_BILL_DAYS)),
     getPlannedExpenses(today),
     getInstallmentPlans(),
   ]);
+  const recurring = activeSavings(allRecurring, accounts);
   // 45 days covers the next occurrence of every schedule.
   const until = addDays(today, 45);
   const paydayAmounts = await payrollAmounts(recurring, today, until, salaryLoansOf(plans));

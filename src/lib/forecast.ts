@@ -71,7 +71,8 @@ export type PayBreakdown = {
 export type ScheduleInputs = {
   recurring: (Schedule & {
     id: string;
-    kind: "payday" | "bill" | "income";
+    /** saving: moved into the savings wallet in `toAccountId` on every payday (0032). */
+    kind: "payday" | "bill" | "income" | "saving";
     name: string;
     amount: number | null;
     amountVaries: boolean;
@@ -82,6 +83,8 @@ export type ScheduleInputs = {
     startsOn?: string | null;
     /** Set when the payroll calculator manages it. */
     payrollKey?: string | null;
+    /** A payday saving: the savings wallet it goes into. */
+    toAccountId?: string | null;
   })[];
   billPayments: { recurringItemId: string; dueOn: string; transactionId: string }[];
   planned: {
@@ -131,7 +134,7 @@ export type ScheduleInputs = {
 
 /** The category a recurring item logs under when it has none saved. */
 export function recurringCategory(r: {
-  kind: "payday" | "bill" | "income";
+  kind: "payday" | "bill" | "income" | "saving";
   category: string | null;
 }): string {
   if (r.category) return r.category;
@@ -157,9 +160,14 @@ export function scheduledItems(
     billPayments.map((p) => [`${p.recurringItemId}|${p.dueOn}`, p.transactionId]),
   );
   const items: ForecastItem[] = [];
+  const payday = recurring.find((r) => r.kind === "payday");
 
   for (const r of recurring) {
     const end = r.endsOn && r.endsOn < until ? addDays(r.endsOn, 1) : until;
+    if (r.kind === "saving") {
+      if (payday) items.push(...savingItems(r, payday, logged, from, end));
+      continue;
+    }
     if (r.kind === "bill" && r.startsOn) {
       const lookBack = addDays(from, -LATE_BILL_DAYS);
       const since = r.startsOn > lookBack ? r.startsOn : lookBack;
@@ -264,6 +272,43 @@ export function scheduledItems(
   return sortItems(items);
 }
 
+/**
+ * A payday saving (pay yourself first): money out on every one of your
+ * paydays, whatever they are now, into its savings wallet. It counts as a
+ * bill does (held back from Safe to spend, late until it's set aside) but
+ * Set aside logs a transfer. Never before the day it was added.
+ */
+function savingItems(
+  r: ScheduleInputs["recurring"][number],
+  payday: Schedule,
+  logged: Map<string, string>,
+  from: string,
+  end: string,
+): ForecastItem[] {
+  const lookBack = addDays(from, -LATE_BILL_DAYS);
+  const since = r.startsOn && r.startsOn > lookBack ? r.startsOn : lookBack;
+  const dates = [
+    ...occurrences(payday, since, end < from ? end : from).filter(
+      (d) => !logged.has(`${r.id}|${d}`),
+    ),
+    ...occurrences(payday, r.startsOn && r.startsOn > from ? r.startsOn : from, end),
+  ];
+  return dates.map((date) => ({
+    key: `saving|${r.id}|${date}`,
+    kind: "bill",
+    flow: "out",
+    id: r.id,
+    name: r.name,
+    amount: r.amount,
+    dueOn: date,
+    accountId: r.accountId,
+    category: null,
+    estimate: false,
+    transactionId: logged.get(`${r.id}|${date}`) ?? null,
+    setAsideTo: r.toAccountId ?? null,
+  }));
+}
+
 export function sortItems(items: ForecastItem[]): ForecastItem[] {
   return items.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name));
 }
@@ -292,7 +337,9 @@ export function isOwed(item: ForecastItem): boolean {
 }
 
 /** "Bill", "Planned income", … for lists. */
-export function itemLabel(item: Pick<ForecastItem, "kind" | "flow">): string {
+export function itemLabel(item: Pick<ForecastItem, "kind" | "flow" | "setAsideTo">): string {
+  // Moved into savings (a payday saving or a plan's set-aside): not a bill.
+  if (item.setAsideTo !== undefined) return "Savings";
   switch (item.kind) {
     case "payday":
       return "Pay";

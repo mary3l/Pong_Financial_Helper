@@ -93,9 +93,10 @@ export async function logRecurring(
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
 
+  // "*": to_account_id is a later migration (0032).
   const { data: item } = await supabase
     .from("recurring_items")
-    .select("kind, name, amount, account_id, category")
+    .select("*")
     .eq("id", recurringItemId)
     .maybeSingle();
   if (!item) return { error: "Couldn't find that item." };
@@ -117,13 +118,24 @@ export async function logRecurring(
     if (paid.error) return paid;
   }
 
-  const txnId = await logTransaction(supabase, {
-    type: item.kind === "bill" ? "expense" : "income",
-    amount: roundCents((amount !== undefined ? amount : Number(item.amount)) + fromLoans),
-    accountId,
-    category: recurringCategory(item),
-    note: item.kind === "payday" ? "Payday" : item.name,
-  });
+  // A payday saving moves money into savings: a transfer, never spending.
+  const saving = item.kind === "saving";
+  if (saving && item.to_account_id === accountId)
+    return { error: "Pick a wallet to move it from, not the savings wallet itself." };
+  const txnId = saving
+    ? await logSetAside(supabase, {
+        amount: roundCents(amount !== undefined ? amount : Number(item.amount)),
+        accountId,
+        toAccountId: item.to_account_id,
+        note: item.name,
+      })
+    : await logTransaction(supabase, {
+        type: item.kind === "bill" ? "expense" : "income",
+        amount: roundCents((amount !== undefined ? amount : Number(item.amount)) + fromLoans),
+        accountId,
+        category: recurringCategory(item),
+        note: item.kind === "payday" ? "Payday" : item.name,
+      });
   if (!txnId) {
     for (const p of loans) await undoInstallment(p.id);
     return FAILED;

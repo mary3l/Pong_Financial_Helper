@@ -773,6 +773,36 @@ Then, in [Check access and connections](#check-access-and-connections):
 
 ---
 
+## Step 32 · Save every payday
+
+File: `migrations/0032_payday_savings.sql`
+
+- `recurring_items.kind` can be `saving`: a set amount you move into a savings wallet on every
+  payday ("pay yourself first"). It falls on your payday's dates, and Safe to spend holds it back
+  from the day your pay lands.
+- `recurring_items.to_account_id`: the savings wallet it goes into. Set aside logs a transfer into
+  it, never spending. One payday saving per wallet.
+
+Until you run this, Money › Savings says to run this step before you can save every payday.
+Everything else works as before.
+
+**Check**
+
+```sql
+select exists (select 1 from information_schema.columns
+               where table_name = 'recurring_items' and column_name = 'to_account_id');
+```
+
+Expect `true`.
+
+Then, in [Check access and connections](#check-access-and-connections):
+
+- The CRUD check shows `recurring_items` with every column `true`.
+- The connections check lists `recurring_items_to_account_fkey`:
+  `recurring_items (to_account_id, user_id) → accounts (id, user_id)`, on delete `cascade`.
+
+---
+
 ## Check access and connections
 
 Two read-only checks you can run any time. They only look; they change nothing.
@@ -919,7 +949,9 @@ select
   exists (select 1 from information_schema.columns
           where table_name = 'planned_expenses' and column_name = 'wish_id') as step_30,
   exists (select 1 from information_schema.columns
-          where table_name = 'planned_expenses' and column_name = 'to_account_id') as step_31;
+          where table_name = 'planned_expenses' and column_name = 'to_account_id') as step_31,
+  exists (select 1 from information_schema.columns
+          where table_name = 'recurring_items' and column_name = 'to_account_id') as step_32;
 ```
 
 The first `false` is the step to run next.
