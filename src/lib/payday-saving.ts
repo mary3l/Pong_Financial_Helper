@@ -1,7 +1,8 @@
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
 import type { ForecastItem } from "@/lib/forecast";
 import { tidy } from "@/lib/insights";
 import { INTEREST_TAX, roundCents, type InterestPayout } from "@/lib/money";
+import { buildPaymentPlan } from "@/lib/payment-plan";
 import type { Schedule } from "@/lib/schedule";
 
 // Pay yourself first (migration 0032): a set amount into a savings wallet on
@@ -70,41 +71,109 @@ export function byEarnings<
     .sort((a, b) => (b.perYear ?? -1) - (a.perYear ?? -1));
 }
 
-/** Your next pay period: from the next payday up to the day before the one after. */
-export type PeriodBudget = {
-  from: string;
-  to: string;
-  days: number;
-  /** The next payday's pay, as Coming up shows it; null with no amount saved. */
-  pay: number | null;
-  /** Money out due in the period that isn't saving: bills, plans, installments, utang. */
-  bills: number;
-  /** Money into savings in the period: payday savings by id, and plans' set-asides. */
-  savings: { id: string; amount: number }[];
-};
+/** How far ahead "you can spare" looks: a couple of months of paydays. */
+export const SPARE_DAYS = 60;
 
 /**
- * What your next pay period has to cover, from the forecast `items` and the
- * next two `paydays` (dates the payday falls on). Null with fewer than two.
+ * Your forecast with this payday saving at `amount` on each of `paydays`,
+ * in place of what it's saved as now (`savingId`, when editing one).
  */
-export function periodBudget(items: ForecastItem[], paydays: string[]): PeriodBudget | null {
-  const [from, until] = paydays;
-  if (!from || !until) return null;
-  const inPeriod = items.filter(
-    (i) => !i.transactionId && i.dueOn >= from && i.dueOn < until && i.flow === "out",
+export function withSaving(
+  items: ForecastItem[],
+  paydays: string[],
+  amount: number,
+  savingId: string | null,
+): ForecastItem[] {
+  const others = items.filter(
+    (i) => !(savingId && i.id === savingId && i.key.startsWith("saving|")),
   );
-  const pay = items.find((i) => i.kind === "payday" && (i.scheduledOn ?? i.dueOn) === from);
-  const sum = (list: ForecastItem[]) => roundCents(list.reduce((a, i) => a + (i.amount ?? 0), 0));
+  if (!(amount > 0)) return others;
+  return [
+    ...others,
+    ...paydays.map((dueOn): ForecastItem => ({
+      key: `saving|new|${dueOn}`,
+      kind: "bill",
+      flow: "out",
+      id: "new",
+      name: "Saving",
+      amount,
+      dueOn,
+      accountId: null,
+      category: null,
+      estimate: false,
+      transactionId: null,
+      setAsideTo: null,
+    })),
+  ];
+}
+
+/**
+ * Your daily spending money with this saving, as Home works it out
+ * (buildPaymentPlan): from what's in your spending wallets now, every bill,
+ * payment and payday ahead, and your other savings. `perDay` is from your
+ * next payday on, when a saving starts coming out (the plan's amounts only
+ * go up, so that's the lowest from then); `now` is today's.
+ */
+export function dailyWithSaving({
+  start,
+  items,
+  today,
+  paydays,
+  amount,
+  savingId,
+}: {
+  start: number;
+  items: ForecastItem[];
+  today: string;
+  paydays: string[];
+  amount: number;
+  savingId: string | null;
+}): { perDay: number; now: number; from: string; short: boolean } {
+  const plan = buildPaymentPlan({
+    start,
+    items: withSaving(items, paydays, amount, savingId),
+    today,
+    days: SPARE_DAYS,
+  });
+  const from = paydays[0] ?? today;
+  const after = plan.segments.find((s) => from >= s.from && from < s.until) ?? plan.segments.at(-1);
   return {
+    perDay: Math.max(0, Math.floor(after?.perDay ?? plan.perDay)),
+    now: Math.max(0, Math.floor(plan.perDay)),
     from,
-    to: addDays(until, -1),
-    days: daysBetween(from, until),
-    pay: pay?.amount ?? null,
-    bills: sum(inPeriod.filter((i) => i.setAsideTo === undefined)),
-    savings: inPeriod
-      .filter((i) => i.setAsideTo !== undefined)
-      .map((i) => ({ id: i.id, amount: i.amount ?? 0 })),
+    short: plan.short,
   };
+}
+
+/**
+ * The most you can save every payday from what you really have: the largest
+ * amount, in ₱50 steps, that leaves what you usually spend a day from your
+ * next payday on, without cutting what you have to spend until then. 0 when
+ * even saving nothing doesn't leave that.
+ */
+export function spareEachPayday(args: {
+  start: number;
+  items: ForecastItem[];
+  today: string;
+  paydays: string[];
+  usualPerDay: number;
+  savingId: string | null;
+}): number {
+  if (!args.paydays.length) return 0;
+  const none = dailyWithSaving({ ...args, amount: 0 });
+  const fits = (amount: number) => {
+    const d = dailyWithSaving({ ...args, amount });
+    return !d.short && d.now >= none.now && d.perDay >= args.usualPerDay;
+  };
+  if (!fits(0)) return 0;
+  let lo = 0;
+  let hi = Math.ceil(Math.max(args.start, 0) / 50) + 4000;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (fits(mid * 50)) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo * 50;
 }
 
 /**

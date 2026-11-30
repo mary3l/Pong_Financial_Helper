@@ -11,7 +11,7 @@ import { addDays, today as getToday } from "@/lib/dates";
 import { getUsdRate } from "@/lib/fx";
 import { formatPeso, isSpendable, pesoTotal, pesoWalletsOnly, roundCents } from "@/lib/money";
 import { isSpending } from "@/lib/insights";
-import { goalPerPayday, paydaysPerYear, periodBudget } from "@/lib/payday-saving";
+import { SPARE_DAYS, goalPerPayday, paydaysPerYear } from "@/lib/payday-saving";
 import { occurrences } from "@/lib/schedule";
 import { MoneyTabs } from "../money-tabs";
 import { WalletManager } from "../wallet-manager";
@@ -56,8 +56,8 @@ async function Savings() {
   const spending = accounts.filter(
     (a) => !a.archived && isSpendable(a.type) && !isSavingsWallet(a) && a.currency !== "USD",
   );
-  const paydays = payday ? occurrences(payday, today, addDays(today, 70)) : [];
-  const budget = periodBudget(plan.items, paydays);
+  // Where a payday saving falls in the plan "you can spare" is worked out from.
+  const paydays = payday ? occurrences(payday, today, addDays(today, SPARE_DAYS)) : [];
   // What you usually spend a day: the last 30 days from peso wallets, as Insights counts it.
   const usualPerDay = roundCents(
     pesoWalletsOnly(lately, accounts)
@@ -93,7 +93,9 @@ async function Savings() {
               amount: r.amount!,
             }))}
           into={into}
-          budget={budget}
+          start={plan.inWallets}
+          items={plan.items}
+          paydays={paydays}
           usualPerDay={usualPerDay}
           goals={goals}
           from={spending}

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ForecastItem } from "@/lib/forecast";
 import {
   byEarnings,
+  dailyWithSaving,
   goalPerPayday,
   paydaysPerYear,
-  periodBudget,
+  spareEachPayday,
   yearlyInterestOn,
 } from "@/lib/payday-saving";
 
@@ -55,46 +56,60 @@ describe("byEarnings", () => {
   });
 });
 
-describe("periodBudget", () => {
+describe("what you can spare each payday, from what you really have", () => {
+  const TODAY = "2026-12-10";
   const item = (patch: Partial<ForecastItem>): ForecastItem => ({
-    key: Math.random().toString(),
+    key: `${patch.kind ?? "bill"}|${patch.id ?? "x"}|${patch.dueOn}`,
     kind: "bill",
     flow: "out",
     id: "x",
     name: "x",
     amount: 0,
-    dueOn: "2026-12-15",
+    dueOn: TODAY,
     accountId: null,
     category: null,
     estimate: false,
     transactionId: null,
     ...patch,
   });
+  const paydays = ["2026-12-15", "2026-12-30", "2027-01-15", "2027-01-30"];
   const items = [
-    item({ kind: "payday", flow: "in", amount: 18000, dueOn: "2026-12-15" }),
-    item({ amount: 3000, dueOn: "2026-12-20" }),
-    item({ amount: 2000, dueOn: "2026-12-29" }),
-    // Paid already, or in the next period: not counted.
-    item({ amount: 999, dueOn: "2026-12-16", transactionId: "t1" }),
-    item({ amount: 999, dueOn: "2026-12-30" }),
-    item({ id: "sv", amount: 1000, dueOn: "2026-12-15", setAsideTo: "gotyme" }),
-    item({ kind: "payday", flow: "in", amount: 18000, dueOn: "2026-12-30" }),
+    ...paydays.map((d) => item({ kind: "payday", flow: "in", id: "pay", amount: 18000, dueOn: d })),
+    item({ id: "rent", amount: 6000, dueOn: "2026-12-20" }),
+    item({ id: "rent", amount: 6000, dueOn: "2027-01-20" }),
   ];
+  const base = { start: 3000, items, today: TODAY, paydays, usualPerDay: 450, savingId: null };
 
-  it("counts the next period's pay, bills and savings, from payday to the day before the next", () => {
-    expect(periodBudget(items, ["2026-12-15", "2026-12-30"])).toEqual({
-      from: "2026-12-15",
-      to: "2026-12-29",
-      days: 15,
-      pay: 18000,
-      bills: 5000,
-      savings: [{ id: "sv", amount: 1000 }],
-    });
+  it("is the most you can save and still have what you usually spend a day", () => {
+    const spare = spareEachPayday(base);
+    expect(spare).toBeGreaterThan(0);
+    expect(spare % 50).toBe(0);
+    expect(dailyWithSaving({ ...base, amount: spare }).perDay).toBeGreaterThanOrEqual(450);
+    expect(dailyWithSaving({ ...base, amount: spare + 50 }).perDay).toBeLessThan(450);
+    // ₱3,000 until Dec 15 is tight, but the saving comes out of the next pay and never cuts it.
+    expect(dailyWithSaving({ ...base, amount: spare }).now).toBe(
+      dailyWithSaving({ ...base, amount: 0 }).now,
+    );
   });
 
-  it("needs two paydays, and has no pay when it isn't saved", () => {
-    expect(periodBudget(items, ["2026-12-15"])).toBeNull();
-    expect(periodBudget([], ["2026-12-04", "2026-12-11"])).toMatchObject({ days: 7, pay: null });
+  it("is 0 when your spending money is already short, whatever your pay", () => {
+    // ₱20,000 of bills before payday with ₱3,000 in your wallets.
+    const short = [...items, item({ id: "tuition", amount: 20000, dueOn: "2026-12-12" })];
+    expect(spareEachPayday({ ...base, items: short })).toBe(0);
+    expect(dailyWithSaving({ ...base, items: short, amount: 0 }).short).toBe(true);
+    // Or when you usually spend more than the plan gives you.
+    expect(spareEachPayday({ ...base, usualPerDay: 5000 })).toBe(0);
+    expect(spareEachPayday({ ...base, paydays: [] })).toBe(0);
+  });
+
+  it("counts your other savings, and not the one you're changing", () => {
+    const saving = paydays.map((d) =>
+      item({ key: `saving|sv|${d}`, id: "sv", amount: 2000, dueOn: d, setAsideTo: "gotyme" }),
+    );
+    const spare = spareEachPayday(base);
+    const withOther = [...items, ...saving];
+    expect(spareEachPayday({ ...base, items: withOther })).toBe(spare - 2000);
+    expect(spareEachPayday({ ...base, items: withOther, savingId: "sv" })).toBe(spare);
   });
 });
 
