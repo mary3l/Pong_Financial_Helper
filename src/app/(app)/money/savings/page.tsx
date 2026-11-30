@@ -6,7 +6,7 @@ import { getUsdRate } from "@/lib/fx";
 import { formatPeso, isSpendable, pesoTotal } from "@/lib/money";
 import { MoneyTabs } from "../money-tabs";
 import { WalletManager } from "../wallet-manager";
-import { isSavingsWallet, walletInterest } from "../wallet-totals";
+import { isSavingsWallet, walletInterest } from "@/lib/wallet-interest";
 
 export const metadata = { title: "Savings · Money · Pong Money" };
 

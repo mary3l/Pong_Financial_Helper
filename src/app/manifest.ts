@@ -27,6 +27,12 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
+        name: "Move to savings",
+        short_name: "Savings",
+        url: "/add?type=savings",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
         name: "Grocery mode",
         short_name: "Grocery",
         url: "/grocery",
