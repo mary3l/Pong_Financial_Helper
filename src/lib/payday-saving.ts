@@ -1,4 +1,3 @@
-import { addDays } from "@/lib/dates";
 import type { ForecastItem } from "@/lib/forecast";
 import { tidy } from "@/lib/insights";
 import { INTEREST_TAX, roundCents, type InterestPayout } from "@/lib/money";
