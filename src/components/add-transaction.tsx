@@ -1,7 +1,8 @@
-import { TransactionForm, type Prefill } from "@/components/transaction-form";
+import { TransactionForm, type InterestToLog, type Prefill } from "@/components/transaction-form";
 import { isCategoryFor, type UserCategory } from "@/lib/categories";
 import {
   getAccounts,
+  getLastInterest,
   getPeopleToPick,
   getSubcategories,
   getUserCategories,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { parseAmount } from "@/lib/money";
+import { interestToLog, walletInterest } from "@/lib/wallet-interest";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -20,6 +22,11 @@ function startLendFrom(params: Params) {
     direction: params.direction === "borrow" ? ("borrow" as const) : ("lend" as const),
     personId: typeof params.person === "string" ? params.person : null,
   };
+}
+
+/** `?type=savings` and `?type=interest` open Add on those shortcuts. */
+function startKindFrom(params: Params) {
+  return params.type === "savings" || params.type === "interest" ? params.type : undefined;
 }
 
 /**
@@ -67,26 +74,46 @@ export async function AddTransaction({
   mode: "modal" | "page";
   searchParams?: Promise<Params>;
 }) {
-  const [accounts, recent, people, subcategories, customCategories, params] = await Promise.all([
-    getAccounts(),
-    getTransactions({ limit: 60 }),
-    getPeopleToPick(),
-    getSubcategories(),
-    getUserCategories(),
-    searchParams ?? Promise.resolve<Params>({}),
-  ]);
+  const [accounts, recent, people, subcategories, customCategories, params, lastInterest] =
+    await Promise.all([
+      getAccounts(),
+      getTransactions({ limit: 60 }),
+      getPeopleToPick(),
+      getSubcategories(),
+      getUserCategories(),
+      searchParams ?? Promise.resolve<Params>({}),
+      getLastInterest(),
+    ]);
   const templates = templatesFrom(recent, new Set(accounts.map((a) => a.id)));
+  // Add › Interest: each wallet with a rate, filled in as Money's "+ Add interest" is.
+  const day = today();
+  const { accrued } = walletInterest(accounts, lastInterest, day);
+  const interest: Record<string, InterestToLog> = Object.fromEntries(
+    Object.entries(accrued).map(([id, estimate]) => [
+      id,
+      {
+        estimate,
+        toLog: interestToLog(
+          accounts.find((a) => a.id === id)!,
+          estimate,
+          day,
+        ),
+      },
+    ]),
+  );
 
   return (
     <TransactionForm
       accounts={accounts}
       templates={templates}
-      today={today()}
+      today={day}
       mode={mode}
       prefill={prefillFrom(params, customCategories)}
       people={people}
       startSplit={params.split === "1"}
       startLend={startLendFrom(params)}
+      startKind={startKindFrom(params)}
+      interest={interest}
       subcategories={subcategories}
       customCategories={customCategories}
     />

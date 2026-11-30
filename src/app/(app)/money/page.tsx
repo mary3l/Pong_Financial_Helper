@@ -20,7 +20,7 @@ import { dueDate, isOverdue, type Person } from "@/lib/people";
 import { payPerMonth as monthlyPay } from "@/lib/schedule";
 import { MoneyTabs } from "./money-tabs";
 import { WalletManager } from "./wallet-manager";
-import { isSavingsWallet, walletInterest } from "./wallet-totals";
+import { isSavingsWallet, walletInterest } from "@/lib/wallet-interest";
 
 export const metadata = { title: "Money · Pong Money" };
 

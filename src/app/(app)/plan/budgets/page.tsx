@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { categoryInfo } from "@/lib/categories";
-import { getBudgets, getTransactions, getUserCategories } from "@/lib/data";
+import { getAccounts, getBudgets, getTransactions, getUserCategories } from "@/lib/data";
 import {
   daysBetween,
   formatPeriod,
@@ -9,7 +9,7 @@ import {
   periodContaining,
   today as getToday,
 } from "@/lib/dates";
-import { formatPeso, roundCents } from "@/lib/money";
+import { formatPeso, pesoWalletsOnly, roundCents } from "@/lib/money";
 import { PlanTabs, SegmentLinks } from "../plan-tabs";
 import { BudgetManager, type BudgetRow } from "./budget-manager";
 
@@ -38,13 +38,15 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
   const period = view === "month" ? monthContaining(today) : periodContaining(today);
   const times = view === "month" ? 2 : 1;
 
-  const [budgets, transactions, custom] = await Promise.all([
+  const [budgets, transactions, custom, accounts] = await Promise.all([
     getBudgets(),
     getTransactions({ from: period.start, to: period.end }),
     getUserCategories(),
+    getAccounts({ includeArchived: true }),
   ]);
   const spent = new Map<string, number>();
-  for (const t of transactions) {
+  // Budgets are in pesos: dollar wallets are left out, not converted.
+  for (const t of pesoWalletsOnly(transactions, accounts)) {
     if (t.type !== "expense" || t.category === "adjustment") continue;
     const key = t.category ?? "other";
     spent.set(key, roundCents((spent.get(key) ?? 0) + t.amount));

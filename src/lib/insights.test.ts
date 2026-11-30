@@ -196,6 +196,60 @@ describe("suggestions", () => {
     });
     expect(out).toEqual([]);
   });
+
+  describe("leaves out ideas a running goal covers", () => {
+    // Fun went from ₱800 a kinsenas to ₱1,800: a "back to usual" for all of Fun.
+    const txns = [
+      txn("2026-10-02", 800, "fun"),
+      txn("2026-10-17", 800, "fun"),
+      txn("2026-11-02", 800, "fun"),
+      txn("2026-11-17", 1800, "fun"),
+    ];
+    const trends = categoryTrends(txns, periods);
+    const base = {
+      trends,
+      summary: summarize(trends, 1),
+      frequent: [
+        { key: "food", sub: "Wants", count: 16, average: 75, total: 1200 },
+        { key: "food", sub: "Needs", count: 16, average: 80, total: 1280 },
+      ],
+      windowDays: 28,
+      budgeted: new Set(["fun"]),
+      kinsenasUsual: new Map([["fun", 800]]),
+      today: "2026-11-30",
+    };
+    type G = { category: string; subcategory: string | null; endsOn: string };
+    const ideas = (goals: G[]) =>
+      suggestions({ ...base, goals }).map(
+        (s) => `${s.kind}:${s.key}:${"sub" in s ? (s.sub ?? "") : ""}`,
+      );
+    const all = ["usual:fun:", "fewer:food:Needs", "fewer:food:Wants"];
+
+    it("with no goals, shows them all", () => {
+      expect(ideas([])).toEqual(all);
+    });
+
+    it("a goal on one subcategory hides only that one, ignoring capitals", () => {
+      const goal = { category: "food", subcategory: "wants", endsOn: "2026-12-23" };
+      expect(ideas([goal])).toEqual(["usual:fun:", "fewer:food:Needs"]);
+    });
+
+    it("a goal on the whole category hides every idea for it", () => {
+      const goal = { category: "food", subcategory: null, endsOn: "2026-12-23" };
+      expect(ideas([goal])).toEqual(["usual:fun:"]);
+    });
+
+    it("a goal on a subcategory keeps the idea for the whole category", () => {
+      const goal = { category: "fun", subcategory: "Movies", endsOn: "2026-12-23" };
+      expect(ideas([goal])).toEqual(all);
+    });
+
+    it("an ended goal hides nothing; one ending today still runs", () => {
+      const goal = { category: "food", subcategory: null, endsOn: "2026-11-29" };
+      expect(ideas([goal])).toEqual(all);
+      expect(ideas([{ ...goal, endsOn: "2026-11-30" }])).toEqual(["usual:fun:"]);
+    });
+  });
 });
 
 describe("budgetPace", () => {

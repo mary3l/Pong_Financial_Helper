@@ -425,6 +425,18 @@ export function balanceEffect(
  * Income and expenses on dollar wallets turned into pesos at each wallet's
  * rate, so totals like Activity's money in add up in one currency.
  */
+/**
+ * Only what was spent from peso wallets. Goals and budgets are in pesos and
+ * leave dollar wallets out rather than convert them.
+ */
+export function pesoWalletsOnly<T extends { accountId: string }>(
+  txns: T[],
+  accounts: { id: string; currency?: Currency }[],
+): T[] {
+  const usd = new Set(accounts.filter((a) => a.currency === "USD").map((a) => a.id));
+  return usd.size ? txns.filter((t) => !usd.has(t.accountId)) : txns;
+}
+
 export function inPesos<T extends { type: TransactionType; amount: number; accountId: string }>(
   txns: T[],
   accounts: { id: string; currency?: Currency; fxRate?: number | null }[],

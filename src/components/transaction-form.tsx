@@ -42,6 +42,7 @@ import {
 } from "@/lib/categories";
 import type { Account, Template, Transaction } from "@/lib/data";
 import { clockOf, formatRelativeDay, formatShortDay, isValidDate } from "@/lib/dates";
+import { headsUpLine, type HeadsUp } from "@/lib/heads-up";
 import { bnplFee, bnplFirstDue, buildSchedule } from "@/lib/installments";
 import {
   balanceEffect,
@@ -53,23 +54,101 @@ import {
   paysInPesos,
   roundCents,
   type Currency,
+  type InterestEstimate,
   type TransactionType,
 } from "@/lib/money";
+import { isSavingsWallet } from "@/lib/wallet-interest";
 import { equalShares, resolveWho } from "@/lib/people";
 
 // Design canvas 2.2 (phone) and "Web · Add expense modal" (desktop).
 // One form for adding and editing expenses, income and transfers, and for
 // logging a lend or borrow (utang / pautang) with the keypad.
 
-/** What Add is logging: a transaction type, or a lend or borrow with someone. */
-type FormKind = TransactionType | "lend";
+/**
+ * What Add is logging: a transaction type, a lend or borrow with someone, or
+ * a shortcut: Savings (a transfer into a savings wallet) or Interest (income
+ * on a wallet that earns it, filled in with Pong's estimate).
+ */
+type FormKind = TransactionType | "lend" | "savings" | "interest";
+type Shortcut = "savings" | "interest";
 
 const KINDS: { value: FormKind; label: string }[] = [
   { value: "expense", label: "Expense" },
   { value: "income", label: "Income" },
   { value: "transfer", label: "Transfer" },
   { value: "lend", label: "Lend/Borrow" },
+  { value: "savings", label: "Savings" },
+  { value: "interest", label: "Interest" },
 ];
+
+/** A wallet's interest for Add › Interest: Pong's estimate and what to log. */
+export type InterestToLog = {
+  estimate: InterestEstimate;
+  toLog: { on: string; amount: number } | null;
+};
+
+/** Savings moves money from your spending wallets into your savings ones. */
+const savingsFrom = (accounts: Account[]) =>
+  accounts.filter((a) => isSpendable(a.type) && !isSavingsWallet(a));
+const savingsTo = (accounts: Account[]) =>
+  accounts.filter((a) => isSpendable(a.type) && isSavingsWallet(a));
+
+/** Interest's amount and date for a wallet: what Pong would log, or blank. */
+function interestFill(i: InterestToLog | undefined, today: string) {
+  return {
+    expr: i?.toLog && i.toLog.amount > 0 ? amountToExpression(i.toLog.amount) : "",
+    date: i?.toLog?.on ?? today,
+  };
+}
+
+/**
+ * Where a shortcut starts. Savings: the From and To you usually use (your
+ * recent transfers), else the first savings wallet. Interest: the wallet
+ * picked if it earns, or the only one that does, filled in.
+ */
+function shortcutStart(
+  kind: Shortcut,
+  {
+    accounts,
+    templates,
+    interest,
+    today,
+    accountId,
+    toAccountId,
+  }: {
+    accounts: Account[];
+    templates: Template[];
+    interest: Record<string, InterestToLog>;
+    today: string;
+    accountId: string;
+    toAccountId: string;
+  },
+) {
+  if (kind === "savings") {
+    const from = savingsFrom(accounts);
+    const to = savingsTo(accounts);
+    const usual = templates.find(
+      (t) =>
+        t.type === "transfer" &&
+        to.some((a) => a.id === t.toAccountId) &&
+        from.some((a) => a.id === t.accountId),
+    );
+    return {
+      accountId: from.some((a) => a.id === accountId) ? accountId : (usual?.accountId ?? ""),
+      toAccountId: to.some((a) => a.id === toAccountId)
+        ? toAccountId
+        : (usual?.toAccountId ?? (to.find((a) => a.currency !== "USD") ?? to[0])?.id ?? ""),
+      fill: null,
+    };
+  }
+  const earning = accounts.filter((a) => interest[a.id]);
+  const id = earning.some((a) => a.id === accountId)
+    ? accountId
+    : earning.length === 1
+      ? earning[0].id
+      : "";
+  return { accountId: id, toAccountId: "", fill: id ? interestFill(interest[id], today) : null };
+}
 
 /** Lend or borrow: which way the money went. */
 type Direction = "lend" | "borrow";
@@ -136,6 +215,8 @@ const TITLES: Record<FormKind, string> = {
   income: "Add income",
   transfer: "Move money",
   lend: "Lend or borrow",
+  savings: "Move to savings",
+  interest: "Log interest",
 };
 
 /** Values to start Add with, e.g. from "Add income" on a scheduled payday. */
@@ -162,6 +243,8 @@ export function TransactionForm({
   subcategories = {},
   customCategories = [],
   startLend,
+  startKind,
+  interest = {},
 }: {
   accounts: Account[];
   templates: Template[];
@@ -182,6 +265,10 @@ export function TransactionForm({
   customCategories?: UserCategory[];
   /** Open on Lend/Borrow (from `?type=lend`), maybe with someone picked. */
   startLend?: { direction: Direction; personId: string | null };
+  /** Open on Savings or Interest (from `?type=savings` / `?type=interest`). */
+  startKind?: Shortcut;
+  /** Each wallet with an interest rate, by id, for Interest. */
+  interest?: Record<string, InterestToLog>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -193,15 +280,39 @@ export function TransactionForm({
   // A dollar wallet's + Add moves money: dollars aren't spent.
   const startType =
     prefillAccount?.currency === "USD" && prefill?.type === "expense" ? "transfer" : prefill?.type;
+  // A shortcut opened from a link starts where tapping its chip would.
+  const [start] = useState(() =>
+    startKind && !transaction && !startLend && !prefill
+      ? {
+          kind: startKind,
+          ...shortcutStart(startKind, {
+            accounts,
+            templates,
+            interest,
+            today,
+            accountId: "",
+            toAccountId: "",
+          }),
+        }
+      : null,
+  );
   const [kind, setKind] = useState<FormKind>(
-    startLend && !transaction ? "lend" : (transaction?.type ?? startType ?? "expense"),
+    startLend && !transaction
+      ? "lend"
+      : (transaction?.type ?? start?.kind ?? startType ?? "expense"),
   );
   const lending = kind === "lend";
   // A borrow they paid for is your spending, so lending uses the expense categories.
-  const type: TransactionType = lending ? "expense" : kind;
+  const type: TransactionType = lending
+    ? "expense"
+    : kind === "savings"
+      ? "transfer"
+      : kind === "interest"
+        ? "income"
+        : kind;
   const startAmount = transaction?.amount ?? prefill?.amount;
   const [calc, setCalc] = useState<{ expr: string; error: string | null }>({
-    expr: startAmount ? amountToExpression(startAmount) : "",
+    expr: start?.fill?.expr ?? (startAmount ? amountToExpression(startAmount) : ""),
     error: null,
   });
   const prefillCategory = (t: "expense" | "income") =>
@@ -214,11 +325,15 @@ export function TransactionForm({
   // Typed here but not saved yet, by category key.
   const [addedSubs, setAddedSubs] = useState<Record<string, string[]>>({});
   const [newSub, setNewSub] = useState("");
-  const [accountId, setAccountId] = useState(transaction?.accountId ?? defaultFrom);
-  const [toAccountId, setToAccountId] = useState(transaction?.toAccountId ?? "");
+  const [accountId, setAccountId] = useState(
+    transaction?.accountId ?? start?.accountId ?? defaultFrom,
+  );
+  const [toAccountId, setToAccountId] = useState(
+    transaction?.toAccountId ?? start?.toAccountId ?? "",
+  );
   // Pesos to dollars or back: what landed, typed or worked out from the wallet's rate.
   const [landed, setLanded] = useState(transaction?.toAmount ? String(transaction.toAmount) : "");
-  const [date, setDate] = useState(transaction?.occurredOn ?? today);
+  const [date, setDate] = useState(transaction?.occurredOn ?? start?.fill?.date ?? today);
   // New: now. Editing: the time picked, else when it was logged. Empty = no time.
   const [time, setTime] = useState(() =>
     transaction
@@ -257,12 +372,20 @@ export function TransactionForm({
   const amountButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
-  const category = type === "transfer" ? null : categories[type];
-  const sub = category ? subcategory : null;
+  const account = accounts.find((a) => a.id === accountId);
+  const category = type === "transfer" ? null : kind === "interest" ? "interest" : categories[type];
+  // Interest: on savings, or a time deposit's.
+  const sub =
+    kind === "interest"
+      ? account?.interestPayout === "maturity"
+        ? "Time deposit"
+        : "Savings"
+      : category
+        ? subcategory
+        : null;
   const subOptions = category ? subcategoryChoices(category, subcategories, addedSubs, sub) : [];
   const value = evaluate(calc.expr);
   const amount = value && value > 0 ? value : 0;
-  const account = accounts.find((a) => a.id === accountId);
   const toAccount = accounts.find((a) => a.id === toAccountId);
   const keep = [transaction?.accountId, transaction?.toAccountId];
   // Amounts are in the paying wallet's currency.
@@ -276,7 +399,11 @@ export function TransactionForm({
   // Lending and borrowing go through your own peso cash, banks and e-wallets.
   const fromList = lending
     ? accounts.filter((a) => paysInPesos(a))
-    : usableFor(type, accounts, keep);
+    : kind === "savings"
+      ? savingsFrom(accounts)
+      : kind === "interest"
+        ? accounts.filter((a) => interest[a.id])
+        : usableFor(type, accounts, keep);
   const paidForMe = lending && direction === "borrow" && !toWallet;
   const who = lending ? resolveWho(people, lendPersonId, lendName) : null;
   const whoName = lendPersonId
@@ -333,20 +460,32 @@ export function TransactionForm({
         })
       : [];
 
-  // "Saved · ₱59 · Dec 16 bill": what happened, once the form has closed.
-  function done(verb: "Saved" | "Updated" | "Deleted", value: string, billDue?: string | null) {
+  // "Saved · ₱59 · Dec 16 bill": what happened, once the form has closed. A
+  // new expense's goal or budget goes on a second line.
+  function done(
+    verb: "Saved" | "Updated" | "Deleted",
+    value: string,
+    billDue?: string | null,
+    heads?: HeadsUp,
+  ) {
     showToast(
       [verb, value, billDue ? `${formatShortDay(billDue, today)} bill` : null]
         .filter(Boolean)
         .join(" · "),
+      heads && headsUpLine(heads, customCategories),
     );
     close();
   }
 
   // Saves that skip the refresh (saveTransaction, saveBnplPurchase, saveSplit):
   // close first, then let every screen catch up in the background.
-  function doneThenRefresh(verb: "Saved" | "Updated", value: string, billDue?: string | null) {
-    done(verb, value, billDue);
+  function doneThenRefresh(
+    verb: "Saved" | "Updated",
+    value: string,
+    billDue?: string | null,
+    heads?: HeadsUp,
+  ) {
+    done(verb, value, billDue, heads);
     startBackground(() => refreshApp());
   }
 
@@ -421,6 +560,26 @@ export function TransactionForm({
     setKind(next);
     setSubcategory(null);
     setSaveError(null);
+    // Interest dates itself (the 1st, for monthly); anything else starts today again.
+    if (kind === "interest" && next !== "interest") setDate(today);
+    if (next === "savings" || next === "interest") {
+      const s = shortcutStart(next, {
+        accounts,
+        templates,
+        interest,
+        today,
+        accountId,
+        toAccountId,
+      });
+      setAccountId(s.accountId);
+      setToAccountId(s.toAccountId);
+      setLanded("");
+      if (s.fill) {
+        setCalc({ expr: s.fill.expr, error: null });
+        setDate(s.fill.date);
+      }
+      return;
+    }
     const list =
       next === "lend" ? accounts.filter((a) => paysInPesos(a)) : usableFor(next, accounts, keep);
     const from = list.some((a) => a.id === accountId) ? accountId : "";
@@ -453,6 +612,12 @@ export function TransactionForm({
 
   function pickFrom(id: string) {
     setAccountId(id);
+    if (kind === "interest") {
+      const fill = interestFill(interest[id], today);
+      setCalc({ expr: fill.expr, error: null });
+      setDate(fill.date);
+      return;
+    }
     // A credit card goes on its statement in full; BNPL starts at 3 months.
     const picked = accounts.find((a) => a.id === id);
     if (picked?.type === "credit_line") setPlanMonths(picked.creditKind === "card" ? 1 : 3);
@@ -573,7 +738,7 @@ export function TransactionForm({
         toAmount: crossing ? toAmount : null,
         category,
         subcategory: sub,
-        note,
+        note: kind === "interest" && !note.trim() ? "Interest" : note,
         occurredOn: date,
         occurredTime: time || null,
       };
@@ -601,7 +766,13 @@ export function TransactionForm({
         prefill?.link && type === prefill.type ? prefill.link : undefined,
       );
       if (result.error) setSaveError(result.error);
-      else doneThenRefresh(editing ? "Updated" : "Saved", money(amount), result.billDue);
+      else
+        doneThenRefresh(
+          editing ? "Updated" : "Saved",
+          money(amount),
+          result.billDue,
+          result.headsUp,
+        );
     });
   }
 
@@ -751,9 +922,12 @@ export function TransactionForm({
         : splitting
           ? `Split ${formatPeso(amount)}`
           : `${editing ? "Update" : "Enter"} ${money(amount)}`;
-  const transferWallets = transferTargets(account, accounts, keep);
+  const transferWallets =
+    kind === "savings"
+      ? savingsTo(accounts).filter((a) => a.id !== accountId)
+      : transferTargets(account, accounts, keep);
   const canSwap =
-    type === "transfer" &&
+    kind === "transfer" &&
     Boolean(toAccount) &&
     fromList.some((a) => a.id === toAccountId) &&
     transferTargets(toAccount, accounts, keep).some((a) => a.id === accountId);
@@ -761,16 +935,42 @@ export function TransactionForm({
     ? direction === "lend"
       ? "Sent from"
       : "Received in"
-    : type === "expense"
-      ? "Pay with"
-      : type === "income"
-        ? "Received in"
-        : "From";
+    : kind === "interest"
+      ? "Wallet"
+      : type === "expense"
+        ? "Pay with"
+        : type === "income"
+          ? "Received in"
+          : "From";
+  // Interest: about how much a day, and since when (or when it's next added).
+  const earning = kind === "interest" && account ? interest[account.id] : undefined;
+  const interestNote =
+    earning &&
+    [
+      `≈ ${money(earning.estimate.perDay)} a day`,
+      account!.interestPayout === "daily"
+        ? earning.estimate.days > 0
+          ? `since ${formatShortDay(earning.estimate.since, today)}`
+          : "counting from today"
+        : earning.toLog
+          ? `added ${formatShortDay(earning.toLog.on, today)}`
+          : earning.estimate.nextPayout
+            ? `next added ${formatShortDay(earning.estimate.nextPayout, today)}`
+            : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   const typePicker = (className: string) => (
-    <div role="group" aria-label="Type" className={`gap-1 rounded-2xl bg-card p-1 ${className}`}>
-      {/* Editing a lend or borrow stays on its person's page. */}
-      {KINDS.filter((t) => !editing || t.value !== "lend").map((t) => (
+    <div
+      role="group"
+      aria-label="Type"
+      className={`flex-wrap gap-1 rounded-2xl bg-card p-1 ${className}`}
+    >
+      {/* Editing a lend or borrow stays on its person's page; a shortcut opens as what it saved. */}
+      {KINDS.filter(
+        (t) => !editing || (t.value !== "lend" && t.value !== "savings" && t.value !== "interest"),
+      ).map((t) => (
         <button
           key={t.value}
           type="button"
@@ -992,29 +1192,33 @@ export function TransactionForm({
           </div>
         )}
 
-        {!editing && !lending && templates.length > 0 && (
-          <div className="order-4 flex flex-col gap-1.5 lg:order-none">
-            <span id="recent-label" className="text-xs font-extrabold text-muted">
-              RECENT · TAP TO REUSE
-            </span>
-            <div
-              role="group"
-              aria-labelledby="recent-label"
-              className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:px-0"
-            >
-              {templates.map((t, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => applyTemplate(t)}
-                  className="h-9 shrink-0 rounded-full border-2 border-dashed border-line bg-card px-3 text-[13px] font-bold hover:border-sea"
-                >
-                  {templateLabel(t, accounts, customCategories)}
-                </button>
-              ))}
+        {!editing &&
+          !lending &&
+          kind !== "savings" &&
+          kind !== "interest" &&
+          templates.length > 0 && (
+            <div className="order-4 flex flex-col gap-1.5 lg:order-none">
+              <span id="recent-label" className="text-xs font-extrabold text-muted">
+                RECENT · TAP TO REUSE
+              </span>
+              <div
+                role="group"
+                aria-labelledby="recent-label"
+                className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:px-0"
+              >
+                {templates.map((t, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => applyTemplate(t)}
+                    className="h-9 shrink-0 rounded-full border-2 border-dashed border-line bg-card px-3 text-[13px] font-bold hover:border-sea"
+                  >
+                    {templateLabel(t, accounts, customCategories)}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
         <div className="order-5 flex flex-col gap-1 lg:order-none">
           <label htmlFor="txn-note" className="text-sm font-extrabold">
@@ -1046,7 +1250,7 @@ export function TransactionForm({
           </datalist>
         </div>
 
-        {type !== "transfer" && (!lending || paidForMe) && (
+        {type !== "transfer" && kind !== "interest" && (!lending || paidForMe) && (
           <div className="order-5 flex flex-col gap-1.5 lg:order-none">
             <span
               id="category-label"
@@ -1327,12 +1531,22 @@ export function TransactionForm({
 
         {iPaid && !paidForMe && (
           <div className="order-6 flex flex-col gap-1.5 lg:order-none">
-            <WalletPicker
-              label={walletLabel}
-              selected={accountId}
-              onPick={pickFrom}
-              list={fromList}
-            />
+            {kind === "interest" && !fromList.length ? (
+              <p className="text-sm text-muted">
+                No wallet earns interest yet ·{" "}
+                <Link href="/money" className="font-extrabold text-sea-dark">
+                  Set a rate ›
+                </Link>
+              </p>
+            ) : (
+              <WalletPicker
+                label={walletLabel}
+                selected={accountId}
+                onPick={pickFrom}
+                list={fromList}
+              />
+            )}
+            {interestNote && <p className="text-[13px] text-muted">{interestNote}</p>}
           </div>
         )}
 
@@ -1419,7 +1633,7 @@ export function TransactionForm({
           </div>
         )}
 
-        {type === "transfer" && accountId && (
+        {type === "transfer" && (accountId || kind === "savings") && (
           <div className="order-7 flex flex-col gap-1.5 lg:order-none">
             {canSwap && (
               <button
@@ -1441,6 +1655,13 @@ export function TransactionForm({
                 onPick={pickTo}
                 list={transferWallets}
               />
+            ) : kind === "savings" ? (
+              <p className="text-sm text-muted">
+                No savings wallet yet ·{" "}
+                <Link href="/money/savings" className="font-extrabold text-sea-dark">
+                  Add one ›
+                </Link>
+              </p>
             ) : (
               <p className="text-sm text-muted">
                 Add a second wallet in{" "}

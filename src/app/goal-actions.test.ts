@@ -73,6 +73,28 @@ describe("saveGoal", () => {
     });
   });
 
+  it("refuses a second running goal on the same thing, ignoring capitals", async () => {
+    const DUPLICATE = "You already have a goal on that. Remove it first to set a new one.";
+    const goal = (subcategory: string | null, endsOn = addDays(today(), 3)) => ({
+      id: `g-${subcategory}-${endsOn}`,
+      category: "transport",
+      subcategory,
+      ends_on: endsOn,
+    });
+    useDb({ spending_goals: [goal("grab")] });
+    expect(await saveGoal(grab())).toEqual({ error: DUPLICATE });
+    expect(db.writes("spending_goals", "insert")).toEqual([]);
+
+    // A whole-category goal is a different goal, and so is a different subcategory.
+    expect(await saveGoal({ ...grab(), subcategory: "" })).toEqual({});
+    expect(await saveGoal({ ...grab(), subcategory: "Jeep" })).toEqual({});
+    expect(await saveGoal({ ...grab(), subcategory: "" })).toEqual({ error: DUPLICATE });
+
+    // One that has ended doesn't block.
+    useDb({ spending_goals: [goal("Grab", addDays(today(), -1))] });
+    expect(await saveGoal(grab())).toEqual({});
+  });
+
   it("needs a session, and asks for step 28 before the table is there", async () => {
     useDb({}, { user: null });
     expect(await saveGoal(grab())).toEqual({ error: SIGNED_OUT_ERROR });

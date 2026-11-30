@@ -20,7 +20,14 @@ import type { Account, PlannedExpense, RecurringItem } from "@/lib/data";
 import { addDays, formatRelativeDay, formatShortDay } from "@/lib/dates";
 import type { ForecastItem } from "@/lib/forecast";
 import { formatPeso, parseAmount } from "@/lib/money";
-import { WEEKDAYS, describeSchedule, hasOwnAmounts, type Frequency } from "@/lib/schedule";
+import {
+  COLLIDE_ERROR,
+  WEEKDAYS,
+  describeSchedule,
+  hasOwnAmounts,
+  twiceCanCollide,
+  type Frequency,
+} from "@/lib/schedule";
 
 type Repeat = "once" | Frequency;
 
@@ -580,6 +587,10 @@ function ScheduledForm({
       [day1, day2] = [...twice].sort((a, b) => a - b);
       if (day1 === day2) {
         setError("Pick two different days.");
+        return;
+      }
+      if (twiceCanCollide(day1, day2)) {
+        setError(COLLIDE_ERROR);
         return;
       }
     } else if (repeat === "weekly") {

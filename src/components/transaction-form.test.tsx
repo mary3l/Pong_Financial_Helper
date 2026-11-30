@@ -573,3 +573,159 @@ describe("TransactionForm", () => {
     });
   });
 });
+
+describe("Savings and Interest shortcuts", () => {
+  const maribank = account("maribank", "MariBank", {
+    type: "bank",
+    purpose: "savings",
+    interestRate: 3.25,
+  });
+  const gsave = account("gsave", "GSave", {
+    type: "ewallet",
+    purpose: "savings",
+    interestRate: 2.3,
+    interestPayout: "monthly",
+  });
+  const all = [cash, gcash, spl, usd, maribank];
+  const estimate = (patch = {}) => ({
+    perDay: 3.28,
+    since: "2026-11-16",
+    days: 3,
+    amount: 9.83,
+    credited: null,
+    nextPayout: null,
+    ...patch,
+  });
+
+  it("Savings moves money from a spending wallet to a peso savings one, picked for you", async () => {
+    const user = renderForm({ accounts: all });
+    await user.click(first("Savings"));
+    const from = within(screen.getByRole("group", { name: "From" }));
+    expect(from.getByRole("button", { name: "Cash" })).toBeInTheDocument();
+    expect(from.queryByRole("button", { name: "MariBank" })).not.toBeInTheDocument();
+    expect(from.queryByRole("button", { name: "SPayLater" })).not.toBeInTheDocument();
+    // To is picked for you (folded to one row); its list is your savings wallets only.
+    await user.click(screen.getByRole("button", { name: "Change To: MariBank" }));
+    const to = within(screen.getByRole("group", { name: "To" }));
+    expect(to.queryByRole("button", { name: "GCash" })).not.toBeInTheDocument();
+    expect(to.getByRole("button", { name: "Dollars" })).toBeInTheDocument();
+    await user.click(to.getByRole("button", { name: "MariBank" }));
+    expect(screen.queryByRole("group", { name: "Category" })).not.toBeInTheDocument();
+    await pick(user, "From", "GCash");
+    await user.keyboard("500");
+    await user.click(submitButton());
+    expect(saveTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "transfer",
+        amount: 500,
+        accountId: "gcash",
+        toAccountId: "maribank",
+        category: null,
+      }),
+      undefined,
+      undefined,
+    );
+  });
+
+  it("Savings starts on the transfer you usually make, and opens from ?type=savings", () => {
+    const usual: Template = {
+      type: "transfer",
+      amount: 1000,
+      accountId: "cash",
+      toAccountId: "maribank",
+      toAmount: null,
+      category: null,
+      subcategory: null,
+      note: null,
+    };
+    renderForm({ accounts: [...all, gsave], templates: [usual], startKind: "savings" });
+    expect(screen.getByRole("button", { name: "Change From: Cash" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change To: MariBank" })).toBeInTheDocument();
+  });
+
+  it("Savings with no savings wallet links to Money › Savings", async () => {
+    const user = renderForm({ accounts: [cash, gcash] });
+    await user.click(first("Savings"));
+    expect(screen.getByText(/No savings wallet yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add one ›" })).toHaveAttribute(
+      "href",
+      "/money/savings",
+    );
+  });
+
+  it("Interest fills in Pong's estimate for the wallet and saves it as interest", async () => {
+    const user = renderForm({
+      accounts: all,
+      interest: { maribank: { estimate: estimate(), toLog: { on: TODAY, amount: 9.83 } } },
+    });
+    await user.click(first("Interest"));
+    // The only wallet that earns is picked.
+    expect(
+      within(screen.getByRole("group", { name: "Wallet" })).getAllByRole("button"),
+    ).toHaveLength(1);
+    expect(screen.getByText("≈ ₱3.28 a day · since Nov 16")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Category" })).not.toBeInTheDocument();
+    expect(submitButton()).toHaveTextContent("Enter ₱9.83");
+    await user.click(submitButton());
+    expect(saveTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "income",
+        amount: 9.83,
+        accountId: "maribank",
+        category: "interest",
+        subcategory: "Savings",
+        note: "Interest",
+        occurredOn: TODAY,
+      }),
+      undefined,
+      undefined,
+    );
+  });
+
+  it("Interest on a monthly wallet: what was added on the 1st, or blank until then", async () => {
+    const user = renderForm({
+      accounts: [...all, gsave],
+      interest: {
+        maribank: { estimate: estimate(), toLog: { on: TODAY, amount: 9.83 } },
+        gsave: {
+          estimate: estimate({ perDay: 1.5, nextPayout: "2026-12-01" }),
+          toLog: { on: "2026-11-01", amount: 40 },
+        },
+      },
+    });
+    await user.click(first("Interest"));
+    await pick(user, "Wallet", "GSave");
+    expect(submitButton()).toHaveTextContent("Enter ₱40");
+    expect(screen.getByLabelText("Date")).toHaveValue("2026-11-01");
+    expect(screen.getByText("≈ ₱1.50 a day · added Nov 1")).toBeInTheDocument();
+  });
+
+  it("Interest with no wallet that earns links to Money", async () => {
+    const user = renderForm();
+    await user.click(first("Interest"));
+    expect(screen.getByText(/No wallet earns interest yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Set a rate ›" })).toHaveAttribute("href", "/money");
+  });
+
+  it("editing a saved one opens as Transfer or Income, with no shortcut chips", () => {
+    const saved: Transaction = {
+      id: "t1",
+      type: "transfer",
+      amount: 500,
+      accountId: "cash",
+      toAccountId: "maribank",
+      toAmount: null,
+      category: null,
+      subcategory: null,
+      note: null,
+      occurredOn: TODAY,
+      createdAt: null,
+      occurredTime: null,
+      splitId: null,
+    };
+    renderForm({ accounts: all, transaction: saved });
+    expect(first("Transfer")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Savings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Interest" })).not.toBeInTheDocument();
+  });
+});

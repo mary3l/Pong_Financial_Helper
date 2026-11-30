@@ -19,6 +19,7 @@ import type { Account } from "@/lib/data";
 import { daysBetween, formatShortDay } from "@/lib/dates";
 import { SAVE_EVERY, goalPlan, isGoTyme, type SaveEvery } from "@/lib/goals";
 import { PRESET_RATES_AS_OF, interestPresetFor, matchesPreset } from "@/lib/interest-presets";
+import { interestToLog } from "@/lib/wallet-interest";
 import {
   CURRENCIES,
   INTEREST_PAYOUTS,
@@ -796,7 +797,7 @@ function InterestRow({
   const monthly = account.interestPayout !== "daily";
   const matured = account.interestPayout === "maturity" && accrued.nextPayout === null;
   // Daily: everything so far, dated today. Otherwise only what was credited (on the 1st, or when it matured).
-  const toLog = monthly ? accrued.credited : { on: today, amount: accrued.amount };
+  const toLog = interestToLog(account, accrued, today);
   const money = (value: number) => formatMoney(value, account.currency);
 
   function save(e: React.FormEvent) {

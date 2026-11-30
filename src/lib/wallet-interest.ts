@@ -46,3 +46,19 @@ export function walletInterest(
 export function isSavingsWallet(account: Pick<Account, "purpose" | "currency">): boolean {
   return account.purpose !== "spending" || account.currency === "USD";
 }
+
+/**
+ * What to log for a wallet's interest, as "+ Add interest" and Add › Interest
+ * fill it in. Daily payout: everything built up so far, dated today (it's
+ * already in the bank's balance). Monthly and time deposits: only what the
+ * bank has credited, on the day it did; null until then.
+ */
+export function interestToLog(
+  account: Pick<Account, "interestPayout">,
+  accrued: InterestEstimate,
+  today: string,
+): { on: string; amount: number } | null {
+  return account.interestPayout === "daily"
+    ? { on: today, amount: accrued.amount }
+    : accrued.credited && { on: accrued.credited.on, amount: accrued.credited.amount };
+}

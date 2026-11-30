@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { SIGNED_OUT_ERROR } from "@/lib/auth";
+import { addDays, today } from "@/lib/dates";
 import { fail, fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 import {
   adjustBalance,
@@ -117,6 +118,63 @@ describe("saveTransaction", () => {
     expect(refresh).not.toHaveBeenCalled();
     // A new purchase is never on a bill yet.
     expect(db.queries.map((q) => q.table)).not.toContain("scheduled_payments");
+  });
+
+  describe("says where a new expense's goal or budget stands", () => {
+    const day = today();
+    const buy = { ...expense, subcategory: "Wants", occurredOn: day };
+    const goal = {
+      id: "g1",
+      category: "food",
+      subcategory: "wants",
+      limit_amount: 1000,
+      starts_on: day,
+      ends_on: addDays(day, 4),
+    };
+    const before = { type: "expense", amount: 700, account_id: "cash-1", category: "food" };
+
+    it("a running goal: what's left and the days to go", async () => {
+      useDb({
+        spending_goals: [goal],
+        transactions: [{ ...before, subcategory: "Wants", occurred_on: day }],
+      });
+      expect(await saveTransaction(buy)).toEqual({
+        headsUp: { kind: "goal", category: "food", sub: "wants", left: 179.54, daysLeft: 5 },
+      });
+    });
+
+    it("a budget gone over this kinsenas", async () => {
+      useDb({
+        budgets: [{ category: "food", amount: 500 }],
+        transactions: [{ ...before, subcategory: null, occurred_on: day }],
+      });
+      expect((await saveTransaction(buy)).headsUp).toMatchObject({ kind: "budget", left: -320.46 });
+    });
+
+    it("leaves dollar wallets out: no line for one, and theirs don't count", async () => {
+      useDb({
+        budgets: [{ category: "food", amount: 1000 }],
+        accounts: [{ id: "usd-1", currency: "USD" }],
+        transactions: [
+          { ...before, account_id: "usd-1", amount: 500, subcategory: null, occurred_on: day },
+        ],
+      });
+      expect(await saveTransaction({ ...buy, accountId: "usd-1", amount: 10 })).toEqual({});
+      // ₱1,000 less the ₱120.46 just logged; the dollar ones aren't counted.
+      expect((await saveTransaction(buy)).headsUp).toMatchObject({ left: 879.54 });
+    });
+
+    it("nothing for an edit, income, or with no goal or budget; a failed read still saves", async () => {
+      useDb({ budgets: [{ category: "food", amount: 500 }], transactions: [{ id: "t1" }] });
+      expect(await saveTransaction(buy, "t1")).toEqual({});
+      expect(await saveTransaction({ ...buy, type: "income", category: "salary" })).toEqual({});
+      useDb();
+      expect(await saveTransaction(buy)).toEqual({});
+      useDb({ budgets: [{ category: "food", amount: 500 }] });
+      db.respond((q) => (q.table === "transactions" && q.op === "select" ? fail() : undefined));
+      expect(await saveTransaction(buy)).toEqual({});
+      expect(db.writes("transactions", "insert")).toHaveLength(1);
+    });
   });
 
   it("updates the given id instead of inserting", async () => {

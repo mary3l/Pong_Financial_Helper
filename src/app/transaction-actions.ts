@@ -9,7 +9,8 @@ import {
   cleanSubcategory,
   couldBeCategory,
 } from "@/lib/categories";
-import { isValidClock, isValidDate, today } from "@/lib/dates";
+import { isValidClock, isValidDate, periodContaining, today } from "@/lib/dates";
+import { headsUp, type HeadsUp } from "@/lib/heads-up";
 import { bnplFee, buildSchedule, catchUpDue } from "@/lib/installments";
 import {
   MAX_AMOUNT,
@@ -46,6 +47,8 @@ export type ActionResult = {
   error?: string;
   /** A purchase on a credit line: the due date of the bill it's on now. */
   billDue?: string;
+  /** A new expense: where its goal or budget stands now. */
+  headsUp?: HeadsUp;
 };
 
 const NOTE_MAX = 120;
@@ -235,7 +238,79 @@ export async function saveTransaction(
   // Only an edit can put a purchase on a bill (syncBill); a new one never has one.
   // The form refreshes the app itself (refreshApp) once it has closed.
   const billDue = id && row.type === "expense" ? await billDueOf(supabase, id) : null;
-  return billDue ? { billDue } : {};
+  if (billDue) return { billDue };
+  const heads = !id && row.type === "expense" ? await headsUpFor(supabase, row) : null;
+  return heads ? { headsUp: heads } : {};
+}
+
+/**
+ * A new expense's goal or budget, as Insights counts it (peso wallets). Only a
+ * nice-to-have: any failure, or a table not made yet, just leaves it out.
+ */
+async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp | null> {
+  if (!row.category) return null;
+  try {
+    const day = today();
+    const [goalRows, budgetRow] = await Promise.all([
+      supabase
+        .from("spending_goals")
+        .select("id, category, subcategory, limit_amount, starts_on, ends_on")
+        .eq("category", row.category)
+        .gte("ends_on", day),
+      supabase.from("budgets").select("amount").eq("category", row.category).maybeSingle(),
+    ]);
+    const goals = (goalRows.error ? [] : goalRows.data).map((g) => ({
+      id: g.id as string,
+      category: g.category as string,
+      subcategory: (g.subcategory as string | null) ?? null,
+      limit: Number(g.limit_amount),
+      startsOn: g.starts_on as string,
+      endsOn: g.ends_on as string,
+    }));
+    const budget =
+      budgetRow.error || !budgetRow.data ? null : Number(budgetRow.data.amount as number);
+    if (!goals.length && budget === null) return null;
+
+    const from = [periodContaining(day).start, ...goals.map((g) => g.startsOn)].sort()[0];
+    const to = [day, row.occurred_on].sort()[1];
+    const [txns, usd] = await Promise.all([
+      supabase
+        .from("transactions")
+        .select("type, amount, account_id, category, subcategory, occurred_on")
+        .eq("type", "expense")
+        .eq("category", row.category)
+        .gte("occurred_on", from)
+        .lte("occurred_on", to),
+      supabase.from("accounts").select("id").eq("currency", "USD"),
+    ]);
+    if (txns.error) return null;
+    // Goals and budgets count peso wallets only.
+    const dollars = new Set((usd.error ? [] : usd.data).map((a) => a.id as string));
+    if (dollars.has(row.account_id)) return null;
+    return headsUp({
+      buy: {
+        type: row.type,
+        amount: row.amount,
+        category: row.category,
+        subcategory: row.subcategory ?? null,
+        occurredOn: row.occurred_on,
+      },
+      goals,
+      budget,
+      txns: txns.data
+        .filter((t) => !dollars.has(t.account_id as string))
+        .map((t) => ({
+          type: t.type,
+          amount: Number(t.amount),
+          category: t.category as string | null,
+          subcategory: (t.subcategory as string | null) ?? null,
+          occurredOn: t.occurred_on as string,
+        })),
+      today: day,
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** The due date of the next unpaid payment on the bill made from a purchase, if any. */

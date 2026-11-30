@@ -1365,25 +1365,37 @@ export async function getTransactions({
   // Strip characters that have meaning in a PostgREST filter.
   const term = search?.replace(/[%_,.()*\\:"]/g, " ").trim();
   const supabase = await db();
-  const { data, error } = await readTxns((columns) => {
-    let query = supabase
-      .from("transactions")
-      .select(columns)
-      .order("occurred_on", { ascending: false })
-      .order("created_at", { ascending: false });
-    if (from) query = query.gte("occurred_on", from);
-    if (to) query = query.lte("occurred_on", to);
-    if (accountId) query = query.or(`account_id.eq.${accountId},to_account_id.eq.${accountId}`);
-    if (term) {
-      const sub = columns.includes("subcategory") ? `,subcategory.ilike.%${term}%` : "";
-      query = query.or(`note.ilike.%${term}%,category.ilike.%${term}%${sub}`);
-    }
-    if (limit) query = query.limit(limit);
-    return query;
-  });
-  if (error) throw dbError(error);
-  return (data as unknown as TxnRow[]).map(toTransaction);
+  // Supabase sends at most PAGE rows a request, so with no limit read page by
+  // page; id last keeps the order the same between pages.
+  const read = (page: number) =>
+    readTxns((columns) => {
+      let query = supabase
+        .from("transactions")
+        .select(columns)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (from) query = query.gte("occurred_on", from);
+      if (to) query = query.lte("occurred_on", to);
+      if (accountId) query = query.or(`account_id.eq.${accountId},to_account_id.eq.${accountId}`);
+      if (term) {
+        const sub = columns.includes("subcategory") ? `,subcategory.ilike.%${term}%` : "";
+        query = query.or(`note.ilike.%${term}%,category.ilike.%${term}%${sub}`);
+      }
+      return limit ? query.limit(limit) : query.range(page * PAGE, page * PAGE + PAGE - 1);
+    });
+  const rows: TxnRow[] = [];
+  for (let page = 0; ; page += 1) {
+    const { data, error } = await read(page);
+    if (error) throw dbError(error);
+    rows.push(...(data as unknown as TxnRow[]));
+    if (limit || (data as unknown[]).length < PAGE) break;
+  }
+  return rows.map(toTransaction);
 }
+
+/** The most rows Supabase sends for one request (`max_rows` in supabase/config.toml). */
+const PAGE = 1000;
 
 export async function getTransaction(id: string): Promise<Transaction | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;

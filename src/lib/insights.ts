@@ -277,7 +277,8 @@ export type Suggestion =
  * it, and a budget for a big category that has none.
  *
  * `frequent` covers `windowDays` days; budgets are per kinsenas, so
- * `kinsenasUsual` is each category's usual per kinsenas.
+ * `kinsenasUsual` is each category's usual per kinsenas. An idea a running
+ * goal already covers (on or after `today`) is left out.
  */
 export function suggestions({
   trends,
@@ -286,6 +287,8 @@ export function suggestions({
   windowDays,
   budgeted,
   kinsenasUsual,
+  goals = [],
+  today = "",
 }: {
   trends: CategoryTrend[];
   summary: Summary;
@@ -293,12 +296,23 @@ export function suggestions({
   windowDays: number;
   budgeted: Set<string>;
   kinsenasUsual: Map<string, number>;
+  goals?: Pick<Goal, "category" | "subcategory" | "endsOn">[];
+  today?: string;
 }): Suggestion[] {
   const out: (Suggestion & { worth: number })[] = [];
+  // A goal on a whole category covers its subcategories; one on a
+  // subcategory covers only that.
+  const covered = (key: string, sub: string | null) =>
+    goals.some(
+      (g) =>
+        g.endsOn >= today &&
+        g.category === key &&
+        (!g.subcategory || g.subcategory.toLowerCase() === sub?.toLowerCase()),
+    );
 
   for (const f of frequent) {
     const perWeek = (f.count / windowDays) * 7;
-    if (perWeek < 3) continue;
+    if (perWeek < 3 || covered(f.key, f.sub)) continue;
     const saves = roundCents(f.average * 2 * WEEKS_PER_MONTH);
     const perMonth = (f.total / windowDays) * 30.44;
     out.push({
@@ -316,7 +330,7 @@ export function suggestions({
     const trend = trends.find((t) => t.key === d.key);
     const sub = d.sub ? trend?.subs.find((s) => s.name === d.sub) : null;
     const usual = usualOf((sub ?? trend)?.totals ?? []);
-    if (!usual || d.diff < 300) continue;
+    if (!usual || d.diff < 300 || covered(d.key, d.sub)) continue;
     // Already covered by a "fewer" for the same thing.
     if (out.some((s) => s.kind === "fewer" && s.key === d.key && (!d.sub || s.sub === d.sub)))
       continue;

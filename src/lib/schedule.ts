@@ -95,6 +95,16 @@ function validAmounts(s: Schedule): boolean {
   );
 }
 
+/**
+ * Twice a month on two days that are both the 28th or later lands both on the
+ * same date in a short month (the 28th and 30th are both Feb 28).
+ */
+export function twiceCanCollide(day1: number, day2: number): boolean {
+  return Math.min(day1, day2) >= 28;
+}
+
+export const COLLIDE_ERROR = "Pick two days that can't fall on the same date, like 15 and 30.";
+
 export function isValidSchedule(s: Schedule): boolean {
   const day = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 31;
   if (s.frequency !== "weekly" && s.weeks != null) return false;
@@ -104,7 +114,8 @@ export function isValidSchedule(s: Schedule): boolean {
     return Number.isInteger(s.day1) && s.day1 >= 0 && s.day1 <= 6 && s.day2 === null;
   }
   if (s.frequency === "monthly") return day(s.day1) && s.day2 === null;
-  if (s.frequency === "twice_monthly") return day(s.day1) && day(s.day2) && s.day1 < s.day2!;
+  if (s.frequency === "twice_monthly")
+    return day(s.day1) && day(s.day2) && s.day1 < s.day2! && !twiceCanCollide(s.day1, s.day2!);
   return false;
 }
 
@@ -136,7 +147,9 @@ export function occurrences(s: Schedule, from: string, until: string): string[] 
     for (const day of days) {
       const d = dateInMonth(year, month, day);
       if (d >= until) return dates;
-      if (d >= from) dates.push(d);
+      // Two days that land on one date in a short month (saved before
+      // twiceCanCollide) count once.
+      if (d >= from && dates.at(-1) !== d) dates.push(d);
     }
     month += 1;
     if (month > 12) {
