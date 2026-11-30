@@ -5,7 +5,7 @@ import { SIGNED_OUT_ERROR, signedInClient } from "@/lib/auth";
 import { couldBeCategory } from "@/lib/categories";
 import { isValidDate } from "@/lib/dates";
 import { MAX_AMOUNT, roundCents } from "@/lib/money";
-import { isValidSchedule, type Frequency } from "@/lib/schedule";
+import { COLLIDE_ERROR, isValidSchedule, twiceCanCollide, type Frequency } from "@/lib/schedule";
 import { dropPlanPayments, reopenIfEmpty } from "@/lib/server-writes";
 
 // Recurring and planned income and expenses (Plan › Scheduled). Payday has
@@ -54,6 +54,12 @@ function validate(input: ScheduledInput): string | null {
     if (!isValidDate(input.date)) return "Pick a date.";
     return null;
   }
+  if (
+    input.repeat === "twice_monthly" &&
+    input.day2 !== null &&
+    twiceCanCollide(input.day1, input.day2)
+  )
+    return COLLIDE_ERROR;
   // Every work day is for paydays only.
   if (
     input.repeat === "daily" ||

@@ -2,9 +2,11 @@
 
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import {
+  COLLIDE_ERROR,
   SHORT_WEEKDAYS,
   WEEKDAYS,
   WEEKS_OF_MONTH,
+  twiceCanCollide,
   type Frequency,
   type Schedule,
 } from "@/lib/schedule";
@@ -91,6 +93,8 @@ export function scheduleFrom(c: PaydayChoice): {
     case "twice_monthly":
       if (c.twice[0] === c.twice[1])
         return { schedule: null, order, error: "Pick two different paydays." };
+      if (twiceCanCollide(c.twice[0], c.twice[1]))
+        return { schedule: null, order, error: COLLIDE_ERROR };
       return {
         schedule: { frequency: "twice_monthly", day1: c.twice[order[0]], day2: c.twice[order[1]] },
         order,

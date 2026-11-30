@@ -8,6 +8,7 @@ import {
   payPerMonth,
   previousOccurrence,
   slotOf,
+  twiceCanCollide,
   weekOfMonth,
   type Schedule,
 } from "@/lib/schedule";
@@ -121,6 +122,32 @@ describe("an amount for each payday", () => {
     expect(
       isValidSchedule({ frequency: "twice_monthly", day1: 15, day2: 30, amounts: [0, 100] }),
     ).toBe(false);
+  });
+});
+
+describe("two days that can land on one date", () => {
+  const twice = (day1: number, day2: number): Schedule => ({
+    frequency: "twice_monthly",
+    day1,
+    day2,
+  });
+
+  it("counts a date once when both days land on it (rows saved before the check)", () => {
+    expect(occurrences(twice(29, 31), "2027-02-01", "2027-03-01")).toEqual(["2027-02-28"]);
+    expect(occurrences(twice(30, 31), "2026-11-01", "2026-12-01")).toEqual(["2026-11-30"]);
+    expect(occurrences(twice(30, 31), "2026-12-01", "2027-01-01")).toEqual([
+      "2026-12-30",
+      "2026-12-31",
+    ]);
+  });
+
+  it("refuses two days that can collide, and keeps 15 and 30", () => {
+    expect(twiceCanCollide(28, 30)).toBe(true);
+    expect(twiceCanCollide(27, 31)).toBe(false);
+    expect(isValidSchedule(twice(30, 31))).toBe(false);
+    expect(isValidSchedule(twice(28, 30))).toBe(false);
+    expect(isValidSchedule(twice(15, 30))).toBe(true);
+    expect(isValidSchedule(twice(15, 31))).toBe(true);
   });
 });
 
