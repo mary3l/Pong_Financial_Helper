@@ -3,7 +3,7 @@ import { vi } from "vitest";
 // A stand-in for the Supabase client that Server Actions get from
 // `createClient()`. It keeps rows in memory per table, applies the simple
 // filters our actions use (eq, neq, in, is, not-is, gt/gte/lt/lte, ilike, like,
-// limit, order), and records every query so tests can assert on writes.
+// limit, range, order), and records every query so tests can assert on writes.
 //
 //   const db = fakeSupabase({ accounts: [{ id: "w1", type: "cash", ... }] });
 //   vi.mocked(createClient).mockResolvedValue(db.client);
@@ -115,6 +115,8 @@ export function fakeSupabase(
       );
     }
     if (limit !== undefined) data = data.slice(0, limit);
+    const range = q.filters.find((f) => f.method === "range")?.args as [number, number] | undefined;
+    if (range) data = data.slice(range[0], range[1] + 1);
     if (q.single) {
       if (!data.length && q.single === "single")
         return { data: null, error: { code: "PGRST116", message: "no rows" } };
