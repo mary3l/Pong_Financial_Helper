@@ -42,6 +42,7 @@ import {
 } from "@/lib/categories";
 import type { Account, Template, Transaction } from "@/lib/data";
 import { clockOf, formatRelativeDay, formatShortDay, isValidDate } from "@/lib/dates";
+import { headsUpLine, type HeadsUp } from "@/lib/heads-up";
 import { bnplFee, bnplFirstDue, buildSchedule } from "@/lib/installments";
 import {
   balanceEffect,
@@ -333,20 +334,32 @@ export function TransactionForm({
         })
       : [];
 
-  // "Saved · ₱59 · Dec 16 bill": what happened, once the form has closed.
-  function done(verb: "Saved" | "Updated" | "Deleted", value: string, billDue?: string | null) {
+  // "Saved · ₱59 · Dec 16 bill": what happened, once the form has closed. A
+  // new expense's goal or budget goes on a second line.
+  function done(
+    verb: "Saved" | "Updated" | "Deleted",
+    value: string,
+    billDue?: string | null,
+    heads?: HeadsUp,
+  ) {
     showToast(
       [verb, value, billDue ? `${formatShortDay(billDue, today)} bill` : null]
         .filter(Boolean)
         .join(" · "),
+      heads && headsUpLine(heads, customCategories),
     );
     close();
   }
 
   // Saves that skip the refresh (saveTransaction, saveBnplPurchase, saveSplit):
   // close first, then let every screen catch up in the background.
-  function doneThenRefresh(verb: "Saved" | "Updated", value: string, billDue?: string | null) {
-    done(verb, value, billDue);
+  function doneThenRefresh(
+    verb: "Saved" | "Updated",
+    value: string,
+    billDue?: string | null,
+    heads?: HeadsUp,
+  ) {
+    done(verb, value, billDue, heads);
     startBackground(() => refreshApp());
   }
 
@@ -601,7 +614,13 @@ export function TransactionForm({
         prefill?.link && type === prefill.type ? prefill.link : undefined,
       );
       if (result.error) setSaveError(result.error);
-      else doneThenRefresh(editing ? "Updated" : "Saved", money(amount), result.billDue);
+      else
+        doneThenRefresh(
+          editing ? "Updated" : "Saved",
+          money(amount),
+          result.billDue,
+          result.headsUp,
+        );
     });
   }
 
