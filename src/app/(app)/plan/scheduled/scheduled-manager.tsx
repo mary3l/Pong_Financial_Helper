@@ -69,6 +69,8 @@ type Row = {
   /** The next occurrence, if one falls in the next 45 days. */
   next: ForecastItem | null;
   payday: boolean;
+  /** Saved every payday into a savings wallet: set on Money › Savings. */
+  saving: boolean;
   /** The payroll calculator works this one out. */
   fromPayroll: boolean;
   /** A payment of a wishlist plan you made real: shown together under the plan. */
@@ -124,8 +126,9 @@ export function ScheduledManager({
 
   const rows: Row[] = [
     ...recurring.map((r): Row => {
-      const flow = r.kind === "bill" ? "out" : "in";
-      const category = r.category ?? (r.kind === "bill" ? "bills" : "salary");
+      const saving = r.kind === "saving";
+      const flow = r.kind === "bill" || saving ? "out" : "in";
+      const category = r.category ?? (r.kind === "bill" || saving ? "bills" : "salary");
       const payday = r.kind === "payday";
       const next = nextOf(r.id);
       // With the payroll calculator, each payday has its own amount: show the next one.
@@ -138,9 +141,13 @@ export function ScheduledManager({
         amount: payday && (payroll || hasOwnAmounts(r)) && next ? next.amount : r.amount,
         category,
         accountId: r.accountId,
-        when: describeSchedule(r) + (r.endsOn ? ` until ${formatShortDay(r.endsOn, today)}` : ""),
+        // A saving falls on your paydays, whatever they are.
+        when: saving
+          ? "Every payday"
+          : describeSchedule(r) + (r.endsOn ? ` until ${formatShortDay(r.endsOn, today)}` : ""),
         next,
         payday,
+        saving,
         fromPayroll,
         wishId: null,
         input: {
@@ -173,6 +180,7 @@ export function ScheduledManager({
             : `Once · ${formatShortDay(p.dueOn, today)}`,
         next: nextOf(p.id),
         payday: false,
+        saving: false,
         fromPayroll: p.payrollKey !== null,
         wishId: p.wishId,
         input: {
@@ -460,7 +468,9 @@ function ItemRow({
   onEdit: () => void;
 }) {
   const custom = use(CustomCategories);
-  const info = categoryInfo(row.flow === "in" ? "income" : "expense", row.category, custom);
+  const info = row.saving
+    ? categoryInfo("transfer", null)
+    : categoryInfo(row.flow === "in" ? "income" : "expense", row.category, custom);
   const wallet = accounts.find((a) => a.id === row.accountId);
   const next = row.next;
   const soon = next && next.dueOn < addDays(today, 8);
@@ -497,7 +507,16 @@ function ItemRow({
       </span>
       <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
         {next && soon && <LogButton item={next} accounts={accounts} />}
-        {row.payday ? (
+        {row.saving ? (
+          // Where it goes and how much: set with the other wallets' on Money › Savings.
+          <Link
+            href="/money/savings"
+            aria-label={`Edit ${row.name} on Money › Savings`}
+            className={linkClass}
+          >
+            Edit
+          </Link>
+        ) : row.payday ? (
           // With the calculator, how you're paid and each payday's amount are set there.
           <Link
             href={row.fromPayroll ? "/payroll" : "/settings/payday"}

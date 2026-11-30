@@ -1,12 +1,15 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getAccounts, getLastInterest } from "@/lib/data";
-import { today as getToday } from "@/lib/dates";
+import { getAccounts, getLastInterest, getRecurringItems } from "@/lib/data";
+import { addDays, today as getToday } from "@/lib/dates";
 import { getUsdRate } from "@/lib/fx";
 import { formatPeso, isSpendable, pesoTotal } from "@/lib/money";
+import { paydaysPerYear } from "@/lib/payday-saving";
+import { occurrences } from "@/lib/schedule";
 import { MoneyTabs } from "../money-tabs";
 import { WalletManager } from "../wallet-manager";
 import { isSavingsWallet, walletInterest } from "@/lib/wallet-interest";
+import { PaydaySavings } from "./payday-savings";
 
 export const metadata = { title: "Savings · Money · Pong Money" };
 
@@ -28,15 +31,21 @@ async function Savings() {
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
-  const [accounts, lastInterest, usdRate] = await Promise.all([
+  const [accounts, lastInterest, usdRate, recurring] = await Promise.all([
     getAccounts(),
     getLastInterest(),
     getUsdRate(),
+    getRecurringItems(),
   ]);
   const saved = accounts.filter((a) => !a.archived && isSpendable(a.type) && isSavingsWallet(a));
   const { accrued, perMonth } = walletInterest(saved, lastInterest, today);
   // Dollars count at the rate set on each wallet.
   const total = pesoTotal(saved);
+  // Pay yourself first: saved on every payday, in pesos, from a spending wallet.
+  const payday = recurring.find((r) => r.kind === "payday");
+  const spending = accounts.filter(
+    (a) => !a.archived && isSpendable(a.type) && !isSavingsWallet(a) && a.currency !== "USD",
+  );
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -45,6 +54,22 @@ async function Savings() {
           SAVINGS · {formatPeso(total)}
           {perMonth > 0 && ` · earning ≈ ${formatPeso(perMonth)}/mo in interest`}
         </h2>
+        <PaydaySavings
+          savings={recurring
+            .filter((r) => r.kind === "saving" && r.toAccountId && r.amount)
+            .map((r) => ({
+              id: r.id,
+              toAccountId: r.toAccountId!,
+              accountId: r.accountId,
+              amount: r.amount!,
+            }))}
+          into={saved.filter((a) => a.currency !== "USD")}
+          from={spending}
+          perYear={payday ? paydaysPerYear(payday) : null}
+          nextPayday={payday ? (occurrences(payday, today, addDays(today, 40))[0] ?? null) : null}
+          payFrom={payday?.accountId ?? null}
+          today={today}
+        />
         <WalletManager
           accounts={saved}
           accrued={accrued}
