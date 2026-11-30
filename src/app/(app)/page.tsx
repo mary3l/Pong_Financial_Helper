@@ -9,10 +9,12 @@ import { Pong } from "@/components/pong";
 import { TransactionList } from "@/components/transaction-list";
 import { getCurrentUser } from "@/lib/auth";
 import { creditRoom } from "@/lib/bnpl";
-import { categoryInfo } from "@/lib/categories";
+import { categoryInfo, categoryLabel } from "@/lib/categories";
+import { goalRows } from "@/lib/goal-rows";
 import {
   getBillTags,
   getBudgets,
+  getGoals,
   getUserCategories,
   getCapLines,
   getCashSpent,
@@ -21,6 +23,7 @@ import {
   withoutArchived,
   type Account,
   type Budget,
+  type Transaction,
 } from "@/lib/data";
 import {
   addDays,
@@ -38,6 +41,7 @@ import {
   formatMoney,
   formatPeso,
   fxGain,
+  inPesos,
   isDebt,
   isSpendable,
   pesoTotal,
@@ -320,7 +324,13 @@ async function Dashboard() {
           </Link>
         )}
 
-        <BudgetsCard budgets={budgets} spent={spentThisKinsenas} />
+        <GoalsBudgetsCard
+          budgets={budgets}
+          kinsenas={spentThisKinsenas}
+          accounts={accounts}
+          period={period}
+          today={today}
+        />
 
         <section aria-labelledby="today-heading" className="flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
@@ -354,52 +364,96 @@ async function Dashboard() {
   );
 }
 
-/** Desktop dashboard: budgets this kinsenas at a glance (design "Web · Dashboard"). */
-async function BudgetsCard({
+/**
+ * Goals & budgets: running spending goals (Insights), then budgets for this
+ * kinsenas, on every screen size. Counted as Insights counts them, in pesos.
+ */
+async function GoalsBudgetsCard({
   budgets,
-  spent,
+  kinsenas,
+  accounts,
+  period,
+  today,
 }: {
   budgets: Budget[];
-  spent: { type: string; category: string | null; amount: number }[];
+  kinsenas: Transaction[];
+  accounts: Account[];
+  period: { start: string; end: string };
+  today: string;
 }) {
-  if (!budgets.length) return null;
-  const custom = await getUserCategories();
-  const used = (category: string) =>
-    roundCents(
-      spent
-        .filter((t) => t.type === "expense" && t.category === category)
-        .reduce((sum, t) => sum + t.amount, 0),
-    );
+  const saved = await getGoals();
+  const goals = saved === "missing" ? [] : saved.filter((g) => g.endsOn >= today);
+  if (!goals.length && !budgets.length) return null;
+  const earliest = goals.reduce((min, g) => (g.startsOn < min ? g.startsOn : min), period.start);
+  const [custom, older] = await Promise.all([
+    getUserCategories(),
+    earliest < period.start
+      ? getTransactions({ from: earliest, to: addDays(period.start, -1) })
+      : [],
+  ]);
+  const thisKinsenas = inPesos(kinsenas, accounts);
+  const rows = goalRows({
+    goals,
+    budgets,
+    goalTxns: [...inPesos(older, accounts), ...thisKinsenas.filter((t) => t.occurredOn <= today)],
+    kinsenasTxns: thisKinsenas,
+    today,
+  });
+  const BAR = { sea: "bg-sea", sun: "bg-sun", coral: "bg-coral" } as const;
   return (
-    <Link
-      href="/plan/budgets"
-      className="hidden flex-col gap-3 rounded-[20px] bg-card px-4 py-3.5 text-ink hover:ring-2 hover:ring-sea-tint lg:flex"
+    <section
+      aria-labelledby="goals-budgets-heading"
+      className="flex flex-col gap-3 rounded-[20px] bg-card px-4 py-3.5 text-ink"
     >
       <span className="flex items-baseline justify-between">
-        <span className="font-display text-xl font-semibold">Budgets</span>
-        <span className="text-sm font-extrabold text-sea">This kinsenas ›</span>
+        <h2 id="goals-budgets-heading" className="font-display text-xl font-semibold">
+          {goals.length ? (budgets.length ? "Goals & budgets" : "Goals") : "Budgets"}
+        </h2>
+        <Link
+          href={goals.length ? "/insights#goals" : "/plan/budgets"}
+          className="text-sm font-extrabold text-sea"
+        >
+          {goals.length ? "Insights ›" : "This kinsenas ›"}
+        </Link>
       </span>
-      {budgets.slice(0, 5).map((b) => {
-        const u = used(b.category);
-        const over = u > b.amount;
+      {rows.map((r) => {
+        const name =
+          r.kind === "goal"
+            ? categoryLabel("expense", r.category, r.sub, custom)
+            : `${categoryInfo("expense", r.category, custom).label} budget`;
+        const when =
+          r.daysLeft === null
+            ? "this kinsenas"
+            : `${r.daysLeft} ${r.daysLeft === 1 ? "day" : "days"}`;
         return (
-          <span key={b.id} className="flex flex-col gap-1">
-            <span className="flex justify-between text-sm">
-              <span className="font-bold">{categoryInfo("expense", b.category, custom).label}</span>
-              <span className={over ? "font-bold text-coral-text" : "text-muted"}>
-                {formatPeso(u)} of {formatPeso(b.amount)}
+          <Link
+            key={`${r.kind}-${r.id}`}
+            href={r.kind === "goal" ? "/insights#goals" : "/plan/budgets"}
+            className="-mx-2 flex flex-col gap-1 rounded-[14px] px-2 py-1 hover:bg-sea-tint"
+          >
+            <span className="flex justify-between gap-3 text-sm">
+              <span className="truncate font-bold">{name}</span>
+              <span
+                className={`shrink-0 ${r.tone === "coral" ? "font-bold text-coral-text" : "text-muted"}`}
+              >
+                {formatPeso(r.spent)} of {formatPeso(r.limit)}
               </span>
             </span>
-            <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-line-soft">
+            <span
+              role="img"
+              aria-label={`${formatPeso(r.spent)} of ${formatPeso(r.limit)}, ${when}`}
+              className="h-2 overflow-hidden rounded-full bg-line-soft"
+            >
               <span
-                className={`block h-full rounded-full ${over ? "bg-coral" : "bg-sea"}`}
-                style={{ width: `${Math.min(100, (u / b.amount) * 100)}%` }}
+                className={`block h-full rounded-full ${BAR[r.tone]}`}
+                style={{ width: `${Math.min(100, (r.spent / r.limit) * 100)}%` }}
               />
             </span>
-          </span>
+            <span className="text-[13px] text-muted">{when}</span>
+          </Link>
         );
       })}
-    </Link>
+    </section>
   );
 }
 
