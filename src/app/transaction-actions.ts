@@ -244,7 +244,7 @@ export async function saveTransaction(
 }
 
 /**
- * A new expense's goal or budget, as Insights counts it (in pesos). Only a
+ * A new expense's goal or budget, as Insights counts it (peso wallets). Only a
  * nice-to-have: any failure, or a table not made yet, just leaves it out.
  */
 async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp | null> {
@@ -281,31 +281,31 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
         .eq("category", row.category)
         .gte("occurred_on", from)
         .lte("occurred_on", to),
-      supabase.from("accounts").select("id, fx_rate").eq("currency", "USD"),
+      supabase.from("accounts").select("id").eq("currency", "USD"),
     ]);
     if (txns.error) return null;
-    const rates = new Map(
-      (usd.error ? [] : usd.data).map((a) => [a.id as string, Number(a.fx_rate ?? 0)]),
-    );
-    const pesos = (accountId: string, amount: number) =>
-      rates.has(accountId) ? roundCents(amount * rates.get(accountId)!) : amount;
+    // Goals and budgets count peso wallets only.
+    const dollars = new Set((usd.error ? [] : usd.data).map((a) => a.id as string));
+    if (dollars.has(row.account_id)) return null;
     return headsUp({
       buy: {
         type: row.type,
-        amount: pesos(row.account_id, row.amount),
+        amount: row.amount,
         category: row.category,
         subcategory: row.subcategory ?? null,
         occurredOn: row.occurred_on,
       },
       goals,
       budget,
-      txns: txns.data.map((t) => ({
-        type: t.type,
-        amount: pesos(t.account_id as string, Number(t.amount)),
-        category: t.category as string | null,
-        subcategory: (t.subcategory as string | null) ?? null,
-        occurredOn: t.occurred_on as string,
-      })),
+      txns: txns.data
+        .filter((t) => !dollars.has(t.account_id as string))
+        .map((t) => ({
+          type: t.type,
+          amount: Number(t.amount),
+          category: t.category as string | null,
+          subcategory: (t.subcategory as string | null) ?? null,
+          occurredOn: t.occurred_on as string,
+        })),
       today: day,
     });
   } catch {

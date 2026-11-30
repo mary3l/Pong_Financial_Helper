@@ -10,6 +10,7 @@ import {
   formatPeso,
   fxGain,
   inPesos,
+  pesoWalletsOnly,
   interestTax,
   interestEstimate,
   interestFor,
@@ -408,5 +409,20 @@ describe("groupAccounts", () => {
       ["BNPL", ["spl"]],
       ["People", ["p"]],
     ]);
+  });
+});
+
+describe("pesoWalletsOnly", () => {
+  it("leaves out what was spent from dollar wallets, unconverted", () => {
+    const accounts = [
+      { id: "cash", currency: "PHP" as const },
+      { id: "usd", currency: "USD" as const },
+    ];
+    const txns = [
+      { accountId: "cash", amount: 100 },
+      { accountId: "usd", amount: 10 },
+    ];
+    expect(pesoWalletsOnly(txns, accounts)).toEqual([{ accountId: "cash", amount: 100 }]);
+    expect(pesoWalletsOnly(txns, [accounts[0]])).toBe(txns);
   });
 });

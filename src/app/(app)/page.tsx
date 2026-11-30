@@ -41,11 +41,11 @@ import {
   formatMoney,
   formatPeso,
   fxGain,
-  inPesos,
   isDebt,
   isSpendable,
   pesoTotal,
   pesoValue,
+  pesoWalletsOnly,
   purposeLabel,
   roundCents,
 } from "@/lib/money";
@@ -366,7 +366,7 @@ async function Dashboard() {
 
 /**
  * Goals & budgets: running spending goals (Insights), then budgets for this
- * kinsenas, on every screen size. Counted as Insights counts them, in pesos.
+ * kinsenas, on every screen size. Peso wallets only, as Insights counts goals.
  */
 async function GoalsBudgetsCard({
   budgets,
@@ -391,11 +391,14 @@ async function GoalsBudgetsCard({
       ? getTransactions({ from: earliest, to: addDays(period.start, -1) })
       : [],
   ]);
-  const thisKinsenas = inPesos(kinsenas, accounts);
+  const thisKinsenas = pesoWalletsOnly(kinsenas, accounts);
   const rows = goalRows({
     goals,
     budgets,
-    goalTxns: [...inPesos(older, accounts), ...thisKinsenas.filter((t) => t.occurredOn <= today)],
+    goalTxns: [
+      ...pesoWalletsOnly(older, accounts),
+      ...thisKinsenas.filter((t) => t.occurredOn <= today),
+    ],
     kinsenasTxns: thisKinsenas,
     today,
   });

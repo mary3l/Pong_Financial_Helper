@@ -151,14 +151,17 @@ describe("saveTransaction", () => {
       expect((await saveTransaction(buy)).headsUp).toMatchObject({ kind: "budget", left: -320.46 });
     });
 
-    it("counts a dollar wallet's spend in pesos", async () => {
+    it("leaves dollar wallets out: no line for one, and theirs don't count", async () => {
       useDb({
-        budgets: [{ category: "food", amount: 10000 }],
-        accounts: [{ id: "usd-1", currency: "USD", fx_rate: 58 }],
+        budgets: [{ category: "food", amount: 1000 }],
+        accounts: [{ id: "usd-1", currency: "USD" }],
+        transactions: [
+          { ...before, account_id: "usd-1", amount: 500, subcategory: null, occurred_on: day },
+        ],
       });
-      expect(
-        (await saveTransaction({ ...buy, accountId: "usd-1", amount: 10 })).headsUp,
-      ).toMatchObject({ left: 9420 });
+      expect(await saveTransaction({ ...buy, accountId: "usd-1", amount: 10 })).toEqual({});
+      // ₱1,000 less the ₱120.46 just logged; the dollar ones aren't counted.
+      expect((await saveTransaction(buy)).headsUp).toMatchObject({ left: 879.54 });
     });
 
     it("nothing for an edit, income, or with no goal or budget; a failed read still saves", async () => {

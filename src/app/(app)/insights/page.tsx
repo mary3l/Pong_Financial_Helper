@@ -40,7 +40,7 @@ import {
   weekendSplit,
   type Suggestion,
 } from "@/lib/insights";
-import { inPesos } from "@/lib/money";
+import { inPesos, pesoWalletsOnly } from "@/lib/money";
 import { occurrences } from "@/lib/schedule";
 import { categoryTrends, periodOf, readSpan, trendPeriods, type Span } from "@/lib/trend";
 import { GoalComposer, type GoalPrefill } from "./goal-controls";
@@ -148,13 +148,13 @@ async function Insights({ searchParams }: Pick<PageProps<"/insights">, "searchPa
   const goals =
     savedGoals === "missing" ? [] : savedGoals.filter((g) => g.endsOn >= addDays(today, -30));
   const earliest = goals.reduce((min, g) => (g.startsOn < min ? g.startsOn : min), from);
-  const goalTxns =
+  // Goals count peso wallets only, never converted dollars.
+  const goalTxns = pesoWalletsOnly(
     goals.length && (earliest < from || until < today)
-      ? inPesos(
-          await getTransactions({ from: earliest, to: today }).then(withoutArchived),
-          accounts,
-        )
-      : txns;
+      ? await getTransactions({ from: earliest, to: today }).then(withoutArchived)
+      : raw,
+    accounts,
+  );
   const progress = goals
     .map((goal) => ({ goal, progress: goalProgress(goal, goalTxns, today) }))
     // Running ones first, the soonest to end on top.
@@ -258,7 +258,16 @@ async function Insights({ searchParams }: Pick<PageProps<"/insights">, "searchPa
         )}
 
         {isCurrent && budgets.length > 0 && (
-          <BudgetSection items={budgetPace(budgets, trends, span, share)} label={label} />
+          <BudgetSection
+            // Budgets are in pesos: dollar wallets left out, not converted.
+            items={budgetPace(
+              budgets,
+              categoryTrends(pesoWalletsOnly(raw, accounts), periods),
+              span,
+              share,
+            )}
+            label={label}
+          />
         )}
 
         <HabitsSection
