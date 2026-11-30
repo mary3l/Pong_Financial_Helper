@@ -140,6 +140,8 @@ async function Insights({ searchParams }: Pick<PageProps<"/insights">, "searchPa
     windowDays: FREQUENT_DAYS,
     budgeted: new Set(budgets.map((b) => b.category)),
     kinsenasUsual,
+    goals: savedGoals === "missing" ? [] : savedGoals,
+    today,
   });
 
   // Goals: running ones, and ones that ended in the last 30 days.
