@@ -82,6 +82,43 @@ describe("logRecurring", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it("sets a payday saving aside: a transfer into its savings wallet, linked to the payday", async () => {
+    const saving = {
+      ...bill,
+      id: "sv",
+      kind: "saving",
+      name: "Save → GoTyme",
+      amount: 2000,
+      account_id: null,
+      to_account_id: "gotyme",
+    };
+    const accounts = [
+      ...wallets,
+      { id: "gotyme", type: "ewallet", archived: false, currency: "PHP", created_at: "5" },
+    ];
+    useDb({ recurring_items: [saving], accounts });
+    expect(await logRecurring("sv", "2026-11-15", "cash", 2000)).toEqual({});
+    const [txn] = db.table("transactions");
+    expect(txn).toMatchObject({
+      type: "transfer",
+      amount: 2000,
+      account_id: "cash",
+      to_account_id: "gotyme",
+      note: "Save → GoTyme",
+      occurred_on: "2026-11-19",
+    });
+    expect(txn.category).toBeUndefined();
+    expect(db.writes("bill_payments")).toEqual([
+      { recurring_item_id: "sv", due_on: "2026-11-15", transaction_id: txn.id },
+    ]);
+    // Not from the savings wallet itself.
+    useDb({ recurring_items: [saving], accounts });
+    expect(await logRecurring("sv", "2026-11-30", "gotyme", 2000)).toEqual({
+      error: "Pick a wallet to move it from, not the savings wallet itself.",
+    });
+    expect(db.table("transactions")).toEqual([]);
+  });
+
   it("logs a payday as income with the amount that came in", async () => {
     useDb({
       recurring_items: [{ ...bill, kind: "payday", amount: null, account_id: null }],

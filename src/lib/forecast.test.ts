@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isOwed,
   itemEffect,
+  itemLabel,
   nextUnreceivedPayday,
   project,
   scheduledItems,
@@ -242,6 +243,85 @@ describe("scheduled items", () => {
     );
     expect(item).toMatchObject({ kind: "planned", flow: "out", setAsideTo: "save" });
     expect(itemEffect(item)).toBe(-2500);
+  });
+
+  describe("a payday saving (pay yourself first)", () => {
+    const saving = {
+      ...payday,
+      id: "sv",
+      kind: "saving" as const,
+      name: "Save → GoTyme",
+      amount: 2000,
+      accountId: null,
+      // Only there for the schedule's checks: it falls on your paydays.
+      frequency: "monthly" as const,
+      day1: 1,
+      day2: null,
+      toAccountId: "gotyme",
+      startsOn: "2026-10-20",
+    };
+    const savings = (
+      recurring: ScheduleInputs["recurring"] = [payday, saving],
+      billPayments: ScheduleInputs["billPayments"] = [],
+    ) =>
+      scheduledItems({ recurring, billPayments, planned: [] }, TODAY, "2026-12-02").filter(
+        (i) => i.id === "sv",
+      );
+
+    it("falls on every payday, as money out into its savings wallet", () => {
+      const items = savings();
+      // Oct 30 was a payday after it was added and it's not set aside: still owed.
+      expect(items.map((i) => i.dueOn)).toEqual(["2026-10-30", "2026-11-15", "2026-11-30"]);
+      expect(items[1]).toMatchObject({
+        kind: "bill",
+        flow: "out",
+        amount: 2000,
+        setAsideTo: "gotyme",
+        category: null,
+      });
+      expect(itemEffect(items[1])).toBe(-2000);
+      expect(itemLabel(items[1])).toBe("Savings");
+    });
+
+    it("moves with your payday, and set aside ones count 0", () => {
+      const weekly = { ...payday, frequency: "weekly" as const, day1: 5, day2: null };
+      // Fridays in November 2026: 6, 13, 20, 27.
+      expect(savings([weekly, { ...saving, startsOn: TODAY }]).map((i) => i.dueOn)).toEqual([
+        "2026-11-06",
+        "2026-11-13",
+        "2026-11-20",
+        "2026-11-27",
+      ]);
+      const done = savings(undefined, [
+        { recurringItemId: "sv", dueOn: "2026-10-30", transactionId: "t1" },
+        { recurringItemId: "sv", dueOn: "2026-11-15", transactionId: "t2" },
+      ]);
+      expect(done.map((i) => i.dueOn)).toEqual(["2026-11-15", "2026-11-30"]);
+      expect(itemEffect(done[0])).toBe(0);
+    });
+
+    it("never before the day it was added, and none with no payday", () => {
+      expect(savings([payday, { ...saving, startsOn: "2026-11-16" }]).map((i) => i.dueOn)).toEqual([
+        "2026-11-30",
+      ]);
+      expect(savings([saving])).toEqual([]);
+    });
+
+    it("holds the money back in the projection", () => {
+      const without = project(7000, scheduledItems(inputs(), TODAY, "2026-12-02"), TODAY, 30);
+      const withIt = project(
+        7000,
+        scheduledItems(
+          inputs({ recurring: [payday, rent, allowance, { ...saving, startsOn: TODAY }] }),
+          TODAY,
+          "2026-12-02",
+        ),
+        TODAY,
+        30,
+      );
+      // Two paydays in the 30 days: ₱4,000 less by the end.
+      expect(withIt.days.at(-1)!.balance).toBe(without.days.at(-1)!.balance - 4000);
+    });
   });
 
   it("unpaid installments are owed, late ones included", () => {
