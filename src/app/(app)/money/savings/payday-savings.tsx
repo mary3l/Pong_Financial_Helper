@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { removePaydaySaving, savePaydaySaving } from "@/app/saving-actions";
 import { FIELD_CLASS } from "@/components/choice-chip";
 import { FormDialog } from "@/components/form-dialog";
 import type { Account } from "@/lib/data";
+import type { ForecastItem } from "@/lib/forecast";
 import { formatShortDay } from "@/lib/dates";
 import { interestPresetFor } from "@/lib/interest-presets";
 import { accountTypeLabel, formatPeso, parseAmount } from "@/lib/money";
-import { byEarnings } from "@/lib/payday-saving";
+import { byEarnings, dailyWithSaving, spareEachPayday } from "@/lib/payday-saving";
 
 // Pay yourself first: a set amount into a savings wallet on every payday.
 // Safe to spend holds it back from the day your pay lands, and Coming up has
@@ -24,6 +25,23 @@ export type PaydaySaving = {
 
 const PAYOUT = { daily: "added daily", monthly: "added monthly", maturity: "at maturity" } as const;
 
+/**
+ * What you really have, to work out what you can spare: the same plan Home's
+ * Safe to spend uses.
+ */
+type Guide = {
+  /** Spending money in your wallets now. */
+  start: number;
+  /** Everything scheduled ahead: paydays, bills, payments, your other savings. */
+  items: ForecastItem[];
+  /** Your paydays in the next couple of months: where a saving falls. */
+  paydays: string[];
+  /** What you usually spend a day (the last 30 days). */
+  usualPerDay: number;
+  /** Savings wallets with a goal: what to save each payday to reach it, and the goal. */
+  goals: Record<string, { perPayday: number; amount: number }>;
+};
+
 export function PaydaySavings({
   savings,
   into,
@@ -32,7 +50,12 @@ export function PaydaySavings({
   nextPayday,
   payFrom,
   today,
-}: {
+  start = 0,
+  items = [],
+  paydays = [],
+  usualPerDay = 0,
+  goals = {},
+}: Partial<Guide> & {
   savings: PaydaySaving[];
   /** Your peso savings wallets, to save into. */
   into: Account[];
@@ -101,6 +124,7 @@ export function PaydaySavings({
           nextPayday={nextPayday}
           payFrom={payFrom}
           today={today}
+          guide={{ start, items, paydays, usualPerDay, goals }}
           onClose={() => setEditing(null)}
         />
       )}
@@ -117,8 +141,10 @@ function SavingForm({
   nextPayday,
   payFrom,
   today,
+  guide,
   onClose,
 }: {
+  guide: Guide;
   saving: PaydaySaving | null;
   /** Wallets another payday saving goes into already. */
   taken: Set<string>;
@@ -145,6 +171,31 @@ function SavingForm({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
   const picked = options.find((o) => o.wallet.id === toId);
+
+  // From what you really have: your wallets, everything due, your paydays.
+  const { start, items, paydays, usualPerDay, goals } = guide;
+  const plan = { start, items, today, paydays, savingId: saving?.id ?? null };
+  // The most you can save each payday and still have what you usually spend a day.
+  const spare = useMemo(
+    () =>
+      spareEachPayday({ start, items, today, paydays, usualPerDay, savingId: saving?.id ?? null }),
+    [start, items, today, paydays, usualPerDay, saving?.id],
+  );
+  const now = useMemo(
+    () =>
+      dailyWithSaving({ start, items, today, paydays, amount: 0, savingId: saving?.id ?? null }),
+    [start, items, today, paydays, saving?.id],
+  );
+  const daily = paydays.length
+    ? dailyWithSaving({ ...plan, amount: amount > 0 ? amount : 0 })
+    : null;
+  const goal = goals[toId];
+  const suggestions = [
+    ...(spare > 0 ? [{ label: "You can spare", value: spare }] : []),
+    ...(goal ? [{ label: `For your ${formatPeso(goal.amount)} goal`, value: goal.perPayday }] : []),
+  ];
+  const short = daily !== null && (daily.perDay <= 0 || daily.perDay < usualPerDay);
+  const period = daily ? `from ${formatShortDay(daily.from, today)}` : "";
   const about = picked ? interestPresetFor(picked.wallet.name)?.about : undefined;
 
   function save(e: React.FormEvent) {
@@ -187,6 +238,41 @@ function SavingForm({
             placeholder="₱0"
             className={`${FIELD_CLASS} sm:w-44`}
           />
+          {suggestions.length > 0 && (
+            <div role="group" aria-label="Suggested" className="flex flex-wrap gap-2 pt-1">
+              {suggestions.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  aria-pressed={amount === s.value}
+                  onClick={() => setAmountText(String(s.value))}
+                  className={`h-9 rounded-full px-3 text-[13px] font-extrabold ${
+                    amount === s.value ? "bg-sea text-white" : "bg-mint text-sea-dark"
+                  }`}
+                >
+                  {s.label} · {formatPeso(s.value)}
+                </button>
+              ))}
+            </div>
+          )}
+          {goal && spare < goal.perPayday && (
+            <p className="text-[13px] text-muted">The goal needs more than you can spare.</p>
+          )}
+          {paydays.length > 0 && spare === 0 && (
+            <p className="text-[13px] font-bold text-coral-text">
+              {now.short
+                ? "Nothing to spare right now: your bills already take your spending money under ₱1,000."
+                : `Nothing to spare right now: after payday your daily amount (${formatPeso(now.perDay)}) is already under what you usually spend (${formatPeso(usualPerDay)}).`}
+            </p>
+          )}
+          {daily && amount > 0 && (
+            <p className={`text-[13px] ${short ? "font-bold text-coral-text" : "text-muted"}`}>
+              {daily.perDay > 0
+                ? `Leaves ≈ ${formatPeso(daily.perDay)} a day ${period}`
+                : `Leaves nothing to spend, ${period}`}
+              {short && usualPerDay > 0 && ` · you usually spend ${formatPeso(usualPerDay)}`}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">

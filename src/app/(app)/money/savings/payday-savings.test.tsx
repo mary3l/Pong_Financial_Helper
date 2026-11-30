@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { removePaydaySaving, savePaydaySaving } from "@/app/saving-actions";
 import type { Account } from "@/lib/data";
+import type { ForecastItem } from "@/lib/forecast";
+import { formatPeso } from "@/lib/money";
+import { spareEachPayday } from "@/lib/payday-saving";
 import { PaydaySavings } from "./payday-savings";
 
 vi.mock("@/app/saving-actions", () => ({
@@ -105,6 +108,80 @@ describe("PaydaySavings", () => {
     expect(removePaydaySaving).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Tap again" }));
     expect(removePaydaySaving).toHaveBeenCalledWith("sv");
+  });
+
+  describe("how much to save, from what you really have", () => {
+    const paydays = ["2026-12-15", "2026-12-30", "2027-01-15", "2027-01-30"];
+    const item = (patch: Partial<ForecastItem>): ForecastItem => ({
+      key: `${patch.kind ?? "bill"}|${patch.id ?? "x"}|${patch.dueOn}`,
+      kind: "bill",
+      flow: "out",
+      id: "x",
+      name: "x",
+      amount: 0,
+      dueOn: TODAY,
+      accountId: null,
+      category: null,
+      estimate: false,
+      transactionId: null,
+      ...patch,
+    });
+    const items = [
+      ...paydays.map((d) =>
+        item({ kind: "payday", flow: "in", id: "pay", amount: 18000, dueOn: d }),
+      ),
+      item({ id: "rent", amount: 6000, dueOn: "2026-12-20" }),
+    ];
+    const real = { start: 3000, items, paydays, usualPerDay: 450 };
+    const spare = spareEachPayday({ ...real, today: TODAY, savingId: null });
+
+    it("suggests what you can spare, and says what it leaves a day", async () => {
+      const user = renderIt(real);
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      const chip = within(screen.getByRole("group", { name: "Suggested" })).getByRole("button", {
+        name: `You can spare · ${formatPeso(spare)}`,
+      });
+      await user.click(chip);
+      expect(screen.getByLabelText("Amount")).toHaveValue(String(spare));
+      expect(screen.getByText(/^Leaves ≈ ₱[\d,]+ a day from Dec 15/)).not.toHaveClass(
+        "text-coral-text",
+      );
+    });
+
+    it("warns when it leaves less than you usually spend", async () => {
+      const user = renderIt(real);
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      await user.type(screen.getByLabelText("Amount"), String(spare + 2000));
+      expect(screen.getByText(/you usually spend ₱450/)).toHaveClass("text-coral-text");
+    });
+
+    it("says there's nothing to spare when you're already short", async () => {
+      const user = renderIt({ ...real, usualPerDay: 5000 });
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      expect(screen.queryByRole("button", { name: /You can spare/ })).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/^Nothing to spare right now: after payday your daily amount/),
+      ).toHaveTextContent("under what you usually spend (₱5,000)");
+    });
+
+    it("suggests what the picked wallet's goal needs, and says when it's more than you can spare", async () => {
+      const user = renderIt({
+        ...real,
+        goals: { gotyme: { perPayday: spare + 1000, amount: 50000 } },
+      });
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      expect(
+        screen.queryByRole("button", { name: /For your ₱50,000 goal/ }),
+      ).not.toBeInTheDocument();
+      await user.click(
+        within(screen.getByRole("group", { name: "Into" })).getByRole("button", {
+          name: /^GoTyme/,
+        }),
+      );
+      expect(screen.getByText("The goal needs more than you can spare.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /For your ₱50,000 goal/ }));
+      expect(screen.getByLabelText("Amount")).toHaveValue(String(spare + 1000));
+    });
   });
 
   it("asks for a payday first", () => {
