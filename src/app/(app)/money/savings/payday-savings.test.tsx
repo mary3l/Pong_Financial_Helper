@@ -107,6 +107,71 @@ describe("PaydaySavings", () => {
     expect(removePaydaySaving).toHaveBeenCalledWith("sv");
   });
 
+  describe("how much to save", () => {
+    // Dec 15–29: ₱18,000 pay, ₱5,000 of bills, 15 days.
+    const budget = {
+      from: "2026-12-15",
+      to: "2026-12-29",
+      days: 15,
+      pay: 18000,
+      bills: 5000,
+      savings: [],
+    };
+
+    it("suggests 10% and 20% of pay, and says what it leaves a day", async () => {
+      const user = renderIt({ budget, usualPerDay: 450 });
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      const suggested = within(screen.getByRole("group", { name: "Suggested" }));
+      expect(suggested.getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "10% · ₱1,800",
+        "20% · ₱3,600",
+      ]);
+      await user.click(suggested.getByRole("button", { name: "10% · ₱1,800" }));
+      expect(screen.getByLabelText("Amount")).toHaveValue("1800");
+      // (18,000 − 5,000 − 1,800) ÷ 15.
+      expect(screen.getByText("Leaves ≈ ₱746 a day, Dec 15–29")).not.toHaveClass("text-coral-text");
+    });
+
+    it("warns when it leaves less than you usually spend", async () => {
+      const user = renderIt({ budget, usualPerDay: 450 });
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      await user.type(screen.getByLabelText("Amount"), "8800");
+      expect(
+        screen.getByText("Leaves ≈ ₱280 a day, Dec 15–29 · you usually spend ₱450"),
+      ).toHaveClass("text-coral-text");
+    });
+
+    it("leaves out the saving being edited, and counts your others", async () => {
+      const user = renderIt({
+        budget: {
+          ...budget,
+          savings: [
+            { id: "sv", amount: 2000 },
+            { id: "other", amount: 1500 },
+          ],
+        },
+        savings: [{ id: "sv", toAccountId: "gotyme", accountId: null, amount: 2000 }],
+      });
+      await user.click(screen.getByRole("button", { name: "Edit ₱2,000 to GoTyme" }));
+      // (18,000 − 5,000 − 1,500 − 2,000) ÷ 15.
+      expect(screen.getByText("Leaves ≈ ₱633 a day, Dec 15–29")).toBeInTheDocument();
+    });
+
+    it("suggests what the picked wallet's goal needs", async () => {
+      const user = renderIt({ budget, goals: { gotyme: { perPayday: 2350, amount: 50000 } } });
+      await user.click(screen.getByRole("button", { name: /Save every payday/ }));
+      const goalChip = /For your ₱50,000 goal/;
+      expect(screen.queryByRole("button", { name: goalChip })).not.toBeInTheDocument();
+      await user.click(
+        within(screen.getByRole("group", { name: "Into" })).getByRole("button", {
+          name: /^GoTyme/,
+        }),
+      );
+      await user.click(screen.getByRole("button", { name: "For your ₱50,000 goal · ₱2,350" }));
+      expect(screen.getByLabelText("Amount")).toHaveValue("2350");
+    });
+  });
+
   it("asks for a payday first", () => {
     renderIt({ perYear: null });
     expect(screen.getByRole("link", { name: "Set your payday first ›" })).toHaveAttribute(

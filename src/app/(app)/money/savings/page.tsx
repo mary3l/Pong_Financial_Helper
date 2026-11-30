@@ -1,10 +1,17 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getAccounts, getLastInterest, getRecurringItems } from "@/lib/data";
+import {
+  getAccounts,
+  getLastInterest,
+  getPlanInputs,
+  getRecurringItems,
+  getTransactions,
+} from "@/lib/data";
 import { addDays, today as getToday } from "@/lib/dates";
 import { getUsdRate } from "@/lib/fx";
-import { formatPeso, isSpendable, pesoTotal } from "@/lib/money";
-import { paydaysPerYear } from "@/lib/payday-saving";
+import { formatPeso, isSpendable, pesoTotal, pesoWalletsOnly, roundCents } from "@/lib/money";
+import { isSpending } from "@/lib/insights";
+import { goalPerPayday, paydaysPerYear, periodBudget } from "@/lib/payday-saving";
 import { occurrences } from "@/lib/schedule";
 import { MoneyTabs } from "../money-tabs";
 import { WalletManager } from "../wallet-manager";
@@ -31,11 +38,14 @@ async function Savings() {
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
-  const [accounts, lastInterest, usdRate, recurring] = await Promise.all([
+  const [accounts, lastInterest, usdRate, recurring, plan, lately] = await Promise.all([
     getAccounts(),
     getLastInterest(),
     getUsdRate(),
     getRecurringItems(),
+    // The next two paydays and what's due between them, for what to save.
+    getPlanInputs(today, 70),
+    getTransactions({ from: addDays(today, -29), to: today }),
   ]);
   const saved = accounts.filter((a) => !a.archived && isSpendable(a.type) && isSavingsWallet(a));
   const { accrued, perMonth } = walletInterest(saved, lastInterest, today);
@@ -45,6 +55,25 @@ async function Savings() {
   const payday = recurring.find((r) => r.kind === "payday");
   const spending = accounts.filter(
     (a) => !a.archived && isSpendable(a.type) && !isSavingsWallet(a) && a.currency !== "USD",
+  );
+  const paydays = payday ? occurrences(payday, today, addDays(today, 70)) : [];
+  const budget = periodBudget(plan.items, paydays);
+  // What you usually spend a day: the last 30 days from peso wallets, as Insights counts it.
+  const usualPerDay = roundCents(
+    pesoWalletsOnly(lately, accounts)
+      .filter(isSpending)
+      .reduce((sum, t) => sum + t.amount, 0) / 30,
+  );
+  const into = saved.filter((a) => a.currency !== "USD");
+  // Each savings wallet's goal, split over the paydays until its date.
+  const goals = Object.fromEntries(
+    into.flatMap((a) => {
+      const per =
+        payday && a.goalDate
+          ? goalPerPayday(a, occurrences(payday, today, addDays(a.goalDate, 1)).length, today)
+          : null;
+      return per ? [[a.id, { perPayday: per, amount: a.goalAmount! }]] : [];
+    }),
   );
 
   return (
@@ -63,7 +92,10 @@ async function Savings() {
               accountId: r.accountId,
               amount: r.amount!,
             }))}
-          into={saved.filter((a) => a.currency !== "USD")}
+          into={into}
+          budget={budget}
+          usualPerDay={usualPerDay}
+          goals={goals}
           from={spending}
           perYear={payday ? paydaysPerYear(payday) : null}
           nextPayday={payday ? (occurrences(payday, today, addDays(today, 40))[0] ?? null) : null}

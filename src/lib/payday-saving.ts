@@ -1,3 +1,6 @@
+import { addDays, daysBetween } from "@/lib/dates";
+import type { ForecastItem } from "@/lib/forecast";
+import { tidy } from "@/lib/insights";
 import { INTEREST_TAX, roundCents, type InterestPayout } from "@/lib/money";
 import type { Schedule } from "@/lib/schedule";
 
@@ -65,4 +68,58 @@ export function byEarnings<
   return wallets
     .map((wallet) => ({ wallet, perYear: yearlyInterestOn(wallet, amount || 1000, perYear) }))
     .sort((a, b) => (b.perYear ?? -1) - (a.perYear ?? -1));
+}
+
+/** Your next pay period: from the next payday up to the day before the one after. */
+export type PeriodBudget = {
+  from: string;
+  to: string;
+  days: number;
+  /** The next payday's pay, as Coming up shows it; null with no amount saved. */
+  pay: number | null;
+  /** Money out due in the period that isn't saving: bills, plans, installments, utang. */
+  bills: number;
+  /** Money into savings in the period: payday savings by id, and plans' set-asides. */
+  savings: { id: string; amount: number }[];
+};
+
+/**
+ * What your next pay period has to cover, from the forecast `items` and the
+ * next two `paydays` (dates the payday falls on). Null with fewer than two.
+ */
+export function periodBudget(items: ForecastItem[], paydays: string[]): PeriodBudget | null {
+  const [from, until] = paydays;
+  if (!from || !until) return null;
+  const inPeriod = items.filter(
+    (i) => !i.transactionId && i.dueOn >= from && i.dueOn < until && i.flow === "out",
+  );
+  const pay = items.find((i) => i.kind === "payday" && (i.scheduledOn ?? i.dueOn) === from);
+  const sum = (list: ForecastItem[]) => roundCents(list.reduce((a, i) => a + (i.amount ?? 0), 0));
+  return {
+    from,
+    to: addDays(until, -1),
+    days: daysBetween(from, until),
+    pay: pay?.amount ?? null,
+    bills: sum(inPeriod.filter((i) => i.setAsideTo === undefined)),
+    savings: inPeriod
+      .filter((i) => i.setAsideTo !== undefined)
+      .map((i) => ({ id: i.id, amount: i.amount ?? 0 })),
+  };
+}
+
+/**
+ * What to save each payday to reach a savings wallet's goal by its date:
+ * what's left, over the paydays until then, rounded up to ₱50. Future
+ * interest isn't counted, so it errs on the safe side. Null with no goal
+ * date ahead, no payday before it, or the goal reached.
+ */
+export function goalPerPayday(
+  wallet: { balance: number; goalAmount: number | null; goalDate: string | null },
+  paydaysUntilGoal: number,
+  today: string,
+): number | null {
+  if (!wallet.goalAmount || !wallet.goalDate || wallet.goalDate < today) return null;
+  const left = wallet.goalAmount - wallet.balance;
+  if (left <= 0 || paydaysUntilGoal < 1) return null;
+  return tidy(left / paydaysUntilGoal);
 }
