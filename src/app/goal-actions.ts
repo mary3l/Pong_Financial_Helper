@@ -44,6 +44,18 @@ export async function saveGoal(input: GoalInput): Promise<GoalResult> {
   if (!(await knownCategory(supabase, "expense", input.category)))
     return { error: "Pick a category." };
 
+  // One running goal per thing, so a buy never counts against two.
+  const running = await supabase
+    .from("spending_goals")
+    .select("subcategory")
+    .eq("category", input.category)
+    .gte("ends_on", start);
+  if (missingTable(running.error)) return MISSING;
+  if (running.error) return FAILED;
+  const key = subcategory?.toLowerCase() ?? "";
+  if (running.data.some((g) => (g.subcategory ?? "").toLowerCase() === key))
+    return { error: "You already have a goal on that. Remove it first to set a new one." };
+
   const { error } = await supabase.from("spending_goals").insert({
     category: input.category,
     subcategory,
