@@ -803,6 +803,62 @@ Then, in [Check access and connections](#check-access-and-connections):
 
 ---
 
+## Step 33 · Phone notifications
+
+File: `migrations/0033_push_notifications.sql`
+
+- `push_subscriptions`: each phone or browser that turned notifications on in Settings ›
+  Notifications (its push address and encryption keys).
+- `notify_settings`: which kinds you want: bills & payments, payday, utang/pautang.
+- `push_reminders`: what to send on which day. Pong rewrites the unsent ones each time Home, Plan
+  or Payments loads, so paying or removing something takes its reminder away.
+- `push_claim_due` and `push_drop_subscription`: the two functions the daily job calls (8:00 AM
+  Manila). Like the widget's, they run with the owner's rights, and they only work with the job's
+  secret. A wrong secret gets nothing.
+- `private.push_cron_secret`: only the SHA-256 hash of that secret, in a schema the app's API
+  never shows.
+
+Until you run this, Settings › Notifications says to run this step. Everything else works as
+before.
+
+**Then save the daily job's secret** (once, and again whenever you change `CRON_SECRET`). Use the
+same value you put in Vercel as `CRON_SECRET`. Only its hash is stored:
+
+```sql
+insert into private.push_cron_secret (hash)
+values (encode(sha256(convert_to('PASTE-YOUR-CRON_SECRET-HERE', 'UTF8')), 'hex'))
+on conflict (id) do update set hash = excluded.hash;
+```
+
+**And in Vercel** (Settings › Environment Variables), add the following, then redeploy:
+
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | from `node scripts/make-vapid-keys.mjs` |
+| `VAPID_PRIVATE_KEY` | from the same run. Keep it secret |
+| `CRON_SECRET` | any long random string, e.g. from `openssl rand -base64 32` |
+
+`vercel.json` runs the job every day at 00:00 UTC (8:00 AM in Manila).
+
+**Check**
+
+```sql
+select to_regclass('public.push_reminders') is not null       as tables,
+       exists (select 1 from private.push_cron_secret)        as secret_saved;
+```
+
+Expect `true`, `true`.
+
+Then, in [Check access and connections](#check-access-and-connections):
+
+- The CRUD check shows `push_subscriptions`, `notify_settings` and `push_reminders` with every
+  column `true` and four policies each.
+- The connections check lists each one's `user_id → auth.users (id)`, on delete `cascade`.
+  Reminders don't link to bills: they can come from six different tables, and Pong rewrites them
+  from the forecast instead.
+
+---
+
 ## Check access and connections
 
 Two read-only checks you can run any time. They only look; they change nothing.
@@ -951,7 +1007,8 @@ select
   exists (select 1 from information_schema.columns
           where table_name = 'planned_expenses' and column_name = 'to_account_id') as step_31,
   exists (select 1 from information_schema.columns
-          where table_name = 'recurring_items' and column_name = 'to_account_id') as step_32;
+          where table_name = 'recurring_items' and column_name = 'to_account_id') as step_32,
+  to_regclass('public.push_reminders') is not null        as step_33;
 ```
 
 The first `false` is the step to run next.

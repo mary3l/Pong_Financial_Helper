@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { Suspense } from "react";
 import { LogButton } from "@/components/log-button";
 import {
@@ -9,6 +9,7 @@ import {
   getTransactions,
   type Account,
 } from "@/lib/data";
+import { savePushReminders } from "@/lib/push-snapshot";
 import { addDays, formatRelativeDay, formatShortDay, today as getToday } from "@/lib/dates";
 import type { ForecastItem } from "@/lib/forecast";
 import { formatPeso } from "@/lib/money";
@@ -53,6 +54,8 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
     getPlanInputs(today, PLAN_DAYS),
     getTransactions({ from: today, to: today }),
   ]);
+  // Paying or removing something here takes its phone reminder away.
+  after(savePushReminders(items, today));
   if (!accounts.length) {
     return (
       <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">

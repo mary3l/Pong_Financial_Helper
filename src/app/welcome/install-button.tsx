@@ -6,14 +6,14 @@ type InstallPrompt = Event & { prompt: () => Promise<void> };
 
 const noChange = () => () => {};
 /** True on an iPhone or iPad, which can't hand over an install prompt. */
-const useIos = () =>
+export const useIos = () =>
   useSyncExternalStore(
     noChange,
     () => /iPhone|iPad|iPod/.test(navigator.userAgent),
     () => false,
   );
 /** True when Pong is already running as an installed app. Hidden on the server. */
-const useStandalone = () =>
+export const useStandalone = () =>
   useSyncExternalStore(
     noChange,
     () => window.matchMedia("(display-mode: standalone)").matches,

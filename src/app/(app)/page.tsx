@@ -52,6 +52,7 @@ import {
 import { PLAN_DAYS, PLAN_FLOOR, planToday, weekStartOf } from "@/lib/payment-plan";
 import { isContribution } from "@/lib/payroll";
 import { dueDate, isOverdue } from "@/lib/people";
+import { savePushReminders } from "@/lib/push-snapshot";
 import { saveWidgetSnapshot } from "@/lib/widget-snapshot";
 import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 
@@ -125,6 +126,8 @@ async function Dashboard() {
   // Started now, while the request's cookies can still be read, but Home
   // doesn't wait for it: after() only keeps the server up until it's done.
   after(saveWidgetSnapshot({ perDay: day.week.morningPace, until: day.week.until }, today));
+  // And the phone notifications (0033_push_notifications.sql).
+  after(savePushReminders(items, today));
   // The plan's balance: spending its daily amount, with BNPL caps held.
   const forecastDays = day.plan.days.slice(0, 30);
   const forecastLow = lowestBetween(forecastDays, today, addDays(today, 30))!;

@@ -985,6 +985,36 @@ export async function getWidgetKey(): Promise<{ createdAt: string } | null | "mi
   return data ? { createdAt: data.created_at } : null;
 }
 
+export type PushPhone = { id: string; endpoint: string; label: string | null; createdAt: string };
+export type PushSetup = {
+  phones: PushPhone[];
+  prefs: { bills: boolean; payday: boolean; people: boolean };
+};
+
+/** Settings › Notifications: your phones and which kinds you want. "missing" before step 33. */
+export async function getPushSetup(): Promise<PushSetup | "missing"> {
+  const supabase = await db();
+  const [phones, prefs] = await Promise.all([
+    supabase
+      .from("push_subscriptions")
+      .select("id, endpoint, label, created_at")
+      .order("created_at", { ascending: false }),
+    supabase.from("notify_settings").select("bills, payday, people").maybeSingle(),
+  ]);
+  if (phones.error?.code === "PGRST205" || prefs.error?.code === "PGRST205") return "missing";
+  if (phones.error) throw dbError(phones.error);
+  if (prefs.error) throw dbError(prefs.error);
+  return {
+    phones: (phones.data ?? []).map((p) => ({
+      id: p.id,
+      endpoint: p.endpoint,
+      label: p.label,
+      createdAt: p.created_at,
+    })),
+    prefs: prefs.data ?? { bills: true, payday: true, people: true },
+  };
+}
+
 /**
  * Grocery mode: price memory (barcode → name and latest price per store),
  * the stores you've shopped at, most recent first.

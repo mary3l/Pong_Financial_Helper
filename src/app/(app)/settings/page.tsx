@@ -2,11 +2,18 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { DisplayNameForm } from "@/components/display-name-form";
+import { NotifySetup } from "@/components/notify-setup";
 import { ChevronIcon } from "@/components/icons";
 import { ThemePicker } from "@/components/theme";
 import { WidgetSetup } from "@/components/widget-setup";
 import { getCurrentUser } from "@/lib/auth";
-import { getUserCategories, getBudgets, getRecurringItems, getWidgetKey } from "@/lib/data";
+import {
+  getUserCategories,
+  getBudgets,
+  getPushSetup,
+  getRecurringItems,
+  getWidgetKey,
+} from "@/lib/data";
 import { formatShortDay, today } from "@/lib/dates";
 import { formatPeso } from "@/lib/money";
 import { describeSchedule, hasOwnAmounts } from "@/lib/schedule";
@@ -73,6 +80,13 @@ export default function SettingsPage() {
         />
         <Row title="Import CSV · Export · Backup" soon />
       </Group>
+
+      <section className="flex flex-col gap-4 rounded-3xl bg-card p-6">
+        <h2 className="font-display text-xl font-semibold">Notifications</h2>
+        <Suspense fallback={<div className="h-40 rounded-[14px] bg-line-soft" />}>
+          <Notifications />
+        </Suspense>
+      </section>
 
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-6">
         <h2 className="font-display text-xl font-semibold">Home screen widget</h2>
@@ -214,6 +228,24 @@ async function Widget() {
   }
   return (
     <WidgetSetup keyMadeOn={key ? `on ${formatShortDay(today(new Date(key.createdAt)))}` : null} />
+  );
+}
+
+async function Notifications() {
+  const setup = await getPushSetup();
+  if (setup === "missing") {
+    return (
+      <p className="text-[15px] text-muted">
+        Run step 33 in <strong className="text-ink">supabase/SQL_GUIDE.md</strong>.
+      </p>
+    );
+  }
+  return (
+    <NotifySetup
+      phones={setup.phones}
+      prefs={setup.prefs}
+      publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || null}
+    />
   );
 }
 
