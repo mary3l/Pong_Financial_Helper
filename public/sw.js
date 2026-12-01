@@ -52,3 +52,36 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
   }
 });
+
+// Phone notifications (Web Push): show what Pong sent, and open its screen
+// when tapped. Messages are encrypted for this phone and only ever point
+// inside Pong.
+self.addEventListener("push", (event) => {
+  let message = { title: "Pong", body: "", url: "/" };
+  try {
+    message = { ...message, ...event.data.json() };
+  } catch {
+    // Not JSON: show the default.
+  }
+  const url = typeof message.url === "string" && /^\/(?!\/)/.test(message.url) ? message.url : "/";
+  event.waitUntil(
+    self.registration.showNotification(String(message.title), {
+      body: String(message.body ?? ""),
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) return open.navigate(url).then((w) => (w ?? open).focus());
+      return self.clients.openWindow(url);
+    }),
+  );
+});

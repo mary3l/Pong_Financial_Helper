@@ -20,7 +20,8 @@ insert into tests.tables (name) values
   ('person_entries'), ('products'), ('product_prices'), ('grocery_trips'),
   ('grocery_items'), ('widget_keys'), ('payroll_settings'), ('payroll_days'),
   ('payroll_overtime'), ('payroll_pay_changes'), ('payroll_cutoff_changes'),
-  ('user_categories'), ('spending_goals'), ('wishlist_items');
+  ('user_categories'), ('spending_goals'), ('wishlist_items'),
+  ('push_subscriptions'), ('notify_settings'), ('push_reminders');
 grant select on tests.tables to anon, authenticated;
 
 -- Each user's wallet id, for the "guessed id" test (the test knows it; RLS doesn't help).
@@ -113,13 +114,18 @@ begin
     values (uid, 'transport', 'Grab', 1500, today, today + 14);
   insert into public.wishlist_items (user_id, name, amount, category, earliest)
     values (uid, 'Siargao trip', 18000, 'fun', today + 30);
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, label)
+    values (uid, 'https://fcm.googleapis.com/fcm/send/' || key, repeat('B', 87), repeat('a', 22), 'Android');
+  insert into public.notify_settings (user_id) values (uid);
+  insert into public.push_reminders (user_id, send_on, kind, source, title, body, url)
+    values (uid, today + 1, 'bill', 'bill|x|tomorrow', 'Rent due tomorrow', '₱8,000', '/plan/payments');
 end $$;
 
 select tests.seed('11111111-1111-1111-1111-111111111111', 'key-of-a');
 select tests.seed('22222222-2222-2222-2222-222222222222', 'key-of-b');
 
 -- 6 checks per table (5 as user A, 1 signed out) + 5 more.
-select plan(22 * 6 + 5);
+select plan(25 * 6 + 5);
 
 -- As user A ---------------------------------------------------------------------
 

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { Suspense } from "react";
 import { ForecastChart } from "@/components/forecast-chart";
 import { Pong, type PongMood } from "@/components/pong";
+import { savePushReminders } from "@/lib/push-snapshot";
 import { categoryInfo } from "@/lib/categories";
 import {
   getUserCategories,
@@ -59,6 +60,8 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
     getPayroll(today),
     getTransactions({ from: today, to: today }),
   ]);
+  // Paying or removing something here takes its phone reminder away.
+  after(savePushReminders(items, today));
 
   if (!accounts.length) {
     return (

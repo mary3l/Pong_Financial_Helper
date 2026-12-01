@@ -42,4 +42,10 @@ describe("proxy routing", () => {
     const res = await visit("/plan");
     expect(res.headers.get("location")).toBe("https://pong.example/login");
   });
+
+  it("lets the daily notification job through signed out (it checks its own secret)", async () => {
+    const res = await visit("/api/push/send");
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+  });
 });

@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+// /api/push: the daily notification job, which checks its own secret.
+const PUBLIC_PATHS = ["/login", "/auth", "/api/push"];
 
 // Refreshes the Supabase session cookie and sends signed-out visitors to /login.
 // Signed out, `/` shows the public home page (app/welcome) at the same address.
