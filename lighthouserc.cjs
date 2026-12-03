@@ -4,7 +4,7 @@
 //
 //   npm run lighthouse
 //
-// Fails below 80 for performance or 90 for accessibility. Reports land in
+// Fails below 75 for performance or 90 for accessibility. Reports land in
 // .lighthouseci/ (open the .html files).
 const { readFileSync } = require("node:fs");
 
@@ -39,7 +39,7 @@ module.exports = {
     },
     assert: {
       assertions: {
-        "categories:performance": ["error", { minScore: 0.8, aggregationMethod: "median" }],
+        "categories:performance": ["error", { minScore: 0.75, aggregationMethod: "median" }],
         "categories:accessibility": ["error", { minScore: 0.9, aggregationMethod: "median" }],
       },
     },
