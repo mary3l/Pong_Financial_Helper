@@ -83,27 +83,30 @@ async function Savings() {
           SAVINGS · {formatPeso(total)}
           {perMonth > 0 && ` · earning ≈ ${formatPeso(perMonth)}/mo in interest`}
         </h2>
-        <PaydaySavings
-          savings={recurring
-            .filter((r) => r.kind === "saving" && r.toAccountId && r.amount)
-            .map((r) => ({
-              id: r.id,
-              toAccountId: r.toAccountId!,
-              accountId: r.accountId,
-              amount: r.amount!,
-            }))}
-          into={into}
-          start={plan.inWallets}
-          items={plan.items}
-          paydays={paydays}
-          usualPerDay={usualPerDay}
-          goals={goals}
-          from={spending}
-          perYear={payday ? paydaysPerYear(payday) : null}
-          nextPayday={payday ? (occurrences(payday, today, addDays(today, 40))[0] ?? null) : null}
-          payFrom={payday?.accountId ?? null}
-          today={today}
-        />
+        {/* Student mode: no payday to save on. What's saved stays, hidden. */}
+        {!plan.student && (
+          <PaydaySavings
+            savings={recurring
+              .filter((r) => r.kind === "saving" && r.toAccountId && r.amount)
+              .map((r) => ({
+                id: r.id,
+                toAccountId: r.toAccountId!,
+                accountId: r.accountId,
+                amount: r.amount!,
+              }))}
+            into={into}
+            start={plan.inWallets}
+            items={plan.items}
+            paydays={paydays}
+            usualPerDay={usualPerDay}
+            goals={goals}
+            from={spending}
+            perYear={payday ? paydaysPerYear(payday) : null}
+            nextPayday={payday ? (occurrences(payday, today, addDays(today, 40))[0] ?? null) : null}
+            payFrom={payday?.accountId ?? null}
+            today={today}
+          />
+        )}
         <WalletManager
           accounts={saved}
           accrued={accrued}

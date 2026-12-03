@@ -18,7 +18,7 @@ export async function Afford({ mode }: { mode: "modal" | "page" }) {
   await connection();
   const today = getToday();
   const plan = await getPlanInputs(today, HORIZON_DAYS);
-  const { accounts, inWallets, payday, items } = plan;
+  const { accounts, inWallets, payday, items, rules, student, nextAllowance } = plan;
   const credit = creditRoom(accounts);
   const cap = credit.length ? await getBnplCap(today, plan) : null;
   return (
@@ -27,8 +27,12 @@ export async function Afford({ mode }: { mode: "modal" | "page" }) {
       start={inWallets}
       items={items}
       today={today}
-      nextPayday={payday ? nextUnreceivedPayday(payday, items, today) : null}
-      payKnown={Boolean(payday?.amount)}
+      // Student mode: wait for the next allowance instead.
+      nextPayday={
+        student ? nextAllowance : payday ? nextUnreceivedPayday(payday, items, today) : null
+      }
+      rules={rules}
+      payKnown={student || Boolean(payday?.amount)}
       payday={payday ? { frequency: payday.frequency, day1: payday.day1, day2: payday.day2 } : null}
       credit={credit}
       cap={cap}

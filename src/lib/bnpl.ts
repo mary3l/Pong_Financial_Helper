@@ -2,7 +2,7 @@ import { addDays, daysBetween, formatShortDay } from "@/lib/dates";
 import { isOwed, project, type ForecastItem, type Purchase } from "@/lib/forecast";
 import { bnplFee, bnplFirstDue, buildSchedule, type PaymentRow } from "@/lib/installments";
 import { formatPeso, roundCents, type AccountType } from "@/lib/money";
-import { affordVerdict, type Verdict } from "@/lib/payment-plan";
+import { affordVerdict, type PlanRules, type Verdict } from "@/lib/payment-plan";
 import { MAX_GAP_DAYS, occurrences, nextOccurrence, type Schedule } from "@/lib/schedule";
 
 // BNPL credit you can still use: shown next to Safe to spend, never in it.
@@ -333,6 +333,7 @@ export function affordWithCredit({
   lines,
   cap,
   ratePerMonth = 0,
+  rules,
 }: {
   start: number;
   items: ForecastItem[];
@@ -343,6 +344,8 @@ export function affordWithCredit({
   /** Null before there's a cap at all. */
   cap: BnplCap | null;
   ratePerMonth?: number;
+  /** Worker or student mode: from getPlanInputs. */
+  rules?: PlanRules;
 }): CreditOption[] {
   const sameMonth = purchase.first.slice(0, 7) === today.slice(0, 7);
   const monthCap = cap ? (sameMonth ? cap.left : cap.cap) : null;
@@ -369,6 +372,7 @@ export function affordWithCredit({
           today,
           nextPayday: null,
           payments,
+          rules,
         })
       : null;
     const cycle = payday ? payCycle(payday, firstDue) : null;

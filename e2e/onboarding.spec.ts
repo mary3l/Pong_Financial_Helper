@@ -1,19 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { hydrated } from "./hydration";
 import { signInLink } from "./mailpit";
 
 // First-run setup, as a brand-new user: spending wallets, savings, what you
-// owe, then payday. Its own user (not past setup like the others), signed in
-// from scratch, so it doesn't touch the smoke tests' data.
+// owe, then payday. Each test has its own user (not past setup like the
+// others), signed in from scratch, so it doesn't touch the smoke tests' data.
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("setup asks for wallets, savings and what you owe before Home", async ({
-  page,
-  request,
-}, info) => {
-  const email = `e2e-onboarding-${info.project.name}@example.com`;
+/** A brand-new user, made again from scratch, signed in. */
+async function signInAsNewUser(page: Page, request: APIRequestContext, email: string) {
   const admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SECRET_KEY!,
@@ -36,6 +33,13 @@ test("setup asks for wallets, savings and what you owe before Home", async ({
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByText("Check your email")).toBeVisible();
   await page.goto(await signInLink(request, email));
+}
+
+test("setup asks for wallets, savings and what you owe before Home", async ({
+  page,
+  request,
+}, info) => {
+  await signInAsNewUser(page, request, `e2e-onboarding-${info.project.name}@example.com`);
 
   // Not set up yet: Home sends you to step 1.
   await expect(page).toHaveURL("/setup");
@@ -103,4 +107,42 @@ test("setup asks for wallets, savings and what you owe before Home", async ({
   await page.goto("/payroll");
   await expect(page.getByRole("button", { name: "Use estimate" })).toHaveCount(1);
   await expect(page.getByText("₱782.50")).toBeVisible();
+});
+
+test("a student skips pay and deductions, and plans until the next allowance", async ({
+  page,
+  request,
+}, info) => {
+  await signInAsNewUser(page, request, `e2e-student-${info.project.name}@example.com`);
+
+  await expect(page).toHaveURL("/setup");
+  await (await hydrated(page.getByLabel("Cash", { exact: true }))).fill("3000");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL("/setup/savings");
+  await (await hydrated(page.getByRole("link", { name: "Skip for now" }))).click();
+
+  // Your pay: Student, with the next allowance a week from now.
+  await expect(page).toHaveURL("/setup/pay");
+  await (await hydrated(page.getByRole("button", { name: "Student" }))).click();
+  await expect(page.getByText("How do you earn?")).toBeHidden();
+  const inAWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("Next allowance").fill(inAWeek);
+  await page.getByRole("button", { name: "Next" }).click();
+
+  // No deductions step: straight on to what you owe.
+  await expect(page).toHaveURL("/setup/credit");
+  await (await hydrated(page.getByRole("link", { name: "Next" }))).click();
+
+  // Bills only: the allowance was the last step's.
+  await expect(page).toHaveURL("/setup/payday");
+  await expect(page.getByRole("heading", { name: "Regular bills", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How do you get paid?" })).toBeHidden();
+  await (await hydrated(page.getByRole("button", { name: "Skip for now" }))).click();
+
+  // Home: the money lasts until the allowance.
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: /Next allowance ·/ })).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByRole("checkbox", { name: /Student/ })).toBeChecked();
+  await expect(page.getByRole("link", { name: /^Pay\b/ })).toBeHidden();
 });

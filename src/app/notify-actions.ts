@@ -55,8 +55,8 @@ export async function savePushSubscription(input: PhoneInput): Promise<NotifyRes
   // Write the reminders now rather than waiting for Home to open.
   try {
     const today = getToday();
-    const { items } = await getPlanInputs(today, PUSH_DAYS);
-    await savePushReminders(items, today);
+    const { items, allowanceReminder } = await getPlanInputs(today, PUSH_DAYS);
+    await savePushReminders(items, today, allowanceReminder);
   } catch {
     // Home writes them next time it opens.
   }

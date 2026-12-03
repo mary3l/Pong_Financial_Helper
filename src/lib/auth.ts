@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
+import { studentModeOf, type StudentMode } from "@/lib/student";
 import { createClient } from "@/lib/supabase/server";
 
 export type User = {
@@ -32,6 +33,17 @@ export const getCurrentUser = cache(async (): Promise<User> => {
       : null;
 
   return { id: claims.sub, email: claims.email ?? "", name };
+});
+
+/**
+ * Student mode and the next allowance (src/lib/student.ts). Doesn't redirect:
+ * signed out reads as a worker. Once per request.
+ */
+export const getStudentMode = cache(async (): Promise<StudentMode> => {
+  await connection();
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return studentModeOf(data?.claims?.user_metadata as Record<string, unknown> | undefined);
 });
 
 /** For Server Actions: a Supabase client for the signed-in user, or null. */

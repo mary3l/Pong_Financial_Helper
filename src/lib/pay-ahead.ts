@@ -1,12 +1,18 @@
 import { addDays, daysBetween, daysInMonth, isValidDate, weekdayOf } from "@/lib/dates";
 import { isOwed, type ForecastItem } from "@/lib/forecast";
 import { roundCents } from "@/lib/money";
-import { buildPaymentPlan, isBnplBill, PLAN_FLOOR, type PaymentPlan } from "@/lib/payment-plan";
+import {
+  buildPaymentPlan,
+  isBnplBill,
+  WORKER_RULES,
+  type PaymentPlan,
+  type PlanRules,
+} from "@/lib/payment-plan";
 
 // Plan › Payments › Calendar: pick the day you'll pay each loan payment, up
 // to its due date. Each one you lock comes out of the plan on that day, so
 // the days that are still safe for the others move with it. A day is safe
-// when paying then keeps every day until it's due at PLAN_FLOOR or more.
+// when paying then keeps every day until it's due at the plan's floor or more.
 // Pure, so the browser can use it too.
 
 /** Item key → the day you'll pay it. */
@@ -72,14 +78,16 @@ export function planWithLocks({
   held,
   locks,
   today,
+  rules = WORKER_RULES,
 }: {
   start: number;
   items: ForecastItem[];
   held: ForecastItem[];
   locks: Locks;
   today: string;
+  rules?: PlanRules;
 }): PaymentPlan {
-  return buildPaymentPlan({ start, items: [...withLocks(items, locks), ...held], today });
+  return buildPaymentPlan({ start, items: [...withLocks(items, locks), ...held], today, rules });
 }
 
 export type DayCheck = {
@@ -116,7 +124,7 @@ export function checkDay(
     }
   }
   if (lowOn === null) return { safe: true, low: null, lowOn: null };
-  return { safe: low >= PLAN_FLOOR, low, lowOn };
+  return { safe: low >= plan.floor, low, lowOn };
 }
 
 /** The first safe day to pay `item`, from today; its due date when no earlier day is. */

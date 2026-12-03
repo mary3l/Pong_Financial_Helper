@@ -1,13 +1,15 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { getStudentMode } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { SetupHeader } from "../setup-header";
 import { PayStep } from "./pay-step";
 
 export const metadata = { title: "Your pay · Pong Money" };
 
-// Step 3 of setup: gross pay and cutoffs, then when you're paid. Employees
-// see what their office takes next; everyone else goes on to what they owe.
+// Step 3 of setup: working or student first. Working: gross pay and cutoffs,
+// then when you're paid; employees see what their office takes next, everyone
+// else goes on to what they owe. Student: the next allowance, then what they owe.
 export default function SetupPayPage() {
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -26,7 +28,13 @@ export default function SetupPayPage() {
 
 async function Pay() {
   await connection();
+  // Back from a later step: the choice you made last.
+  const mode = await getStudentMode();
   return (
-    <PayStep today={today()} next={{ employee: "/setup/deductions", other: "/setup/credit" }} />
+    <PayStep
+      today={today()}
+      next={{ employee: "/setup/deductions", other: "/setup/credit" }}
+      student={mode}
+    />
   );
 }

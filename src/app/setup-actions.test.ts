@@ -105,6 +105,23 @@ describe("savePaydayAndBills", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it("saves only the bills for a student, keeping a saved payday", async () => {
+    useDb({ recurring_items: [{ id: "old-pay", kind: "payday", frequency: "monthly" }] });
+    const result = await savePaydayAndBills({
+      schedule: null,
+      amount: null,
+      accountId: null,
+      bills: input.bills,
+      billsOnly: true,
+    });
+    expect(result).toEqual({});
+    expect(db.table("recurring_items").map((r) => r.id)).toContain("old-pay");
+    expect(db.writes("recurring_items", "insert")).toEqual([
+      expect.objectContaining({ kind: "bill", name: "Rent" }),
+    ]);
+    expect(db.auth.updateUser).toHaveBeenCalledWith({ data: { setup_done: true } });
+  });
+
   it("updates a bill that's already saved", async () => {
     useDb({ recurring_items: [{ id: "b1", kind: "bill", frequency: "monthly" }] });
     await savePaydayAndBills({ ...input, bills: [{ ...input.bills[0], id: "b1" }] });
