@@ -26,7 +26,7 @@ import {
   shiftMonth,
   type Locks,
 } from "@/lib/pay-ahead";
-import { PLAN_FLOOR, type PaymentPlan } from "@/lib/payment-plan";
+import { WORKER_RULES, type PaymentPlan, type PlanRules } from "@/lib/payment-plan";
 
 // Plan › Payments › Calendar: plan the day you'll pay each payment. Tap one
 // to pick its day in a sheet; × on a planned one takes the plan off.
@@ -91,6 +91,7 @@ export function PayAheadCalendar({
   today,
   paydays,
   accounts,
+  rules = WORKER_RULES,
 }: {
   /** Spending money at the start of today. */
   start: number;
@@ -103,18 +104,20 @@ export function PayAheadCalendar({
   /** Upcoming paydays not received yet, soonest first. */
   paydays: string[];
   accounts: Account[];
+  /** Worker or student mode: from getPlanInputs. */
+  rules?: PlanRules;
 }) {
   const stored = useSyncExternalStore(subscribe, snapshot, () => NONE);
   const locks = useMemo(() => cleanLocks(stored, candidates, today), [stored, candidates, today]);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const plan = useMemo(
-    () => planWithLocks({ start, items, held, locks, today }),
-    [start, items, held, locks, today],
+    () => planWithLocks({ start, items, held, locks, today, rules }),
+    [start, items, held, locks, today, rules],
   );
   const before = useMemo(
-    () => planWithLocks({ start, items, held, locks: {}, today }),
-    [start, items, held, today],
+    () => planWithLocks({ start, items, held, locks: {}, today, rules }),
+    [start, items, held, today, rules],
   );
 
   if (!candidates.length) {
@@ -136,7 +139,7 @@ export function PayAheadCalendar({
 
   // The answer: still safe or not, the lowest day before the pay after next, and today's amount.
   const low = lowestBetween(plan.days, today, paydays[1] ?? addDays(today, 30));
-  const tight = plan.short || (low !== null && low.balance < PLAN_FLOOR);
+  const tight = plan.short || (low !== null && low.balance < plan.floor);
   const change = plan.perDay - before.perDay;
   const planned = candidates.filter((c) => locks[c.key]);
 

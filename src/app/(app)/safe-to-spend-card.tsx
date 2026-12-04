@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Pong, type PongMood } from "@/components/pong";
 import { addDays, formatShortDay } from "@/lib/dates";
 import { formatPeso, roundCents } from "@/lib/money";
-import { PLAN_DAYS, PLAN_FLOOR, type PlanToday } from "@/lib/payment-plan";
+import { PLAN_DAYS, type PlanToday } from "@/lib/payment-plan";
 
 // Home's Safe to spend card (design canvas 2.1), with Pong in the corner
 // saying how it's going. The amount is what's left of today's share of this
@@ -17,6 +17,8 @@ export function SafeToSpendCard({
   limitLeft,
   setAside,
   today,
+  student = false,
+  nextAllowance = null,
 }: {
   day: PlanToday;
   /** What Pong says about it, with his face to match. */
@@ -25,6 +27,9 @@ export function SafeToSpendCard({
   limitLeft: number;
   setAside: number;
   today: string;
+  /** Student mode: the money lasts until the next allowance. */
+  student?: boolean;
+  nextAllowance?: string | null;
 }) {
   const { week } = day;
   const { left: weekLeft, spent: weekSpent } = week;
@@ -72,6 +77,14 @@ export function SafeToSpendCard({
           <p className="text-[15px] leading-snug text-sea-text">
             Budget {formatPeso(budget)} this week
           </p>
+          {student && nextAllowance && (
+            <Link
+              href="/settings/allowance"
+              className="w-fit text-[15px] leading-snug font-bold text-white underline underline-offset-4"
+            >
+              Next allowance · {formatShortDay(nextAllowance, today)}
+            </Link>
+          )}
         </div>
         <Pong
           mood={pong.mood}
@@ -141,11 +154,13 @@ export function SafeToSpendCard({
           <BreakdownLine label="− Spent today" value={formatPeso(spent)} />
           <BreakdownLine label="= Left today" value={formatPeso(left)} strong divider />
           <BreakdownLine label="Left this week" value={formatPeso(weekLeft)} divider />
-          <BreakdownLine label="Always keep" value={formatPeso(PLAN_FLOOR)} />
+          <BreakdownLine label="Always keep" value={formatPeso(day.plan.floor)} />
         </dl>
         <p className="pt-2 text-[13px] leading-snug text-sea-text">
-          Every bill, loan, BNPL bill and payday in the next {PLAN_DAYS} days counts, and what you
-          usually put on BNPL is held on its bill day.
+          {student && nextAllowance
+            ? `Every bill, loan and BNPL bill until your allowance on ${formatShortDay(nextAllowance, today)} counts`
+            : `Every bill, loan, BNPL bill and payday in the next ${PLAN_DAYS} days counts`}
+          , and what you usually put on BNPL is held on its bill day.
           {setAside > 0 && <> Your {formatPeso(setAside)} in savings doesn&apos;t.</>}{" "}
           <Link
             href="/plan/payments"
@@ -182,7 +197,17 @@ function BreakdownLine({
 
 export function pongSays(
   day: PlanToday,
-  { hasWallets, hasPayday }: { hasWallets: boolean; hasPayday: boolean },
+  {
+    hasWallets,
+    hasPayday,
+    student = false,
+    nextAllowance = null,
+  }: {
+    hasWallets: boolean;
+    hasPayday: boolean;
+    student?: boolean;
+    nextAllowance?: string | null;
+  },
 ): PongLine {
   if (!hasWallets) {
     return {
@@ -193,7 +218,14 @@ export function pongSays(
     };
   }
   const { plan, week } = day;
-  if (!hasPayday && week.spent === 0) {
+  if (student && !nextAllowance) {
+    return {
+      mood: "listen",
+      message: "When's your next allowance?",
+      link: { href: "/settings/allowance", label: "Set next allowance" },
+    };
+  }
+  if (!student && !hasPayday && week.spent === 0) {
     return {
       mood: "listen",
       message: "When's payday? Tell me and I'll plan around it.",

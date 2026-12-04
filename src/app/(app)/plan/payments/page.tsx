@@ -50,12 +50,13 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
-  const [{ accounts, inWallets, items }, todays] = await Promise.all([
-    getPlanInputs(today, PLAN_DAYS),
-    getTransactions({ from: today, to: today }),
-  ]);
+  const [{ accounts, inWallets, items, rules, nextAllowance, allowanceReminder }, todays] =
+    await Promise.all([
+      getPlanInputs(today, PLAN_DAYS),
+      getTransactions({ from: today, to: today }),
+    ]);
   // Paying or removing something here takes its phone reminder away.
-  after(savePushReminders(items, today));
+  after(savePushReminders(items, today, allowanceReminder));
   if (!accounts.length) {
     return (
       <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
@@ -70,7 +71,14 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
     getCashSpent(todays, accounts),
     getCapLines(accounts, today),
   ]);
-  const { plan, held, capPerDay, start } = planToday({ inWallets, cash, items, today, lines });
+  const { plan, held, capPerDay, start } = planToday({
+    inWallets,
+    cash,
+    items,
+    today,
+    lines,
+    rules,
+  });
   // BNPL bills are paid on their due day; a credit card can be paid early.
   const creditLines = new Set(
     accounts.filter((a) => a.type === "credit_line" && a.creditKind !== "card").map((a) => a.id),
@@ -85,12 +93,14 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
     />
   );
   if (calendar) {
+    // Student mode: the next allowance stands in for payday.
     const paydays = [
-      ...new Set(
-        items
+      ...new Set([
+        ...items
           .filter((i) => i.kind === "payday" && !i.transactionId && i.dueOn > today)
           .map((i) => i.dueOn),
-      ),
+        ...(nextAllowance ? [nextAllowance] : []),
+      ]),
     ].sort();
     return (
       <div className="flex flex-col gap-3">
@@ -103,6 +113,7 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
           today={today}
           paydays={paydays}
           accounts={accounts}
+          rules={rules}
         />
       </div>
     );

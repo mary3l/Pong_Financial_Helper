@@ -10,7 +10,12 @@ import { createClient } from "@/lib/supabase/server";
  * the page: before step 33 is run the tables are missing, and any error is
  * ignored.
  */
-export async function savePushReminders(items: ForecastItem[], today: string): Promise<void> {
+export async function savePushReminders(
+  items: ForecastItem[],
+  today: string,
+  /** Student mode: the next allowance (getPlanInputs). */
+  allowanceOn: string | null = null,
+): Promise<void> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getClaims();
@@ -25,7 +30,7 @@ export async function savePushReminders(items: ForecastItem[], today: string): P
       .is("sent_at", null)
       .gte("send_on", today);
     if (cleared.error) return;
-    const rows = pushReminders(items, today).map((r) => ({ ...r, user_id: userId }));
+    const rows = pushReminders(items, today, allowanceOn).map((r) => ({ ...r, user_id: userId }));
     // Ones already sent keep their row, so they're skipped rather than sent twice.
     await supabase
       .from("push_reminders")
