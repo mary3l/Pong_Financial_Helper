@@ -43,7 +43,9 @@ import {
   type TransactionType,
   type WalletPurpose,
 } from "@/lib/money";
-import { USUAL_DAYS, billCycles, type CapLine } from "@/lib/payment-plan";
+import { USUAL_DAYS, billCycles, type CapLine, type PlanRules } from "@/lib/payment-plan";
+import { getStudentMode } from "@/lib/auth";
+import { planRulesFor, upcomingAllowance } from "@/lib/student";
 import {
   isEmployment,
   paydayAmounts,
@@ -1060,11 +1062,20 @@ export type PlanInputs = {
   inWallets: number;
   /** Savings, emergency fund and investments: yours, but not counted. */
   setAside: number;
+  /** Null in student mode: an allowance instead. */
   payday: RecurringItem | null;
   /** Everyone with utang or pautang. */
   people: Person[];
   /** Paydays, recurring and planned items, installments and utang from today for `days` days. */
   items: ForecastItem[];
+  /** Student mode (src/lib/student.ts). */
+  student: boolean;
+  /** Student mode: the next allowance, while it's still ahead. */
+  nextAllowance: string | null;
+  /** …or today: its phone reminder. */
+  allowanceReminder: string | null;
+  /** How the payment plan is worked out: pass to planToday and affordVerdict. */
+  rules: PlanRules;
 };
 
 /**
@@ -1153,15 +1164,19 @@ export async function getBnplCap(
 
 /** Everything the forecast, Safe to spend and Due soon work from. */
 export async function getPlanInputs(today: string, days: number): Promise<PlanInputs> {
-  const [accounts, allRecurring, billPayments, planned, plans, people] = await Promise.all([
+  const [accounts, allRecurring, billPayments, planned, plans, people, mode] = await Promise.all([
     getAccounts(),
     getRecurringItems(),
     getBillPayments(addDays(today, -LATE_BILL_DAYS)),
     getPlannedExpenses(today),
     getInstallmentPlans(),
     getPeople(),
+    getStudentMode(),
   ]);
-  const recurring = activeSavings(allRecurring, accounts);
+  // Student mode: no payday, so no payday savings either. Both stay saved, hidden.
+  const recurring = activeSavings(allRecurring, accounts).filter(
+    (r) => !mode.student || (r.kind !== "payday" && r.kind !== "saving"),
+  );
   // Someone else's plan on your credit line never touches your wallets, and a
   // salary loan comes off your payday instead (it's already lower).
   const installments = installmentInputs(plans.filter((p) => !p.personId && p.payBy !== "salary"));
@@ -1190,6 +1205,10 @@ export async function getPlanInputs(today: string, days: number): Promise<PlanIn
     payday: recurring.find((r) => r.kind === "payday") ?? null,
     people,
     items: await withPaidDates(items),
+    student: mode.student,
+    nextAllowance: upcomingAllowance(mode, today),
+    allowanceReminder: upcomingAllowance(mode, addDays(today, -1)),
+    rules: planRulesFor(mode, today),
   };
 }
 

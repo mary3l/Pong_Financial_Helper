@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { savePayrollSettings, setEmployment } from "@/app/payroll-actions";
+import { setStudentMode, startAsStudent, type StudentResult } from "@/app/student-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { DayPicker } from "@/components/day-picker";
@@ -31,6 +32,12 @@ import {
   type PayrollSettings,
 } from "@/lib/payroll";
 import { WEEKDAYS, occurrences, type Frequency, type Schedule } from "@/lib/schedule";
+import {
+  ALLOWANCE_MAX_DAYS,
+  WORKER_MODE,
+  allowanceDateProblem,
+  type StudentMode,
+} from "@/lib/student";
 
 type CutoffKind = Exclude<Frequency, "daily">;
 
@@ -52,13 +59,19 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 export function PayStep({
   today,
   next,
+  student = WORKER_MODE,
 }: {
   today: string;
   next: { employee: string; other: string };
+  /** Student mode as saved: Back from a later step keeps the choice. */
+  student?: StudentMode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  const [who, setWho] = useState<"working" | "student">(student.student ? "student" : "working");
+  const [allowanceOn, setAllowanceOn] = useState(student.nextAllowanceOn ?? "");
 
   const [employment, setEmploymentChoice] = useState<Employment | "irregular">("government");
   const [per, setPer] = useState<"month" | "day">("month");
@@ -138,8 +151,26 @@ export function PayStep({
 
   function save() {
     setError(null);
+    if (who === "student") {
+      const date = allowanceOn || null;
+      const problem = date ? allowanceDateProblem(date, today) : null;
+      if (problem) return setError(problem);
+      startTransition(async () => {
+        const saved = await startAsStudent(date);
+        if (saved.error) return setError(saved.error);
+        router.push(next.other);
+      });
+      return;
+    }
+    // Picked Student before, now Working: student mode goes off first.
+    const leaveStudent = async (): Promise<StudentResult> =>
+      student.student ? setStudentMode(false) : {};
     if (employment === "irregular") {
-      router.push(next.other);
+      startTransition(async () => {
+        const left = await leaveStudent();
+        if (left.error) return setError(left.error);
+        router.push(next.other);
+      });
       return;
     }
     if (!settings) {
@@ -157,6 +188,8 @@ export function PayStep({
     const schedule = picked.schedule;
     const how = employment;
     startTransition(async () => {
+      const left = await leaveStudent();
+      if (left.error) return setError(left.error);
       const saved = await savePayrollSettings(settings, null, schedule);
       if (saved.error) return setError(saved.error);
       const set = await setEmployment(how);
@@ -189,18 +222,52 @@ export function PayStep({
   return (
     <div className="flex flex-1 flex-col gap-4">
       <section className={section}>
-        <h2 id="earn-label" className="text-base font-extrabold">
-          How do you earn?
+        <h2 id="who-label" className="text-base font-extrabold">
+          How do you get money?
         </h2>
         {chips(
-          "earn-label",
-          [...EMPLOYMENTS, { value: "irregular" as const, label: "No regular pay" }],
-          employment,
-          setEmploymentChoice,
+          "who-label",
+          [
+            { value: "working" as const, label: "Working" },
+            { value: "student" as const, label: "Student" },
+          ],
+          who,
+          setWho,
         )}
       </section>
 
-      {employment !== "irregular" && (
+      {who === "student" && (
+        <section className={section}>
+          <label htmlFor="next-allowance" className="text-base font-extrabold">
+            Next allowance
+          </label>
+          <input
+            id="next-allowance"
+            type="date"
+            value={allowanceOn}
+            min={addDays(today, 1)}
+            max={addDays(today, ALLOWANCE_MAX_DAYS)}
+            onChange={(e) => setAllowanceOn(e.target.value)}
+            className={FIELD_CLASS}
+          />
+        </section>
+      )}
+
+      {who === "working" && (
+        <section className={section}>
+          <h2 id="earn-label" className="text-base font-extrabold">
+            How do you earn?
+          </h2>
+          {chips(
+            "earn-label",
+            [...EMPLOYMENTS, { value: "irregular" as const, label: "No regular pay" }],
+            employment,
+            setEmploymentChoice,
+          )}
+        </section>
+      )}
+
+      {who === "working" && employment !== "irregular" && (
         <>
           <section className={section}>
             <h2 id="gross-label" className="text-base font-extrabold">

@@ -6,7 +6,9 @@ import { NotifySetup } from "@/components/notify-setup";
 import { ChevronIcon } from "@/components/icons";
 import { ThemePicker } from "@/components/theme";
 import { WidgetSetup } from "@/components/widget-setup";
-import { getCurrentUser } from "@/lib/auth";
+import { StudentSwitch } from "@/components/student-switch";
+import { getCurrentUser, getStudentMode } from "@/lib/auth";
+import { upcomingAllowance } from "@/lib/student";
 import {
   getUserCategories,
   getBudgets,
@@ -28,6 +30,9 @@ export default function SettingsPage() {
       <h1 className="font-display text-3xl font-semibold">Settings &amp; tools</h1>
 
       <Group title="PLANNING">
+        <Suspense fallback={<li className="h-[68px] border-b border-line-soft" />}>
+          <StudentRow />
+        </Suspense>
         <Suspense fallback={<Row title="Payday & bills" href="/settings/payday" />}>
           <PaydayRow />
         </Suspense>
@@ -73,11 +78,9 @@ export default function SettingsPage() {
         <Row title="Grocery mode" detail="Scan as you shop and stay in budget" href="/grocery" />
         <Row title="Compare prices" detail="Price per ml, g or piece" href="/compare" />
         <Row title="Insights" detail="Is your spending going up or down?" href="/insights" />
-        <Row
-          title="Pay"
-          detail="Days worked, late, overtime, SSS, PhilHealth, Pag-IBIG, tax"
-          href="/payroll"
-        />
+        <Suspense fallback={null}>
+          <PayRow />
+        </Suspense>
         <Row title="Import CSV · Export · Backup" soon />
       </Group>
 
@@ -173,7 +176,41 @@ function Row({
   );
 }
 
+async function StudentRow() {
+  const { student } = await getStudentMode();
+  return (
+    <li className="border-b border-line-soft">
+      <StudentSwitch on={student} />
+    </li>
+  );
+}
+
+// Student mode hides the payroll calculator: its data stays saved.
+async function PayRow() {
+  const { student } = await getStudentMode();
+  if (student) return null;
+  return (
+    <Row
+      title="Pay"
+      detail="Days worked, late, overtime, SSS, PhilHealth, Pag-IBIG, tax"
+      href="/payroll"
+    />
+  );
+}
+
 async function PaydayRow() {
+  const mode = await getStudentMode();
+  if (mode.student) {
+    // getStudentMode waits for the request, so the clock is read at request time.
+    const next = upcomingAllowance(mode, today());
+    return (
+      <Row
+        title="Next allowance"
+        detail={next ? formatShortDay(next, today()) : "Not set"}
+        href="/settings/allowance"
+      />
+    );
+  }
   const items = await getRecurringItems();
   const payday = items.find((i) => i.kind === "payday");
   const bills = items.filter((i) => i.kind === "bill");
