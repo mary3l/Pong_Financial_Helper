@@ -4,8 +4,10 @@
 //
 //   npm run lighthouse
 //
-// Fails below 80 for performance or 90 for accessibility. Reports land in
-// .lighthouseci/ (open the .html files).
+// Fails when the median of 5 runs is below 80 for performance or 90 for
+// accessibility. 5 runs, not 3, so one slow run on a busy CI machine can't
+// sink the median (Home once scored 0.54, 0.79, 0.90 and failed on 0.79).
+// Reports land in .lighthouseci/ (open the .html files).
 const { readFileSync } = require("node:fs");
 
 const SESSION = "e2e/.auth/chromium.json";
@@ -31,7 +33,7 @@ module.exports = {
       startServerCommand: "npm run start",
       startServerReadyPattern: "Ready",
       url: [`${base}/`, `${base}/money`, `${base}/plan`, `${base}/add`],
-      numberOfRuns: 3,
+      numberOfRuns: 5,
       settings: {
         extraHeaders: { Cookie: sessionCookie() },
         chromeFlags: "--no-sandbox",
