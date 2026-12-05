@@ -13,7 +13,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { formatShortDay, isValidDate } from "@/lib/dates";
 import { splitAmount, walletCheck, type ForecastItem, type WalletCheck } from "@/lib/forecast";
 import { MAX_AMOUNT, formatPeso, parseAmount } from "@/lib/money";
-import { PLAN_FLOOR, affordVerdict, type Verdict } from "@/lib/payment-plan";
+import { WORKER_RULES, affordVerdict, type PlanRules, type Verdict } from "@/lib/payment-plan";
 import type { Schedule } from "@/lib/schedule";
 
 const MONTH_OPTIONS = [3, 6, 12];
@@ -42,6 +42,7 @@ export function AffordForm({
   credit,
   cap,
   wallets,
+  rules = WORKER_RULES,
 }: {
   /** "modal": over the page you were on, closing with back. "page": /afford opened directly. */
   mode: "modal" | "page";
@@ -49,7 +50,10 @@ export function AffordForm({
   start: number;
   items: ForecastItem[];
   today: string;
+  /** In student mode, the next allowance. */
   nextPayday: string | null;
+  /** Worker or student mode: from getPlanInputs. */
+  rules?: PlanRules;
   /** False when paydays add nothing because net pay isn't saved. */
   payKnown: boolean;
   payday: Schedule | null;
@@ -86,7 +90,7 @@ export function AffordForm({
 
   // Your own money: wallets, together or the one picked.
   const verdict =
-    valid && !line ? affordVerdict({ start, items, purchase, today, nextPayday }) : null;
+    valid && !line ? affordVerdict({ start, items, purchase, today, nextPayday, rules }) : null;
   const inWallet =
     valid && wallet
       ? walletCheck({ balance: wallet.balance, walletId: wallet.id, items, purchase, today })
@@ -103,12 +107,13 @@ export function AffordForm({
           lines: [line],
           cap,
           ratePerMonth: rate,
+          rules,
         })[0]
       : null;
   // From your own money and it's tight or doesn't fit: what each line would do.
   const suggestions =
     verdict && verdict.tone !== "comfortable" && credit.length
-      ? affordWithCredit({ start, items, purchase, today, payday, lines: credit, cap })
+      ? affordWithCredit({ start, items, purchase, today, payday, lines: credit, cap, rules })
       : [];
 
   function pickPayWith(id: string) {
@@ -506,7 +511,7 @@ function Result({
         <div className="flex justify-between gap-3">
           <dt>Lowest point after, same daily amount</dt>
           <dd
-            className={`font-extrabold ${after.lowest.balance < PLAN_FLOOR ? "text-coral-text" : ""}`}
+            className={`font-extrabold ${after.lowest.balance < verdict.floor ? "text-coral-text" : ""}`}
           >
             {formatPeso(after.lowest.balance)} on {formatShortDay(after.lowest.date, today)}
           </dd>
@@ -523,7 +528,7 @@ function Result({
       )}
       {verdict.tone === "no" && verdict.alreadyShort && (
         <p className="text-[13px] text-muted">
-          Even without this, your plan can&apos;t keep {formatPeso(PLAN_FLOOR)} in your wallets.
+          Even without this, your plan can&apos;t keep {formatPeso(verdict.floor)} in your wallets.
         </p>
       )}
     </>

@@ -38,12 +38,17 @@ function amountText(items: ForecastItem[]): string {
  * The reminders from today through the next PUSH_DAYS days:
  * - bills, cards, installments and planned payments: the day before and on
  *   the day (several on one day become one notification);
- * - payday: on the day, with what goes to savings;
+ * - payday: on the day, with what goes to savings (student mode: the next
+ *   allowance instead, on the day you set);
  * - utang/pautang: on the day it's due;
  * - on the last day, a nudge to open Pong so reminders keep coming.
  * Anything already paid or received is left out.
  */
-export function pushReminders(items: ForecastItem[], today: string): PushReminder[] {
+export function pushReminders(
+  items: ForecastItem[],
+  today: string,
+  allowanceOn: string | null = null,
+): PushReminder[] {
   const until = addDays(today, PUSH_DAYS);
   const inWindow = (d: string) => d >= today && d < until;
   const open = items.filter((i) => !i.transactionId);
@@ -85,6 +90,18 @@ export function pushReminders(items: ForecastItem[], today: string): PushReminde
       title: "Payday",
       body: parts.join(" · "),
       url: "/",
+    });
+  }
+
+  // Student mode: the next allowance, on the day. Uses the payday toggle.
+  if (allowanceOn && inWindow(allowanceOn)) {
+    out.push({
+      send_on: allowanceOn,
+      kind: "payday",
+      source: `allowance|${allowanceOn}`,
+      title: "Allowance today",
+      body: "Log it and set the next one",
+      url: "/settings/allowance",
     });
   }
 

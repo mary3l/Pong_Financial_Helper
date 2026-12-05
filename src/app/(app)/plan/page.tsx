@@ -24,7 +24,7 @@ import {
 import { formatPeso } from "@/lib/money";
 import { billsByPayday } from "@/lib/office-days";
 import { PERIOD_DAYS, paymentsByPeriod } from "@/lib/pay-periods";
-import { PLAN_DAYS, PLAN_FLOOR, planRows, planToday } from "@/lib/payment-plan";
+import { PLAN_DAYS, planRows, planToday } from "@/lib/payment-plan";
 import { BillsByPayday, PaymentsByPeriod } from "./payment-sections";
 import { PlanTabs, SegmentLinks } from "./plan-tabs";
 import { LogButton } from "@/components/log-button";
@@ -55,13 +55,14 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
   const today = getToday();
   // The whole plan and the pay periods; the chart and list still stop at `days`.
   const custom = await getUserCategories();
-  const [{ accounts, inWallets, payday, items }, payroll, todays] = await Promise.all([
+  const [inputs, payroll, todays] = await Promise.all([
     getPlanInputs(today, Math.max(PLAN_DAYS, PERIOD_DAYS)),
     getPayroll(today),
     getTransactions({ from: today, to: today }),
   ]);
+  const { accounts, inWallets, payday, items, rules, student, nextAllowance } = inputs;
   // Paying or removing something here takes its phone reminder away.
-  after(savePushReminders(items, today));
+  after(savePushReminders(items, today, inputs.allowanceReminder));
 
   if (!accounts.length) {
     return (
@@ -82,13 +83,24 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
     getCashSpent(todays, accounts),
     getCapLines(accounts, today),
   ]);
-  const { plan, start, held } = planToday({ inWallets, cash, items, today, lines });
+  const { plan, start, held } = planToday({ inWallets, cash, items, today, lines, rules });
+  const floor = plan.floor;
   const end = addDays(today, days);
   const forecastDays = plan.days.slice(0, days);
   const forecastLow = lowestBetween(forecastDays, today, end)!;
   const rows = planRows(plan, start, [...items, ...held], today).filter((r) => r.date < end);
-  const nextPayday = payday ? nextUnreceivedPayday(payday, items, today) : null;
-  const paydays = items.filter((i) => i.kind === "payday" && i.dueOn < end).map((i) => i.dueOn);
+  // Student mode: the next allowance stands in for payday.
+  const nextPayday = student
+    ? nextAllowance
+    : payday
+      ? nextUnreceivedPayday(payday, items, today)
+      : null;
+  const paydays = student
+    ? nextAllowance && nextAllowance < end
+      ? [nextAllowance]
+      : []
+    : items.filter((i) => i.kind === "payday" && i.dueOn < end).map((i) => i.dueOn);
+  const payWord = student ? "allowance" : "payday";
   const periods = paymentsByPeriod({ items, today, nextPayday });
   // Office days need the payroll calculator, which pays each cutoff on its own payday.
   const records = payroll && payroll !== "missing" ? payroll : null;
@@ -98,7 +110,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
   const weekOut = addDays(today, 7);
   const lowBeforePayday = nextPayday ? lowestBetween(forecastDays, today, nextPayday) : null;
   const headsUp = lowBeforePayday ?? forecastLow;
-  const pong = headsUpMood(headsUp);
+  const pong = headsUpMood(headsUp, floor);
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -121,7 +133,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
             days={forecastDays}
             paydays={paydays}
             low={forecastLow}
-            floor={PLAN_FLOOR}
+            floor={floor}
             height={170}
             label={`Projected balance for the next ${days} days, from ${formatPeso(inWallets)} today. Lowest ${formatPeso(forecastLow.balance)} on ${formatShortDay(forecastLow.date, today)}.`}
           />
@@ -136,11 +148,11 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
             </span>
             <span className="flex items-center gap-1.5">
               <span aria-hidden="true" className="h-3 w-0 border-l-2 border-dashed border-sun" />
-              Payday
+              {student ? "Allowance" : "Payday"}
             </span>
             <span className="flex items-center gap-1.5">
               <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-muted" />
-              {formatPeso(PLAN_FLOOR)}
+              {formatPeso(floor)}
             </span>
           </div>
         </section>
@@ -150,17 +162,25 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
           <div className="flex flex-col gap-0.5">
             <h2 className="text-[13px] font-extrabold text-muted">HEADS UP</h2>
             <p className="text-[15px] leading-snug">
-              {lowBeforePayday ? "Lowest point before payday is " : "Lowest point is "}
-              <strong className={headsUp.balance < PLAN_FLOOR ? "text-coral-text" : ""}>
+              {lowBeforePayday ? `Lowest point before ${payWord} is ` : "Lowest point is "}
+              <strong className={headsUp.balance < floor ? "text-coral-text" : ""}>
                 {formatPeso(headsUp.balance)} on {formatShortDay(headsUp.date, today)}
               </strong>
               {nextPayday && headsUp.date === addDays(nextPayday, -1)
-                ? ", the day before payday."
+                ? `, the day before ${payWord}.`
                 : "."}
               {headsUp.balance < 0 &&
                 " You'd run out before then. Move a bill, or wait on big buys."}
             </p>
-            {payday && payday.amount === null && (
+            {student && !nextAllowance && (
+              <p className="text-[13px] text-muted">
+                No next allowance set.{" "}
+                <Link href="/settings/allowance" className="font-extrabold text-sea-dark underline">
+                  Set it
+                </Link>
+              </p>
+            )}
+            {!student && payday && payday.amount === null && (
               <p className="text-[13px] text-muted">
                 Your net pay isn&apos;t saved, so paydays add nothing here.{" "}
                 <Link href="/settings/payday" className="font-extrabold text-sea-dark underline">
@@ -168,7 +188,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                 </Link>
               </p>
             )}
-            {!payday && (
+            {!student && !payday && (
               <p className="text-[13px] text-muted">
                 No payday set.{" "}
                 <Link href="/settings/payday" className="font-extrabold text-sea-dark underline">
@@ -236,9 +256,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                       {item.boughtOn &&
                         ` · bought ${formatShortDay(item.boughtOn, today)} on ${accounts.find((a) => a.id === item.lenderId)?.name ?? "your card"}, paid with its bill`}
                       {" · "}balance after{" "}
-                      <span
-                        className={balanceAfter < PLAN_FLOOR ? "font-bold text-coral-text" : ""}
-                      >
+                      <span className={balanceAfter < floor ? "font-bold text-coral-text" : ""}>
                         {formatPeso(balanceAfter)}
                       </span>
                     </span>
@@ -284,10 +302,10 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
   );
 }
 
-// The plan keeps PLAN_FLOOR, so only dipping under it is news.
-function headsUpMood(low: DayBalance): PongMood {
+// The plan keeps its floor, so only dipping under it is news.
+function headsUpMood(low: DayBalance, floor: number): PongMood {
   if (low.balance < 0) return "shocked";
-  if (low.balance < PLAN_FLOOR) return "worried";
+  if (low.balance < floor) return "worried";
   return "happy";
 }
 

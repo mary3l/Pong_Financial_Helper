@@ -25,6 +25,24 @@ const ROUND_TO = 10;
 /** A gap with nothing to pay at least this long gets a "Breathe" line. */
 export const BREATHE_DAYS = 5;
 
+/**
+ * How the plan is worked out. Workers keep PLAN_FLOOR and spread their money
+ * over the whole plan. In student mode you keep less, and the daily amount
+ * only has to last until your next allowance (`endsOn`, the first day it
+ * doesn't cover): what comes after is for that allowance to pay. The plan's
+ * balances still run the whole way, so later bills still show.
+ */
+export type PlanRules = { floor: number; endsOn: string | null };
+
+export const WORKER_RULES: PlanRules = { floor: PLAN_FLOOR, endsOn: null };
+
+/** How many days from `today` the daily amount has to last, within `days`. */
+export function spendDays(rules: PlanRules, today: string, days: number): number {
+  return rules.endsOn && rules.endsOn > today
+    ? Math.min(days, daysBetween(today, rules.endsOn))
+    : days;
+}
+
 /** One stretch of days with the same daily amount. `until` is the first day after it. */
 export type PlanSegment = { from: string; until: string; perDay: number };
 
@@ -41,6 +59,8 @@ export type PaymentPlan = {
   cushion: number;
   /** Even spending nothing, a bill would take you under the floor. */
   short: boolean;
+  /** What it always keeps in your wallets. */
+  floor: number;
 };
 
 /**
@@ -55,24 +75,29 @@ export function buildPaymentPlan({
   items,
   today,
   days = PLAN_DAYS,
+  rules = WORKER_RULES,
 }: {
   /** Spending money at the start of today. */
   start: number;
   items: ForecastItem[];
   today: string;
   days?: number;
+  rules?: PlanRules;
 }): PaymentPlan {
   const change = dailyChanges(items, today, days);
+  const { floor } = rules;
+  // Student mode: nothing to spend after the next allowance, until it's logged.
+  const spend = spendDays(rules, today, days);
   const segments: PlanSegment[] = [];
   let balance = start;
   let short = false;
-  for (let s = 0; s < days;) {
+  for (let s = 0; s < spend;) {
     let cum = 0;
     let best = Infinity;
     let end = s;
-    for (let t = s; t < days; t++) {
+    for (let t = s; t < spend; t++) {
       cum += change[t];
-      const most = (balance + cum - PLAN_FLOOR) / (t - s + 1);
+      const most = (balance + cum - floor) / (t - s + 1);
       // The latest day with the lowest limit, so a stretch runs as long as it can.
       if (most <= best) {
         best = most;
@@ -98,8 +123,9 @@ export function buildPaymentPlan({
     perDay: segments[0].perDay,
     days: balances,
     lowest,
-    cushion: roundCents(Math.max(0, lowest.balance - PLAN_FLOOR)),
+    cushion: roundCents(Math.max(0, lowest.balance - floor)),
     short,
+    floor,
   };
 }
 
@@ -135,7 +161,7 @@ function endOfDay(
 
 /**
  * The first day you can pay `item` without any day before its due date
- * ending under PLAN_FLOOR, keeping the plan's daily amounts. Today when it's
+ * ending under the plan's floor, keeping its daily amounts. Today when it's
  * safe now (or already due); its own due date when no earlier day is.
  */
 export function earliestToPay(item: ForecastItem, plan: PaymentPlan, today: string): string {
@@ -147,7 +173,7 @@ export function earliestToPay(item: ForecastItem, plan: PaymentPlan, today: stri
   // Paying on day p lowers every day from p until the due date.
   for (let p = Math.min(due, plan.days.length) - 1; p >= 0; p--) {
     low = Math.min(low, plan.days[p].balance);
-    if (low - item.amount < PLAN_FLOOR) break;
+    if (low - item.amount < plan.floor) break;
     earliest = plan.days[p].date;
   }
   return earliest;
@@ -213,6 +239,7 @@ export function tomorrowsAmount({
   today,
   cashSpentToday,
   days = PLAN_DAYS,
+  rules = WORKER_RULES,
 }: {
   start: number;
   /** Every item, including the bills for what you put on BNPL today. */
@@ -220,6 +247,7 @@ export function tomorrowsAmount({
   today: string;
   cashSpentToday: number;
   days?: number;
+  rules?: PlanRules;
 }): number {
   const todays = items.filter((i) => i.dueOn <= today).reduce((sum, i) => sum + itemEffect(i), 0);
   return buildPaymentPlan({
@@ -227,6 +255,7 @@ export function tomorrowsAmount({
     items: items.filter((i) => i.dueOn > today),
     today: addDays(today, 1),
     days: days - 1,
+    rules,
   }).perDay;
 }
 
@@ -312,11 +341,13 @@ export function cappedPlan({
   items,
   today,
   lines,
+  rules = WORKER_RULES,
 }: {
   start: number;
   items: ForecastItem[];
   today: string;
   lines: CapLine[];
+  rules?: PlanRules;
 }): CappedPlan {
   const cycles = lines.flatMap((line) => billCycles(line, today).map((c) => ({ line, c })));
   const build = (rate: number) => {
@@ -344,7 +375,11 @@ export function cappedPlan({
         transactionId: null,
         lenderId: c.lineId,
       }));
-    return { plan: buildPaymentPlan({ start, items: [...items, ...held], today }), caps, held };
+    return {
+      plan: buildPaymentPlan({ start, items: [...items, ...held], today, rules }),
+      caps,
+      held,
+    };
   };
   const fits = (rate: number) => {
     const { plan } = build(rate);
@@ -394,6 +429,7 @@ export function planToday({
   today,
   lines = [],
   spentThisWeek = 0,
+  rules = WORKER_RULES,
 }: {
   /** Spending money in your wallets right now. */
   inWallets: number;
@@ -403,13 +439,15 @@ export function planToday({
   lines?: CapLine[];
   /** Day-to-day cash spent this week before today (getCashSpent from Monday to yesterday). */
   spentThisWeek?: number;
+  /** Worker or student mode: from getPlanInputs. */
+  rules?: PlanRules;
 }): PlanToday {
   const start = roundCents(inWallets + cash);
-  const { plan, caps, held, perDay } = cappedPlan({ start, items, today, lines });
+  const { plan, caps, held, perDay } = cappedPlan({ start, items, today, lines, rules });
   const left = roundCents(plan.perDay - cash);
   const tomorrow =
     -left > plan.cushion
-      ? tomorrowsAmount({ start, items: [...items, ...held], today, cashSpentToday: cash })
+      ? tomorrowsAmount({ start, items: [...items, ...held], today, cashSpentToday: cash, rules })
       : null;
   const week = weekPlan({
     plan,
@@ -419,6 +457,7 @@ export function planToday({
     held,
     cash,
     spentBefore: spentThisWeek,
+    rules,
   });
   return { plan, start, cash, left, tomorrow, caps, capPerDay: perDay, held, week };
 }
@@ -441,16 +480,19 @@ export function planSpend(plan: PaymentPlan, from: string, until: string): numbe
   return sum;
 }
 
-/** The least you'd have above PLAN_FLOOR at the end of any day of the plan, spending nothing. */
-function headroom(start: number, items: ForecastItem[], today: string): number {
-  const change = dailyChanges(items, today, PLAN_DAYS);
+/**
+ * The least you'd have above the floor at the end of any day the daily
+ * amount has to last, spending nothing.
+ */
+function headroom(start: number, items: ForecastItem[], today: string, rules: PlanRules): number {
+  const change = dailyChanges(items, today, spendDays(rules, today, PLAN_DAYS));
   let balance = start;
   let low = Infinity;
   for (const c of change) {
     balance += c;
     low = Math.min(low, balance);
   }
-  return roundCents(low - PLAN_FLOOR);
+  return roundCents(low - rules.floor);
 }
 
 export type WeekPlan = {
@@ -494,6 +536,7 @@ export function weekPlan({
   held,
   cash,
   spentBefore,
+  rules = WORKER_RULES,
 }: {
   /** The plan from this morning's real balance. */
   plan: PaymentPlan;
@@ -506,9 +549,13 @@ export function weekPlan({
   cash: number;
   /** …and this week before today. */
   spentBefore: number;
+  rules?: PlanRules;
 }): WeekPlan {
   const from = weekStartOf(today);
-  const until = addDays(from, 7);
+  // Student mode: the week stops at the next allowance, which starts a new pool.
+  const monday = addDays(from, 7);
+  const until =
+    rules.endsOn && rules.endsOn > today && rules.endsOn < monday ? rules.endsOn : monday;
   const daysLeft = daysBetween(today, until);
   const before = Math.max(0, spentBefore);
   // Planned from today instead, the days already past would get today's
@@ -523,6 +570,7 @@ export function weekPlan({
           start: roundCents(start + before),
           items: [...items, ...held].map((i) => (i.dueOn < today ? { ...i, dueOn: today } : i)),
           today: from,
+          rules,
         });
   const pool = roundCents(planSpend(unspent, from, until));
   const amounts = new Set(
@@ -532,7 +580,7 @@ export function weekPlan({
   const spent = roundCents(before + cash);
   // The most the rest of the week can take from this morning on with every bill still
   // paid: the least you'd have over the floor on any day ahead, spending nothing.
-  const most = roundCents(Math.max(0, headroom(start, [...items, ...held], today)));
+  const most = roundCents(Math.max(0, headroom(start, [...items, ...held], today, rules)));
   const heldForBills = roundCents(Math.max(0, pool - before - most));
   const left = roundCents(pool - spent - heldForBills);
   const spread = (amount: number) =>
@@ -593,8 +641,10 @@ export type Verdict = {
   perDayAfter: number;
   /** The day the purchase cuts the daily amount the most (by share), from that day's stretch on. Null: no cut. */
   biggestCut: { from: string; before: number; after: number } | null;
-  /** Even without the purchase, the plan can't keep PLAN_FLOOR. */
+  /** Even without the purchase, the plan can't keep its floor. */
   alreadyShort: boolean;
+  /** What the plan always keeps in your wallets. */
+  floor: number;
   /** For "wait": the payday that makes it work. */
   waitUntil?: string;
 };
@@ -609,7 +659,8 @@ function dailyAmounts(plan: PaymentPlan, today: string, days: number): number[] 
 
 /**
  * Tests a purchase against the payment plan, the same one Home uses: your
- * daily spending counts, and PLAN_FLOOR stays in your wallets. It doesn't fit
+ * daily spending counts, and the floor stays in your wallets (in student
+ * mode, a purchase after your next allowance has to fit what you have now). It doesn't fit
  * when it would leave a day with nothing to spend that had something, or take
  * the plan under the floor; it's comfortable when no day's amount drops by
  * more than COMFORTABLE_DROP.
@@ -621,38 +672,49 @@ export function affordVerdict({
   today,
   nextPayday,
   payments,
+  rules = WORKER_RULES,
 }: {
   start: number;
   items: ForecastItem[];
   purchase: Purchase;
   today: string;
+  /** In student mode, the next allowance. */
   nextPayday: string | null;
   /** Paid on a card or BNPL: its bills, fees included, instead of the purchase's own dates. */
   payments?: { dueOn: string; amount: number }[];
+  rules?: PlanRules;
 }): Verdict {
   const last = payments?.length
     ? payments[payments.length - 1].dueOn
     : monthlyDates(purchase.first, purchase.months).at(-1)!;
   const days = Math.min(400, Math.max(60, daysBetween(today, last) + 31));
-  const plan = (extra: ForecastItem[]) =>
-    buildPaymentPlan({ start, items: [...items, ...extra], today, days });
+  // Student mode: the plan lasts until the allowance, or, for a purchase paid
+  // after it, until its last payment, out of the money you have now.
+  const window: PlanRules = {
+    ...rules,
+    endsOn: rules.endsOn && last >= rules.endsOn ? addDays(last, 1) : rules.endsOn,
+  };
+  const plan = (extra: ForecastItem[], r = window) =>
+    buildPaymentPlan({ start, items: [...items, ...extra], today, days, rules: r });
   const now = plan([]);
   const amounts = dailyAmounts(now, today, days);
   const bought = payments?.length ? paymentItems(purchase.name, payments) : purchaseItems(purchase);
   const withIt = plan(bought);
 
   // The day it cuts the most, by share of that day's amount.
-  const cutOf = (p: PaymentPlan) => {
+  const cutOf = (p: PaymentPlan, before = amounts) => {
     const after = dailyAmounts(p, today, days);
     let worst: { d: number; share: number } | null = null;
     for (let d = 0; d < days; d++) {
-      if (after[d] >= amounts[d]) continue;
-      const share = (amounts[d] - after[d]) / amounts[d];
+      if (after[d] >= before[d]) continue;
+      const share = (before[d] - after[d]) / before[d];
       if (!worst || share > worst.share) worst = { d, share };
     }
     return { after, worst };
   };
-  const fits = (p: PaymentPlan) => (now.short || !p.short) && cutOf(p).worst?.share !== 1;
+  const fits = (p: PaymentPlan, base = now) =>
+    (base.short || !p.short) &&
+    cutOf(p, base === now ? amounts : dailyAmounts(base, today, days)).worst?.share !== 1;
 
   // Both lines spend today's plan, so the gap between them is the purchase.
   const line = (extra: ForecastItem[]): BalanceLine => {
@@ -673,6 +735,7 @@ export function affordVerdict({
       ? { from: addDays(today, worst.d), before: amounts[worst.d], after: after[worst.d] }
       : null,
     alreadyShort: now.short,
+    floor: rules.floor,
   };
 
   if (fits(withIt)) {
@@ -683,12 +746,21 @@ export function affordVerdict({
       title: comfortable ? "Yes, comfortably" : "Yes, but tight",
     };
   }
+  // Moved to payday. In student mode the allowance pays for it, so the plan stops there.
   if (
     nextPayday &&
     purchase.first < nextPayday &&
-    fits(plan(purchaseItems({ ...purchase, first: nextPayday })))
+    fits(
+      plan(purchaseItems({ ...purchase, first: nextPayday }), rules),
+      window.endsOn === rules.endsOn ? now : plan([], rules),
+    )
   ) {
-    return { ...base, tone: "wait", title: "Wait until payday", waitUntil: nextPayday };
+    return {
+      ...base,
+      tone: "wait",
+      title: nextPayday === rules.endsOn ? "Wait until allowance" : "Wait until payday",
+      waitUntil: nextPayday,
+    };
   }
   return { ...base, tone: "no", title: "No, it doesn't fit your plan" };
 }

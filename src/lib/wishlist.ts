@@ -2,7 +2,7 @@ import { affordWithCredit, type BnplCap, type CreditRoom } from "@/lib/bnpl";
 import { addDays, formatShortDay } from "@/lib/dates";
 import { monthlyDates, splitAmount, type ForecastItem } from "@/lib/forecast";
 import { formatPeso } from "@/lib/money";
-import { affordVerdict, type Verdict } from "@/lib/payment-plan";
+import { affordVerdict, type PlanRules, type Verdict } from "@/lib/payment-plan";
 import { occurrences, type Schedule } from "@/lib/schedule";
 
 // Plan › Wishlist: plans you're thinking about, where Pong picks the date and
@@ -193,6 +193,7 @@ export function bestPicks({
   payday,
   credit,
   cap,
+  rules,
 }: {
   wish: Wish;
   /** Spending money in your wallets now. */
@@ -203,6 +204,8 @@ export function bestPicks({
   payday: Schedule | null;
   credit: CreditRoom[];
   cap: BnplCap | null;
+  /** Worker or student mode: from getPlanInputs. */
+  rules?: PlanRules;
 }): WishResult {
   const window = windowOf(wish, today);
   const dates = candidateDates(wish, today, payday);
@@ -225,6 +228,7 @@ export function bestPicks({
       purchase: purchase(date, months),
       today,
       nextPayday: null,
+      rules,
     });
     const amounts = splitAmount(wish.amount, months);
     const dueOns = monthlyDates(date, months);
@@ -256,6 +260,7 @@ export function bestPicks({
         lines: credit,
         cap,
         ratePerMonth: wish.feeRate,
+        rules,
       }).flatMap((o): WishPick[] => {
         if (!o.verdict) return [];
         const bills = o.payments.map((p) => p.dueOn);
@@ -294,6 +299,7 @@ export function bestPicks({
       today,
       nextPayday: null,
       payments,
+      rules,
     });
     const n = dueOns.length;
     const each = payday ? "payday" : "month";

@@ -49,7 +49,7 @@ import {
   purposeLabel,
   roundCents,
 } from "@/lib/money";
-import { PLAN_DAYS, PLAN_FLOOR, planToday, weekStartOf } from "@/lib/payment-plan";
+import { PLAN_DAYS, planToday, weekStartOf } from "@/lib/payment-plan";
 import { isContribution } from "@/lib/payroll";
 import { dueDate, isOverdue } from "@/lib/people";
 import { savePushReminders } from "@/lib/push-snapshot";
@@ -114,7 +114,8 @@ async function Dashboard() {
       periodTxns,
       monday < today ? getTransactions({ from: monday, to: addDays(today, -1) }) : [],
     ]);
-  const { accounts, inWallets, setAside, payday, items, people } = plan;
+  const { accounts, inWallets, setAside, payday, items, people, rules, student, nextAllowance } =
+    plan;
   const [activity, cash, spentThisWeek, lines] = await Promise.all([
     withoutArchived(todays),
     getCashSpent(todays, accounts),
@@ -122,7 +123,7 @@ async function Dashboard() {
     getCapLines(accounts, today),
   ]);
   const billTags = await getBillTags(activity, accounts, today);
-  const day = planToday({ inWallets, cash, items, today, lines, spentThisWeek });
+  const day = planToday({ inWallets, cash, items, today, lines, spentThisWeek, rules });
   const limitLeft = roundCents(
     creditRoom(accounts).reduce((sum, l) => sum + (l.creditLeft ?? 0), 0),
   );
@@ -132,12 +133,27 @@ async function Dashboard() {
   // doesn't wait for it: after() only keeps the server up until it's done.
   after(saveWidgetSnapshot({ perDay: day.week.morningPace, until: day.week.until }, today));
   // And the phone notifications (0033_push_notifications.sql).
-  after(savePushReminders(items, today));
+  after(savePushReminders(items, today, plan.allowanceReminder));
   // The plan's balance: spending its daily amount, with BNPL caps held.
   const forecastDays = day.plan.days.slice(0, 30);
   const forecastLow = lowestBetween(forecastDays, today, addDays(today, 30))!;
-  const nextPayday = payday ? nextUnreceivedPayday(payday, items, today) : null;
-  const pong = pongSays(day, { hasWallets: accounts.length > 0, hasPayday: Boolean(payday) });
+  // Student mode: the next allowance stands in for payday.
+  const nextPayday = student
+    ? nextAllowance
+    : payday
+      ? nextUnreceivedPayday(payday, items, today)
+      : null;
+  const paydays = student
+    ? nextAllowance
+      ? [nextAllowance]
+      : []
+    : items.filter((i) => i.kind === "payday").map((i) => i.dueOn);
+  const pong = pongSays(day, {
+    hasWallets: accounts.length > 0,
+    hasPayday: Boolean(payday),
+    student,
+    nextAllowance,
+  });
   // Everything still to come in the next 7 days, plus late planned items.
   // Once received or paid it's done and drops off (Plan still has its undo).
   const weekOut = addDays(today, 7);
@@ -159,6 +175,8 @@ async function Dashboard() {
           setAside={setAside}
           limitLeft={limitLeft}
           today={today}
+          student={student}
+          nextAllowance={nextAllowance}
         />
 
         {/* A big Pong stands behind the card, peeking over its top edge: the
@@ -315,19 +333,19 @@ async function Dashboard() {
             <ForecastChart
               days={forecastDays}
               low={forecastLow}
-              floor={PLAN_FLOOR}
-              paydays={items.filter((i) => i.kind === "payday").map((i) => i.dueOn)}
+              floor={day.plan.floor}
+              paydays={paydays}
               height={64}
               label={`Projected balance for the next 30 days. Lowest ${formatPeso(forecastLow.balance)} on ${formatShortDay(forecastLow.date, today)}.`}
             />
             <span className="text-[15px]">
               Lowest:{" "}
-              <strong className={forecastLow.balance < PLAN_FLOOR ? "text-coral-text" : ""}>
+              <strong className={forecastLow.balance < day.plan.floor ? "text-coral-text" : ""}>
                 {formatPeso(forecastLow.balance)} on {formatShortDay(forecastLow.date, today)}
               </strong>
               {nextPayday &&
                 forecastLow.date === addDays(nextPayday, -1) &&
-                ", the day before payday"}
+                (student ? ", the day before allowance" : ", the day before payday")}
             </span>
           </Link>
         )}

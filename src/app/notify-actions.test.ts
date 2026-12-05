@@ -15,7 +15,9 @@ import {
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/data", () => ({ getPlanInputs: vi.fn(async () => ({ items: [] })) }));
+vi.mock("@/lib/data", () => ({
+  getPlanInputs: vi.fn(async () => ({ items: [], allowanceReminder: "2026-12-10" })),
+}));
 vi.mock("@/lib/push-snapshot", () => ({ savePushReminders: vi.fn(async () => {}) }));
 vi.mock("@/lib/web-push", async (real) => ({
   ...(await real<typeof import("@/lib/web-push")>()),
@@ -63,7 +65,8 @@ describe("savePushSubscription", () => {
     expect(prefs.payload).toEqual({ user_id: "user-1" });
     expect(prefs.options).toEqual({ onConflict: "user_id", ignoreDuplicates: true });
     expect(getPlanInputs).toHaveBeenCalled();
-    expect(savePushReminders).toHaveBeenCalledWith([], expect.any(String));
+    // Student mode's next allowance gets its reminder too.
+    expect(savePushReminders).toHaveBeenCalledWith([], expect.any(String), "2026-12-10");
   });
 
   it("refuses a push address outside the push services", async () => {

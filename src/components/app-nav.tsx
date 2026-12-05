@@ -87,20 +87,20 @@ function BottomTab({ href, label, Icon, active }: (typeof TABS)[number] & { acti
   );
 }
 
-/** Desktop: sidebar with the Add button on top. */
-export function Sidebar() {
+/** Desktop: sidebar with the Add button on top. Student mode has no Pay. */
+export function Sidebar({ student = false }: { student?: boolean }) {
   return (
-    <Suspense fallback={<SidebarPanel isActive={noneActive} />}>
-      <ActiveSidebar />
+    <Suspense fallback={<SidebarPanel isActive={noneActive} student={student} />}>
+      <ActiveSidebar student={student} />
     </Suspense>
   );
 }
 
-function ActiveSidebar() {
-  return <SidebarPanel isActive={useIsActive()} />;
+function ActiveSidebar({ student }: { student: boolean }) {
+  return <SidebarPanel isActive={useIsActive()} student={student} />;
 }
 
-function SidebarPanel({ isActive }: { isActive: IsActive }) {
+function SidebarPanel({ isActive, student }: { isActive: IsActive; student: boolean }) {
   return (
     <aside className="sticky top-6 hidden w-64 shrink-0 flex-col gap-5 self-start rounded-[28px] bg-card px-4 py-5 lg:flex">
       <Link href="/" className="flex items-center gap-2 text-ink no-underline">
@@ -157,18 +157,20 @@ function SidebarPanel({ isActive }: { isActive: IsActive }) {
           <ScaleIcon size={22} />
           Compare prices
         </Link>
-        <Link
-          href="/payroll"
-          aria-current={isActive("/payroll") ? "page" : undefined}
-          className={`flex h-[46px] items-center gap-3 rounded-[14px] px-3.5 text-[15px] ${
-            isActive("/payroll")
-              ? "bg-sea-tint font-extrabold text-sea-dark"
-              : "font-bold text-ink hover:bg-mint"
-          }`}
-        >
-          <CalculatorIcon size={22} />
-          Pay
-        </Link>
+        {!student && (
+          <Link
+            href="/payroll"
+            aria-current={isActive("/payroll") ? "page" : undefined}
+            className={`flex h-[46px] items-center gap-3 rounded-[14px] px-3.5 text-[15px] ${
+              isActive("/payroll")
+                ? "bg-sea-tint font-extrabold text-sea-dark"
+                : "font-bold text-ink hover:bg-mint"
+            }`}
+          >
+            <CalculatorIcon size={22} />
+            Pay
+          </Link>
+        )}
         <Link
           href="/insights"
           aria-current={isActive("/insights") ? "page" : undefined}

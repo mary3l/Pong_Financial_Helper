@@ -57,12 +57,15 @@ export function PaydayForm({
   bills,
   editing,
   payroll,
+  student = false,
 }: {
   accounts: Account[];
   payday: RecurringItem | null;
   bills: RecurringItem[];
   /** True when opened from Settings rather than first-run setup. */
   editing: boolean;
+  /** Student mode: bills only. Any payday saved before stays, hidden. */
+  student?: boolean;
   /**
    * The payroll calculator works out each payday, and sets how you're paid:
    * what each pay covers, in words ("cutoffs 3–17 and 18–2"). Null when it
@@ -112,8 +115,50 @@ export function PaydayForm({
     router.push(editing ? "/settings" : "/");
   }
 
+  /** The bills as typed, skipping empty rows; null (with the error shown) when one isn't right. */
+  function billInputsOf(): BillInput[] | null {
+    const billInputs: BillInput[] = [];
+    for (const row of rows) {
+      const name = row.name.trim();
+      if (!name && !row.amount.trim()) continue;
+      const billAmount = parseAmount(row.amount);
+      if (!name) {
+        setError("Give each bill a name.");
+        return null;
+      }
+      if (!(billAmount > 0)) {
+        setError(`Add an amount for ${name}. A guess is fine.`);
+        return null;
+      }
+      billInputs.push({
+        id: row.id,
+        name,
+        amount: billAmount,
+        day: row.day,
+        accountId: row.accountId || null,
+      });
+    }
+    return billInputs;
+  }
+
   function save() {
     setError(null);
+    if (student) {
+      const bills = billInputsOf();
+      if (!bills) return;
+      startTransition(async () => {
+        const result = await savePaydayAndBills({
+          schedule: null,
+          amount: null,
+          accountId: null,
+          bills,
+          billsOnly: true,
+        });
+        if (result.error) setError(result.error);
+        else done();
+      });
+      return;
+    }
 
     const picked = fromPayroll
       ? { schedule: payday!, order: [0, 1] as const }
@@ -173,27 +218,8 @@ export function PaydayForm({
       }
     }
 
-    const billInputs: BillInput[] = [];
-    for (const row of rows) {
-      const name = row.name.trim();
-      if (!name && !row.amount.trim()) continue;
-      const billAmount = parseAmount(row.amount);
-      if (!name) {
-        setError("Give each bill a name.");
-        return;
-      }
-      if (!(billAmount > 0)) {
-        setError(`Add an amount for ${name}. A guess is fine.`);
-        return;
-      }
-      billInputs.push({
-        id: row.id,
-        name,
-        amount: billAmount,
-        day: row.day,
-        accountId: row.accountId || null,
-      });
-    }
+    const billInputs = billInputsOf();
+    if (!billInputs) return;
 
     startTransition(async () => {
       const result = await savePaydayAndBills({
@@ -245,150 +271,153 @@ export function PaydayForm({
     <div className="@container flex flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-6 @3xl:grid @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @3xl:items-start">
         <div className="contents @3xl:sticky @3xl:top-6 @3xl:flex @3xl:flex-col @3xl:gap-4">
-          <section className="flex flex-col gap-4 rounded-3xl bg-card p-5">
-            <h2 id="pay-kind" className="font-display text-xl font-semibold">
-              How do you get paid?
-            </h2>
-            {fromPayroll ? (
-              <div className="flex flex-col gap-1.5">
-                <p className="text-[15px] font-bold">
-                  {describeSchedule(payday!)} · {payroll!.cutoffs}
+          {/* Student mode: no payday here, just bills. */}
+          {!student && (
+            <section className="flex flex-col gap-4 rounded-3xl bg-card p-5">
+              <h2 id="pay-kind" className="font-display text-xl font-semibold">
+                How do you get paid?
+              </h2>
+              {fromPayroll ? (
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-[15px] font-bold">
+                    {describeSchedule(payday!)} · {payroll!.cutoffs}
+                  </p>
+                  <p className="text-sm text-muted">
+                    Worked out by the payroll calculator, payday by payday.
+                  </p>
+                  <Link
+                    href="/payroll"
+                    className="text-sm font-extrabold text-sea-dark hover:underline"
+                  >
+                    Change in Pay ›
+                  </Link>
+                </div>
+              ) : (
+                <PaydayPicker
+                  value={choice}
+                  onChange={setChoice}
+                  kinds={PAY_KINDS}
+                  idPrefix="payday"
+                  labelledBy="pay-kind"
+                />
+              )}
+              {kind === "irregular" && !fromPayroll ? (
+                <p className="text-sm leading-relaxed text-muted">
+                  No problem. Log income when it comes in. Safe to spend needs a payday, so it will
+                  show your wallet total instead.
                 </p>
-                <p className="text-sm text-muted">
-                  Worked out by the payroll calculator, payday by payday.
-                </p>
-                <Link
-                  href="/payroll"
-                  className="text-sm font-extrabold text-sea-dark hover:underline"
-                >
-                  Change in Pay ›
-                </Link>
-              </div>
-            ) : (
-              <PaydayPicker
-                value={choice}
-                onChange={setChoice}
-                kinds={PAY_KINDS}
-                idPrefix="payday"
-                labelledBy="pay-kind"
-              />
-            )}
-            {kind === "irregular" && !fromPayroll ? (
-              <p className="text-sm leading-relaxed text-muted">
-                No problem. Log income when it comes in. Safe to spend needs a payday, so it will
-                show your wallet total instead.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {!payroll && (
-                  <div className="flex flex-1 flex-col gap-2">
-                    {ownAmountsKind && (
-                      <div
-                        role="group"
-                        aria-label="Pay per payday"
-                        className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1"
-                      >
-                        {[false, true].map((own) => (
-                          <button
-                            key={String(own)}
-                            type="button"
-                            aria-pressed={perPayday === own}
-                            onClick={() => setPerPayday(own)}
-                            className={`h-9 rounded-lg text-sm ${perPayday === own ? "bg-card font-extrabold" : "font-bold text-muted"}`}
-                          >
-                            {own
-                              ? kind === "weekly"
-                                ? "Different each week"
-                                : "Different each payday"
-                              : "Same every payday"}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {perPayday && ownAmountsKind ? (
-                      <PerPaydayAmounts
-                        rows={
-                          kind === "weekly"
-                            ? [...choice.weeks]
-                                .sort((a, b) => a - b)
-                                .map((w) => ({
-                                  key: w - 1,
-                                  label: `Week ${w}`,
-                                  hint: `${ordinal(w)} ${WEEKDAYS[choice.weekday]}`,
-                                }))
-                            : [0, 1].map((i) => ({
-                                key: i,
-                                label: `${i === 0 ? "First" : "Second"} payday`,
-                                hint: dayLabel(choice.twice[i]),
-                              }))
-                        }
-                        values={kind === "weekly" ? weekAmounts : dayAmounts}
-                        onChange={(i, v) =>
-                          (kind === "weekly" ? setWeekAmounts : setDayAmounts)((xs) =>
-                            xs.map((x, j) => (j === i ? v : x)),
-                          )
-                        }
-                        perMonth={monthlyFromTexts(
-                          kind as Frequency,
-                          choice.weeks,
-                          kind === "weekly" ? weekAmounts : dayAmounts,
-                        )}
-                      />
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor="net-pay" className="text-sm font-bold">
-                          {kind === "daily" ? "Pay each payday" : "Net pay per payday"}{" "}
-                          <span className="font-semibold text-muted">(optional)</span>
-                        </label>
-                        <div className="relative">
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-1/2 left-4 -translate-y-1/2 font-bold text-muted"
-                          >
-                            ₱
-                          </span>
-                          <AmountInput
-                            id="net-pay"
-                            value={netPay}
-                            onChange={setNetPay}
-                            placeholder="0.00"
-                            className={`${FIELD_CLASS} w-full pl-8`}
-                          />
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {!payroll && (
+                    <div className="flex flex-1 flex-col gap-2">
+                      {ownAmountsKind && (
+                        <div
+                          role="group"
+                          aria-label="Pay per payday"
+                          className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1"
+                        >
+                          {[false, true].map((own) => (
+                            <button
+                              key={String(own)}
+                              type="button"
+                              aria-pressed={perPayday === own}
+                              onClick={() => setPerPayday(own)}
+                              className={`h-9 rounded-lg text-sm ${perPayday === own ? "bg-card font-extrabold" : "font-bold text-muted"}`}
+                            >
+                              {own
+                                ? kind === "weekly"
+                                  ? "Different each week"
+                                  : "Different each payday"
+                                : "Same every payday"}
+                            </button>
+                          ))}
                         </div>
-                      </div>
-                    )}
-                    {editing && (
-                      <Link
-                        href="/payroll"
-                        className="text-sm font-extrabold text-sea-dark hover:underline"
+                      )}
+                      {perPayday && ownAmountsKind ? (
+                        <PerPaydayAmounts
+                          rows={
+                            kind === "weekly"
+                              ? [...choice.weeks]
+                                  .sort((a, b) => a - b)
+                                  .map((w) => ({
+                                    key: w - 1,
+                                    label: `Week ${w}`,
+                                    hint: `${ordinal(w)} ${WEEKDAYS[choice.weekday]}`,
+                                  }))
+                              : [0, 1].map((i) => ({
+                                  key: i,
+                                  label: `${i === 0 ? "First" : "Second"} payday`,
+                                  hint: dayLabel(choice.twice[i]),
+                                }))
+                          }
+                          values={kind === "weekly" ? weekAmounts : dayAmounts}
+                          onChange={(i, v) =>
+                            (kind === "weekly" ? setWeekAmounts : setDayAmounts)((xs) =>
+                              xs.map((x, j) => (j === i ? v : x)),
+                            )
+                          }
+                          perMonth={monthlyFromTexts(
+                            kind as Frequency,
+                            choice.weeks,
+                            kind === "weekly" ? weekAmounts : dayAmounts,
+                          )}
+                        />
+                      ) : (
+                        <div className="flex flex-col gap-1">
+                          <label htmlFor="net-pay" className="text-sm font-bold">
+                            {kind === "daily" ? "Pay each payday" : "Net pay per payday"}{" "}
+                            <span className="font-semibold text-muted">(optional)</span>
+                          </label>
+                          <div className="relative">
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-1/2 left-4 -translate-y-1/2 font-bold text-muted"
+                            >
+                              ₱
+                            </span>
+                            <AmountInput
+                              id="net-pay"
+                              value={netPay}
+                              onChange={setNetPay}
+                              placeholder="0.00"
+                              className={`${FIELD_CLASS} w-full pl-8`}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {editing && (
+                        <Link
+                          href="/payroll"
+                          className="text-sm font-extrabold text-sea-dark hover:underline"
+                        >
+                          Paid by the day you work? Use the payroll calculator
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                  {accounts.length > 0 && (
+                    <div className="flex flex-1 flex-col gap-1">
+                      <label htmlFor="pay-account" className="text-sm font-bold">
+                        Goes to
+                      </label>
+                      <select
+                        id="pay-account"
+                        value={payAccount}
+                        onChange={(e) => setPayAccount(e.target.value)}
+                        className={FIELD_CLASS}
                       >
-                        Paid by the day you work? Use the payroll calculator
-                      </Link>
-                    )}
-                  </div>
-                )}
-                {accounts.length > 0 && (
-                  <div className="flex flex-1 flex-col gap-1">
-                    <label htmlFor="pay-account" className="text-sm font-bold">
-                      Goes to
-                    </label>
-                    <select
-                      id="pay-account"
-                      value={payAccount}
-                      onChange={(e) => setPayAccount(e.target.value)}
-                      className={FIELD_CLASS}
-                    >
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="order-1 mt-auto flex flex-col gap-2 pt-2 @3xl:order-none @3xl:mt-0 @3xl:pt-0">
             <p

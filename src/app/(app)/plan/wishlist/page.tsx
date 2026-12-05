@@ -51,7 +51,7 @@ async function Wishlist() {
       </p>
     );
   }
-  const { accounts, inWallets, payday, items } = plan;
+  const { accounts, inWallets, payday, items, rules } = plan;
   const credit = creditRoom(accounts);
   const cap = credit.length ? await getBnplCap(today, plan) : null;
 
@@ -66,7 +66,7 @@ async function Wishlist() {
       wish,
       result:
         wish.status === "idea"
-          ? bestPicks({ wish, start: inWallets, items, today, payday, credit, cap })
+          ? bestPicks({ wish, start: inWallets, items, today, payday, credit, cap, rules })
           : null,
       upcoming: parts.length
         ? {

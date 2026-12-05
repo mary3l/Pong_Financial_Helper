@@ -99,6 +99,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
     items: plan.items,
     today,
     lines,
+    rules: plan.rules,
   });
   const suggestion =
     view === "month"

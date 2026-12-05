@@ -13,6 +13,7 @@ import { budgetPeriod } from "@/lib/budget-plan";
 import { isValidClock, isValidDate, today } from "@/lib/dates";
 import { headsUp, type HeadsUp } from "@/lib/heads-up";
 import type { Frequency } from "@/lib/schedule";
+import { studentModeOf } from "@/lib/student";
 import { bnplFee, buildSchedule, catchUpDue } from "@/lib/installments";
 import {
   MAX_AMOUNT,
@@ -253,7 +254,7 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
   if (!row.category) return null;
   try {
     const day = today();
-    const [goalRows, budgetRow, paydayRow] = await Promise.all([
+    const [goalRows, budgetRow, paydayRow, claims] = await Promise.all([
       supabase
         .from("spending_goals")
         .select("id, category, subcategory, limit_amount, starts_on, ends_on")
@@ -265,6 +266,7 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
         .select("frequency, day1, day2, pay_weeks, pay_weekdays")
         .eq("kind", "payday")
         .maybeSingle(),
+      supabase.auth.getClaims(),
     ]);
     const goals = (goalRows.error ? [] : goalRows.data).map((g) => ({
       id: g.id as string,
@@ -278,7 +280,11 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
       budgetRow.error || !budgetRow.data ? null : Number(budgetRow.data.amount as number);
     if (!goals.length && budget === null) return null;
 
-    const p = paydayRow.error ? null : paydayRow.data;
+    // Student mode has no payday (it stays saved, hidden): budgets use the kinsenas.
+    const { student } = studentModeOf(
+      claims.data?.claims?.user_metadata as Record<string, unknown> | undefined,
+    );
+    const p = paydayRow.error || student ? null : paydayRow.data;
     const period = budgetPeriod(
       day,
       p

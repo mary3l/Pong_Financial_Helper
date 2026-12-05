@@ -24,6 +24,8 @@ export type PaydayInput = {
   amountVaries?: boolean;
   accountId: string | null;
   bills: BillInput[];
+  /** Student mode: only the bills. Any saved payday stays as it is. */
+  billsOnly?: boolean;
 };
 
 export type SetupResult = { error?: string };
@@ -54,8 +56,53 @@ export async function savePaydayAndBills(input: PaydayInput): Promise<SetupResul
 
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
+  if (!input.billsOnly) {
+    const error = await savePayday(supabase, input);
+    if (error) return error;
+  }
   const failed = { error: "Couldn't save that. Please try again." };
 
+  // Only monthly bills are edited here; Plan › Scheduled handles the rest,
+  // and the payroll calculator its own contributions (payroll_key, 0013).
+  // "*" so this works before 0013 is run, too.
+  const existing = await supabase
+    .from("recurring_items")
+    .select("*")
+    .eq("kind", "bill")
+    .eq("frequency", "monthly");
+  if (existing.error) return failed;
+  const keep = new Set(input.bills.flatMap((b) => (b.id ? [b.id] : [])));
+  const removed = existing.data
+    .filter((b) => !b.payroll_key)
+    .map((b) => b.id)
+    .filter((id) => !keep.has(id));
+  if (removed.length) {
+    const { error } = await supabase.from("recurring_items").delete().in("id", removed);
+    if (error) return failed;
+  }
+
+  for (const bill of input.bills) {
+    const row = {
+      kind: "bill",
+      name: bill.name.replace(/\s+/g, " ").trim(),
+      amount: roundCents(bill.amount),
+      account_id: bill.accountId,
+      frequency: "monthly",
+      day1: bill.day,
+      day2: null,
+    };
+    const { error } = bill.id
+      ? await supabase.from("recurring_items").update(row).eq("id", bill.id)
+      : await supabase.from("recurring_items").insert(row);
+    if (error) return failed;
+  }
+
+  return markSetupDone(supabase);
+}
+
+/** Replaces the payday with the one in `input` (none when it has no schedule). */
+async function savePayday(supabase: Client, input: PaydayInput): Promise<SetupResult | null> {
+  const failed = { error: "Couldn't save that. Please try again." };
   // Paydays that differ (which Fridays pay, an amount per payday) need
   // migration 0022: check before the old payday goes.
   const weeks =
@@ -103,43 +150,7 @@ export async function savePaydayAndBills(input: PaydayInput): Promise<SetupResul
     });
     if (error) return failed;
   }
-
-  // Only monthly bills are edited here; Plan › Scheduled handles the rest,
-  // and the payroll calculator its own contributions (payroll_key, 0013).
-  // "*" so this works before 0013 is run, too.
-  const existing = await supabase
-    .from("recurring_items")
-    .select("*")
-    .eq("kind", "bill")
-    .eq("frequency", "monthly");
-  if (existing.error) return failed;
-  const keep = new Set(input.bills.flatMap((b) => (b.id ? [b.id] : [])));
-  const removed = existing.data
-    .filter((b) => !b.payroll_key)
-    .map((b) => b.id)
-    .filter((id) => !keep.has(id));
-  if (removed.length) {
-    const { error } = await supabase.from("recurring_items").delete().in("id", removed);
-    if (error) return failed;
-  }
-
-  for (const bill of input.bills) {
-    const row = {
-      kind: "bill",
-      name: bill.name.replace(/\s+/g, " ").trim(),
-      amount: roundCents(bill.amount),
-      account_id: bill.accountId,
-      frequency: "monthly",
-      day1: bill.day,
-      day2: null,
-    };
-    const { error } = bill.id
-      ? await supabase.from("recurring_items").update(row).eq("id", bill.id)
-      : await supabase.from("recurring_items").insert(row);
-    if (error) return failed;
-  }
-
-  return markSetupDone(supabase);
+  return null;
 }
 
 /** Skips the rest of setup. Everything can be added later. */
