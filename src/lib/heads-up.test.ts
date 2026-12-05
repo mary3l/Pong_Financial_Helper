@@ -34,6 +34,19 @@ describe("headsUp", () => {
     });
   });
 
+  it("counts the budget over the pay period when one is given", () => {
+    // Paid Nov 30 and Dec 15: Dec 2's ₱400 is in the Nov 30 – Dec 14 period, not this one.
+    const period = { start: "2026-12-15", end: "2026-12-29" };
+    expect(headsUp({ buy, goals: [], budget: 1000, txns, today: TODAY, period })).toMatchObject({
+      kind: "budget",
+      left: 500,
+    });
+    const before = { start: "2026-11-30", end: "2026-12-14" };
+    expect(
+      headsUp({ buy, goals: [], budget: 1000, txns, today: TODAY, period: before }),
+    ).toBeNull();
+  });
+
   it("shows the budget for this kinsenas, over when it's past it", () => {
     // Dec 16–31: ₱350 + ₱150 + ₱600 of Needs = ₱1,100 against ₱1,000.
     const all = [...txns, spend(600, "Needs", "2026-12-16")];

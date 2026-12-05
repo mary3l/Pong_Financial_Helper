@@ -1,5 +1,5 @@
 import { categoryLabel, type UserCategory } from "@/lib/categories";
-import { periodContaining } from "@/lib/dates";
+import { periodContaining, type Period } from "@/lib/dates";
 import { countsToward, goalProgress, isSpending, type Goal, type SpendTxn } from "@/lib/insights";
 import { formatPeso, roundCents } from "@/lib/money";
 
@@ -19,8 +19,8 @@ export type HeadsUp = {
 
 /**
  * For a buy just logged (already in `txns`, which are in pesos): its running
- * goal, or its category's budget for this kinsenas, whichever has less left.
- * Null when neither covers it.
+ * goal, or its category's budget for this budget period (payday to payday,
+ * else the kinsenas), whichever has less left. Null when neither covers it.
  */
 export function headsUp({
   buy,
@@ -28,12 +28,15 @@ export function headsUp({
   budget,
   txns,
   today,
+  period = periodContaining(today),
 }: {
   buy: SpendTxn;
   goals: Goal[];
   budget: number | null;
   txns: SpendTxn[];
   today: string;
+  /** The budget period today is in. */
+  period?: Period;
 }): HeadsUp | null {
   if (!isSpending(buy)) return null;
   const options: HeadsUp[] = [];
@@ -50,7 +53,6 @@ export function headsUp({
     });
   }
 
-  const period = periodContaining(today);
   if (budget !== null && buy.occurredOn >= period.start && buy.occurredOn <= period.end) {
     const spent = txns
       .filter(

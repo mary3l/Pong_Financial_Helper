@@ -2,7 +2,7 @@ import { goalProgress, isSpending, type Goal, type SpendTxn } from "@/lib/insigh
 import { roundCents } from "@/lib/money";
 
 // Home's "Goals & budgets": running goals first, the soonest to end on top,
-// then budgets for this kinsenas, a few rows in all.
+// then budgets for this budget period, a few rows in all.
 
 export type GoalRow = {
   kind: "goal" | "budget";
@@ -11,7 +11,7 @@ export type GoalRow = {
   sub: string | null;
   spent: number;
   limit: number;
-  /** A goal's days to go; null for a budget (it's this kinsenas). */
+  /** A goal's days to go; null for a budget (it's this budget period). */
   daysLeft: number | null;
   tone: "sea" | "sun" | "coral";
 };
@@ -31,7 +31,7 @@ export function goalRows({
   budgets: { id: string; category: string; amount: number }[];
   /** In pesos, from the earliest goal's start to today. */
   goalTxns: SpendTxn[];
-  /** In pesos, this kinsenas. */
+  /** In pesos, this budget period. */
   kinsenasTxns: SpendTxn[];
   today: string;
   max?: number;

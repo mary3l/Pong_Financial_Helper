@@ -12,7 +12,14 @@ export type ActiveTrip = {
   items: CartItem[];
   step: "scan" | "checkout";
   startedOn: string;
+  /**
+   * The grocery list the trip started from (Grocery › List), as a checklist:
+   * scanning an item ticks it, and saving the trip takes ticked ones off the list.
+   */
+  list?: TripListItem[];
 };
+
+export type TripListItem = { id: string; name: string; barcode: string | null; ticked: boolean };
 
 const DB = "pong-money";
 const STORE = "grocery";

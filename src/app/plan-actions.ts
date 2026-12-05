@@ -387,7 +387,7 @@ export async function addPlannedExpense(input: PlannedInput): Promise<PlanResult
   return {};
 }
 
-/** Sets the budget per kinsenas for an expense category. */
+/** Sets the budget per budget period (payday to payday, else kinsenas) for an expense category. */
 export async function saveBudget(category: string, amount: number): Promise<PlanResult> {
   if (!couldBeCategory("expense", category)) return { error: "Pick a category." };
   const value = roundCents(Number(amount));
@@ -400,6 +400,39 @@ export async function saveBudget(category: string, amount: number): Promise<Plan
   const { error } = await supabase
     .from("budgets")
     .upsert({ category, amount: value }, { onConflict: "user_id,category" });
+  if (error) return FAILED;
+
+  refresh();
+  return {};
+}
+
+/** Most lines Pong's suggestion can save at once: one per category. */
+const MAX_SUGGESTED = 40;
+
+/**
+ * Saves Pong's suggested budgets (Plan › Budgets › Use these), each line as
+ * saveBudget would, in one upsert. Budgets not in the list are kept as they are.
+ */
+export async function applySuggestedBudgets(
+  lines: { category: string; amount: number }[],
+): Promise<PlanResult> {
+  if (!Array.isArray(lines) || !lines.length || lines.length > MAX_SUGGESTED)
+    return { error: "There's nothing to save." };
+  const rows: { category: string; amount: number }[] = [];
+  for (const line of lines) {
+    if (!couldBeCategory("expense", line?.category)) return { error: "Pick a category." };
+    const value = roundCents(Number(line.amount));
+    if (!(value > 0 && value <= MAX_AMOUNT)) return { error: "Enter an amount above ₱0." };
+    if (rows.some((r) => r.category === line.category)) return { error: "Pick a category." };
+    rows.push({ category: line.category, amount: value });
+  }
+
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+  const known = await Promise.all(rows.map((r) => knownCategory(supabase, "expense", r.category)));
+  if (known.includes(false)) return { error: "Pick a category." };
+
+  const { error } = await supabase.from("budgets").upsert(rows, { onConflict: "user_id,category" });
   if (error) return FAILED;
 
   refresh();

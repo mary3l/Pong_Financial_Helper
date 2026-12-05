@@ -9,6 +9,7 @@ import {
   logRecurring,
   removeBudget,
   saveBudget,
+  applySuggestedBudgets,
   undoPayday,
   type PlannedInput,
 } from "./plan-actions";
@@ -357,6 +358,56 @@ describe("budgets", () => {
     expect(await removeBudget("bg1")).toEqual({});
     expect(await removeBudget("bg1")).toEqual({
       error: "Couldn't remove that budget. Please try again.",
+    });
+  });
+});
+
+describe("applySuggestedBudgets", () => {
+  it("checks every line before asking the database", async () => {
+    expect(await applySuggestedBudgets([])).toEqual({ error: "There's nothing to save." });
+    expect(await applySuggestedBudgets([{ category: "yachts", amount: 100 }])).toEqual({
+      error: "Pick a category.",
+    });
+    expect(
+      await applySuggestedBudgets([
+        { category: "food", amount: 100 },
+        { category: "fun", amount: 0 },
+      ]),
+    ).toEqual({ error: "Enter an amount above ₱0." });
+    expect(
+      await applySuggestedBudgets([
+        { category: "food", amount: 100 },
+        { category: "food", amount: 200 },
+      ]),
+    ).toEqual({ error: "Pick a category." });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("upserts them all at once", async () => {
+    expect(
+      await applySuggestedBudgets([
+        { category: "groceries", amount: 4000 },
+        { category: "fun", amount: 750.004 },
+      ]),
+    ).toEqual({});
+    const upsert = db.queries.find((q) => q.op === "upsert")!;
+    expect(upsert.payload).toEqual([
+      { category: "groceries", amount: 4000 },
+      { category: "fun", amount: 750 },
+    ]);
+    expect(upsert.options).toEqual({ onConflict: "user_id,category" });
+  });
+
+  it("refuses your own category once it's gone", async () => {
+    expect(await applySuggestedBudgets([{ category: "u_coffee", amount: 500 }])).toEqual({
+      error: "Pick a category.",
+    });
+  });
+
+  it("says so when saving fails", async () => {
+    db.respond((q) => (q.table === "budgets" ? fail("500", "down") : undefined));
+    expect(await applySuggestedBudgets([{ category: "food", amount: 500 }])).toEqual({
+      error: "Couldn't save that. Please try again.",
     });
   });
 });

@@ -109,6 +109,24 @@ describe("saveGroceryTrip", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it("takes the list items ticked on the trip off the list", async () => {
+    useDb({
+      accounts: [{ id: "cash", type: "cash" }],
+      grocery_list_items: [
+        { id: "l1", name: "Milk" },
+        { id: "l2", name: "Eggs" },
+      ],
+    });
+    expect(await saveGroceryTrip({ ...trip, listDone: ["l1"] })).toEqual({});
+    expect(db.table("grocery_list_items").map((r) => r.id)).toEqual(["l2"]);
+  });
+
+  it("still saves the trip when the list can't be tidied", async () => {
+    db.respond((q) => (q.table === "grocery_list_items" ? fail("PGRST205", "missing") : undefined));
+    expect(await saveGroceryTrip({ ...trip, listDone: ["l1"] })).toEqual({});
+    expect(db.table("transactions")).toHaveLength(1);
+  });
+
   it("deletes the expense when the items can't be saved", async () => {
     db.respond((q) => (q.table === "grocery_items" ? fail() : undefined));
     expect((await saveGroceryTrip(trip)).error).toMatch(/Couldn't save your groceries/);
