@@ -1,22 +1,43 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { categoryInfo } from "@/lib/categories";
-import { getAccounts, getBudgets, getTransactions, getUserCategories } from "@/lib/data";
 import {
+  formatBudgetPeriod,
+  periodPool,
+  suggestBudgets,
+  suggestionWhy,
+  usualPerPeriod,
+  USUAL_DAYS,
+} from "@/lib/budget-plan";
+import { categoryInfo } from "@/lib/categories";
+import {
+  getAccounts,
+  getBudgetPeriod,
+  getBudgets,
+  getCapLines,
+  getCashSpent,
+  getPlanInputs,
+  getTransactions,
+  getUserCategories,
+} from "@/lib/data";
+import {
+  addDays,
   daysBetween,
-  formatPeriod,
+  formatShortDay,
   monthContaining,
-  periodContaining,
   today as getToday,
 } from "@/lib/dates";
 import { formatPeso, pesoWalletsOnly, roundCents } from "@/lib/money";
+import { PLAN_DAYS, planSpend, planToday } from "@/lib/payment-plan";
 import { PlanTabs, SegmentLinks } from "../plan-tabs";
 import { BudgetManager, type BudgetRow } from "./budget-manager";
+import { SuggestionCard } from "./suggestion-card";
 
 export const metadata = { title: "Budgets · Pong Money" };
 
-// Design canvas 3.3: spending limits per category, per kinsenas. "This
-// month" is two kinsenas, so every limit doubles.
+// Design canvas 3.3: spending limits per category, per budget period: payday
+// to payday, or the calendar kinsenas without a payday (budget-plan.ts). Pong
+// suggests limits that fit what the plan lets you spend. Without a payday
+// "This month" is two kinsenas, so every limit doubles.
 export default function BudgetsPage({ searchParams }: PageProps<"/plan/budgets">) {
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
@@ -31,18 +52,26 @@ export default function BudgetsPage({ searchParams }: PageProps<"/plan/budgets">
 
 async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searchParams">) {
   const params = await searchParams;
-  const view = params.view === "month" ? "month" : "kinsenas";
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
-  const period = view === "month" ? monthContaining(today) : periodContaining(today);
+  const budgetPeriod = await getBudgetPeriod(today);
+  const byPayday = budgetPeriod.byPayday;
+  const view = !byPayday && params.view === "month" ? "month" : "kinsenas";
+  const period = view === "month" ? monthContaining(today) : budgetPeriod;
   const times = view === "month" ? 2 : 1;
 
-  const [budgets, transactions, custom, accounts] = await Promise.all([
+  const [budgets, transactions, custom, accounts, earlier, plan, todays] = await Promise.all([
     getBudgets(),
     getTransactions({ from: period.start, to: period.end }),
     getUserCategories(),
     getAccounts({ includeArchived: true }),
+    getTransactions({
+      from: addDays(budgetPeriod.start, -USUAL_DAYS),
+      to: addDays(budgetPeriod.start, -1),
+    }),
+    getPlanInputs(today, PLAN_DAYS),
+    getTransactions({ from: today, to: today }),
   ]);
   const spent = new Map<string, number>();
   // Budgets are in pesos: dollar wallets are left out, not converted.
@@ -52,10 +81,49 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
     spent.set(key, roundCents((spent.get(key) ?? 0) + t.amount));
   }
 
+  // Pong's suggestion: what the plan lets you spend this period, split by
+  // what you usually spend. Day-to-day spending already done in the period
+  // counts toward it, as the plan started after it.
+  const inPeriod = view === "month" ? [] : transactions;
+  const [cash, spentBefore, lines] = await Promise.all([
+    getCashSpent(todays, plan.accounts),
+    getCashSpent(
+      inPeriod.filter((t) => t.occurredOn < today),
+      plan.accounts,
+    ),
+    getCapLines(plan.accounts, today),
+  ]);
+  const day = planToday({
+    inWallets: plan.inWallets,
+    cash,
+    items: plan.items,
+    today,
+    lines,
+    rules: plan.rules,
+  });
+  const suggestion =
+    view === "month"
+      ? null
+      : suggestBudgets({
+          pool: periodPool({
+            spentBefore,
+            planned: planSpend(day.plan, today, addDays(budgetPeriod.end, 1)),
+          }),
+          usual: usualPerPeriod(pesoWalletsOnly(earlier, accounts), budgetPeriod),
+          budgets,
+        });
+  const label = (key: string) => categoryInfo("expense", key, custom).label;
+  // Nothing to show when you already have exactly these budgets.
+  const changes =
+    suggestion &&
+    suggestion.lines.some(
+      (l) => budgets.find((b) => b.category === l.category)?.amount !== l.amount,
+    );
+
   const rows: BudgetRow[] = budgets.map((b) => ({
     id: b.id,
     category: b.category,
-    perKinsenas: b.amount,
+    perPeriod: b.amount,
     limit: roundCents(b.amount * times),
     spent: spent.get(b.category) ?? 0,
   }));
@@ -67,18 +135,31 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
 
   return (
     <>
-      <SegmentLinks
-        label="Budget period"
-        options={[
-          { href: "/plan/budgets", label: "This kinsenas", current: view === "kinsenas" },
-          { href: "/plan/budgets?view=month", label: "This month", current: view === "month" },
-        ]}
-      />
+      {!byPayday && (
+        <SegmentLinks
+          label="Budget period"
+          options={[
+            { href: "/plan/budgets", label: "This kinsenas", current: view === "kinsenas" },
+            { href: "/plan/budgets?view=month", label: "This month", current: view === "month" },
+          ]}
+        />
+      )}
+
+      {suggestion && changes && (
+        <SuggestionCard
+          periodStart={budgetPeriod.start}
+          periodLabel={formatBudgetPeriod(budgetPeriod, today)}
+          suggestion={suggestion}
+          labels={Object.fromEntries(suggestion.lines.map((l) => [l.category, label(l.category)]))}
+          why={suggestionWhy(suggestion, label, formatShortDay(budgetPeriod.end, today))}
+        />
+      )}
 
       {rows.length > 0 && (
         <section className="flex flex-col gap-1.5 rounded-[28px] bg-sea p-6 text-white">
           <h2 className="text-sm font-bold text-sea-text uppercase">
-            {formatPeriod(period, today)}
+            {formatBudgetPeriod(period, today)}
+            {byPayday && " · payday to payday"}
           </h2>
           <p className="font-display text-4xl leading-tight font-semibold">
             {left >= 0 ? `${formatPeso(left)} left` : `Over by ${formatPeso(-left)}`}
@@ -103,7 +184,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
         </section>
       )}
 
-      <BudgetManager rows={rows} view={view} custom={custom} />
+      <BudgetManager rows={rows} view={view} byPayday={byPayday} custom={custom} />
 
       {unbudgeted.length > 0 && (
         <p className="text-sm text-muted">

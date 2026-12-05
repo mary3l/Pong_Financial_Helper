@@ -859,6 +859,36 @@ Then, in [Check access and connections](#check-access-and-connections):
 
 ---
 
+## Step 34 · Grocery list
+
+File: `migrations/0034_grocery_list.sql`
+
+- `grocery_list_items`: the things you plan to buy, written at home in Grocery › List. Each has a
+  name, a quantity, your own price guess (or none, so Pong uses the price it remembers from your
+  scans), Must-have or Nice-to-have, and whether it's ticked off.
+- `product_id`: the scanned product it is, when it is one. If that product is deleted, the item
+  stays by name and only this link is cleared.
+
+Until you run this, Grocery › List says to run this step. Shop mode (scan as you shop) works as
+before.
+
+**Check**
+
+```sql
+select to_regclass('public.grocery_list_items') is not null;
+```
+
+Expect `true`.
+
+Then, in [Check access and connections](#check-access-and-connections):
+
+- The CRUD check shows `grocery_list_items` with every column `true` and one policy.
+- The connections check lists `grocery_list_items_user_id_fkey` (`user_id → auth.users (id)`, on
+  delete `cascade`) and `grocery_list_items_product_id_user_id_fkey`:
+  `grocery_list_items (product_id, user_id) → products (id, user_id)`, on delete `set null`.
+
+---
+
 ## Check access and connections
 
 Two read-only checks you can run any time. They only look; they change nothing.
@@ -1008,7 +1038,8 @@ select
           where table_name = 'planned_expenses' and column_name = 'to_account_id') as step_31,
   exists (select 1 from information_schema.columns
           where table_name = 'recurring_items' and column_name = 'to_account_id') as step_32,
-  to_regclass('public.push_reminders') is not null        as step_33;
+  to_regclass('public.push_reminders') is not null        as step_33,
+  to_regclass('public.grocery_list_items') is not null    as step_34;
 ```
 
 The first `false` is the step to run next.

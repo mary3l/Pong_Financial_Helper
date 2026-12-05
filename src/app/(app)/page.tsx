@@ -13,6 +13,7 @@ import { categoryInfo, categoryLabel } from "@/lib/categories";
 import { goalRows } from "@/lib/goal-rows";
 import {
   getBillTags,
+  getBudgetPeriod,
   getBudgets,
   getGoals,
   getUserCategories,
@@ -30,7 +31,6 @@ import {
   formatLongDay,
   formatRelativeDay,
   formatShortDay,
-  periodContaining,
   today as getToday,
 } from "@/lib/dates";
 import { itemLabel, lowestBetween, nextUnreceivedPayday, type ForecastItem } from "@/lib/forecast";
@@ -100,15 +100,20 @@ async function Dashboard() {
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
-  const period = periodContaining(today);
   const monday = weekStartOf(today);
-  const [plan, todays, budgets, spentThisKinsenas, earlierThisWeek] = await Promise.all([
-    getPlanInputs(today, PLAN_DAYS),
-    getTransactions({ from: today, to: today }),
-    getBudgets(),
-    getTransactions({ from: period.start, to: period.end }),
-    monday < today ? getTransactions({ from: monday, to: addDays(today, -1) }) : [],
-  ]);
+  // Budgets run payday to payday (budget-plan.ts).
+  const periodTxns = getBudgetPeriod(today).then(async (period) => ({
+    period,
+    txns: await getTransactions({ from: period.start, to: period.end }),
+  }));
+  const [plan, todays, budgets, { period, txns: spentThisKinsenas }, earlierThisWeek] =
+    await Promise.all([
+      getPlanInputs(today, PLAN_DAYS),
+      getTransactions({ from: today, to: today }),
+      getBudgets(),
+      periodTxns,
+      monday < today ? getTransactions({ from: monday, to: addDays(today, -1) }) : [],
+    ]);
   const { accounts, inWallets, setAside, payday, items, people, rules, student, nextAllowance } =
     plan;
   const [activity, cash, spentThisWeek, lines] = await Promise.all([
@@ -387,7 +392,7 @@ async function Dashboard() {
 
 /**
  * Goals & budgets: running spending goals (Insights), then budgets for this
- * kinsenas, on every screen size. Peso wallets only, as Insights counts goals.
+ * budget period (payday to payday), on every screen size. Peso wallets only, as Insights counts goals.
  */
 async function GoalsBudgetsCard({
   budgets,
@@ -399,9 +404,10 @@ async function GoalsBudgetsCard({
   budgets: Budget[];
   kinsenas: Transaction[];
   accounts: Account[];
-  period: { start: string; end: string };
+  period: { start: string; end: string; byPayday?: boolean };
   today: string;
 }) {
+  const span = period.byPayday ? "pay period" : "kinsenas";
   const saved = await getGoals();
   const goals = saved === "missing" ? [] : saved.filter((g) => g.endsOn >= today);
   if (!goals.length && !budgets.length) return null;
@@ -437,7 +443,7 @@ async function GoalsBudgetsCard({
           href={goals.length ? "/insights#goals" : "/plan/budgets"}
           className="text-sm font-extrabold text-sea"
         >
-          {goals.length ? "Insights ›" : "This kinsenas ›"}
+          {goals.length ? "Insights ›" : `This ${span} ›`}
         </Link>
       </span>
       {rows.map((r) => {
@@ -447,7 +453,7 @@ async function GoalsBudgetsCard({
             : `${categoryInfo("expense", r.category, custom).label} budget`;
         const when =
           r.daysLeft === null
-            ? "this kinsenas"
+            ? `this ${span}`
             : `${r.daysLeft} ${r.daysLeft === 1 ? "day" : "days"}`;
         return (
           <Link

@@ -15,6 +15,8 @@ export type TripInput = {
   receiptTotal: number;
   occurredOn: string;
   items: { barcode: string | null; name: string; price: number; qty: number }[];
+  /** Grocery list items ticked off on this trip: taken off the list once it's saved. */
+  listDone?: string[];
 };
 
 export type GroceryResult = {
@@ -154,6 +156,11 @@ export async function saveGroceryTrip(input: TripInput): Promise<GroceryResult> 
       return FAILED;
     }
   }
+
+  // Bought: off the list. Only tidying, so a failure (or no list table
+  // before 0034) leaves them there to clear by hand.
+  const done = (input.listDone ?? []).filter((id) => typeof id === "string" && id).slice(0, 300);
+  if (done.length) await supabase.from("grocery_list_items").delete().in("id", done);
 
   refresh();
   return billDue ? { billDue } : {};

@@ -28,7 +28,9 @@ import {
 import { getUsdRate, type UsdRate } from "@/lib/fx";
 import type { Wish } from "@/lib/wishlist";
 import { onCardBills } from "@/lib/installments";
+import { budgetPeriod, type BudgetPeriod } from "@/lib/budget-plan";
 import type { PriceMemory } from "@/lib/grocery";
+import type { ListItem } from "@/lib/grocery-list";
 import {
   countsAsSpending,
   isCurrency,
@@ -747,6 +749,17 @@ export async function getBudgets(): Promise<Budget[]> {
 }
 
 /**
+ * The budget period `date` is in: payday to payday, or the calendar kinsenas
+ * without a payday (see budget-plan.ts). Student mode has no payday (it stays
+ * saved, hidden), so it's the kinsenas.
+ */
+export async function getBudgetPeriod(date: string): Promise<BudgetPeriod> {
+  const [recurring, mode] = await Promise.all([getRecurringItems(), getStudentMode()]);
+  const payday = mode.student ? null : (recurring.find((r) => r.kind === "payday") ?? null);
+  return budgetPeriod(date, payday);
+}
+
+/**
  * Your spending goals (Insights), the soonest to end first. "missing" until
  * migration 0028 is run, so Insights can say goals need it.
  */
@@ -1054,6 +1067,55 @@ export async function getPriceMemory(): Promise<{ memory: PriceMemory; stores: s
     entry.prices[row.store] ??= Number(row.price);
   }
   return { memory, stores: [...new Set(trips.data.map((t) => t.store as string))] };
+}
+
+/**
+ * Your grocery list (Grocery › List), oldest first, each with its product's
+ * barcode. "missing" until migration 0034 is run.
+ */
+export async function getGroceryList(): Promise<ListItem[] | "missing"> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("grocery_list_items")
+    .select("id, name, qty, price, must_have, ticked, product_id, products(barcode)")
+    .order("created_at");
+  if (error?.code === "42P01" || error?.code === "PGRST205") return "missing";
+  if (error) throw dbError(error);
+  return data.map((r) => {
+    const product = r.products as { barcode: string } | { barcode: string }[] | null;
+    const barcode = Array.isArray(product) ? product[0]?.barcode : product?.barcode;
+    return {
+      id: r.id as string,
+      name: r.name as string,
+      qty: Number(r.qty),
+      price: r.price === null ? null : Number(r.price),
+      mustHave: Boolean(r.must_have),
+      ticked: Boolean(r.ticked),
+      productId: (r.product_id as string | null) ?? null,
+      barcode: barcode ?? null,
+    };
+  });
+}
+
+/** Items from your past grocery trips: what "Add usual buys" counts. */
+export async function getRecentBuys(): Promise<
+  { productId: string | null; barcode: string | null; name: string }[]
+> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("grocery_items")
+    .select("product_id, name, products(barcode)")
+    .limit(1000);
+  if (error) throw dbError(error);
+  return data.map((r) => {
+    const product = r.products as { barcode: string } | { barcode: string }[] | null;
+    const barcode = Array.isArray(product) ? product[0]?.barcode : product?.barcode;
+    return {
+      productId: (r.product_id as string | null) ?? null,
+      barcode: barcode ?? null,
+      name: r.name as string,
+    };
+  });
 }
 
 export type PlanInputs = {

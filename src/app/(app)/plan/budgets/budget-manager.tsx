@@ -14,8 +14,8 @@ import { formatPeso, parseAmount } from "@/lib/money";
 export type BudgetRow = {
   id: string;
   category: string;
-  /** What's saved: the limit for one kinsenas. */
-  perKinsenas: number;
+  /** What's saved: the limit for one budget period (payday to payday, else a kinsenas). */
+  perPeriod: number;
   /** The limit for the period on screen. */
   limit: number;
   spent: number;
@@ -27,10 +27,13 @@ const WARN_AT = 0.8;
 export function BudgetManager({
   rows,
   view,
+  byPayday = false,
   custom = [],
 }: {
   rows: BudgetRow[];
   view: "kinsenas" | "month";
+  /** Budgets run payday to payday (else per kinsenas). */
+  byPayday?: boolean;
   /** Your own categories, which can have budgets too. */
   custom?: UserCategory[];
 }) {
@@ -48,12 +51,12 @@ export function BudgetManager({
           title={`${categoryInfo("expense", edited.category, custom).label} budget`}
           onClose={() => setEditing(null)}
         >
-          <BudgetForm row={edited} onDone={() => setEditing(null)} />
+          <BudgetForm row={edited} byPayday={byPayday} onDone={() => setEditing(null)} />
         </FormDialog>
       )}
       {adding && (
         <FormDialog title="Add budget" onClose={() => setAdding(false)}>
-          <BudgetForm categories={free} onDone={() => setAdding(false)} />
+          <BudgetForm categories={free} byPayday={byPayday} onDone={() => setAdding(false)} />
         </FormDialog>
       )}
       {rows.length ? (
@@ -68,8 +71,8 @@ export function BudgetManager({
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-8 text-center">
           <Pong mood="listen" size={100} decorative />
           <p className="max-w-xs text-[15px] text-muted">
-            Set a limit per kinsenas for things like Food or Groceries, and I&apos;ll tell you when
-            you&apos;re close.
+            Set a limit per {byPayday ? "pay period" : "kinsenas"} for things like Food or
+            Groceries, and I&apos;ll tell you when you&apos;re close.
           </p>
         </div>
       )}
@@ -166,16 +169,18 @@ function BudgetLine({
 function BudgetForm({
   row,
   categories,
+  byPayday,
   onDone,
 }: {
   /** The budget to edit; omit to add one. */
   row?: BudgetRow;
+  byPayday: boolean;
   /** Categories you can add a budget for. */
   categories?: Category[];
   onDone: () => void;
 }) {
   const [category, setCategory] = useState(row?.category ?? categories?.[0]?.key ?? "");
-  const [amount, setAmount] = useState(row ? String(row.perKinsenas) : "");
+  const [amount, setAmount] = useState(row ? String(row.perPeriod) : "");
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -232,7 +237,7 @@ function BudgetForm({
         )}
         <div className="flex flex-col gap-1 sm:w-48">
           <label htmlFor={`budget-amount-${id}`} className="text-sm font-bold">
-            Per kinsenas
+            {byPayday ? "Per pay period" : "Per kinsenas"}
           </label>
           <div className="relative">
             <span

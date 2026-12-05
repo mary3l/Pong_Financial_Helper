@@ -9,8 +9,11 @@ import {
   cleanSubcategory,
   couldBeCategory,
 } from "@/lib/categories";
-import { isValidClock, isValidDate, periodContaining, today } from "@/lib/dates";
+import { budgetPeriod } from "@/lib/budget-plan";
+import { isValidClock, isValidDate, today } from "@/lib/dates";
 import { headsUp, type HeadsUp } from "@/lib/heads-up";
+import type { Frequency } from "@/lib/schedule";
+import { studentModeOf } from "@/lib/student";
 import { bnplFee, buildSchedule, catchUpDue } from "@/lib/installments";
 import {
   MAX_AMOUNT,
@@ -251,13 +254,19 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
   if (!row.category) return null;
   try {
     const day = today();
-    const [goalRows, budgetRow] = await Promise.all([
+    const [goalRows, budgetRow, paydayRow, claims] = await Promise.all([
       supabase
         .from("spending_goals")
         .select("id, category, subcategory, limit_amount, starts_on, ends_on")
         .eq("category", row.category)
         .gte("ends_on", day),
       supabase.from("budgets").select("amount").eq("category", row.category).maybeSingle(),
+      supabase
+        .from("recurring_items")
+        .select("frequency, day1, day2, pay_weeks, pay_weekdays")
+        .eq("kind", "payday")
+        .maybeSingle(),
+      supabase.auth.getClaims(),
     ]);
     const goals = (goalRows.error ? [] : goalRows.data).map((g) => ({
       id: g.id as string,
@@ -271,7 +280,26 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
       budgetRow.error || !budgetRow.data ? null : Number(budgetRow.data.amount as number);
     if (!goals.length && budget === null) return null;
 
-    const from = [periodContaining(day).start, ...goals.map((g) => g.startsOn)].sort()[0];
+    // Student mode has no payday (it stays saved, hidden): budgets use the kinsenas.
+    const { student } = studentModeOf(
+      claims.data?.claims?.user_metadata as Record<string, unknown> | undefined,
+    );
+    const p = paydayRow.error || student ? null : paydayRow.data;
+    const period = budgetPeriod(
+      day,
+      p
+        ? {
+            frequency: p.frequency as Frequency,
+            day1: p.day1 as number,
+            day2: (p.day2 as number | null) ?? null,
+            weeks: (p.pay_weeks as number[] | null)?.length ? (p.pay_weeks as number[]) : null,
+            weekdays: (p.pay_weekdays as number[] | null)?.length
+              ? (p.pay_weekdays as number[])
+              : null,
+          }
+        : null,
+    );
+    const from = [period.start, ...goals.map((g) => g.startsOn)].sort()[0];
     const to = [day, row.occurred_on].sort()[1];
     const [txns, usd] = await Promise.all([
       supabase
@@ -307,6 +335,7 @@ async function headsUpFor(supabase: Client, row: TxnRowInput): Promise<HeadsUp |
           occurredOn: t.occurred_on as string,
         })),
       today: day,
+      period,
     });
   } catch {
     return null;

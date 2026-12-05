@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { SIGNED_OUT_ERROR } from "@/lib/auth";
@@ -149,6 +149,32 @@ describe("saveTransaction", () => {
         transactions: [{ ...before, subcategory: null, occurred_on: day }],
       });
       expect((await saveTransaction(buy)).headsUp).toMatchObject({ kind: "budget", left: -320.46 });
+    });
+
+    describe("over the pay period", () => {
+      // Dec 18, 2026 (a Friday): paid every Friday, so this period starts today.
+      // The ₱700 on Dec 16 is in this kinsenas but before payday.
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-12-18T02:00:00Z"));
+      });
+      afterEach(() => vi.useRealTimers());
+      const seed = () => ({
+        budgets: [{ category: "food", amount: 1000 }],
+        recurring_items: [{ kind: "payday", frequency: "weekly", day1: 5, day2: null }],
+        transactions: [{ ...before, subcategory: null, occurred_on: "2026-12-16" }],
+      });
+      const spend = { ...buy, occurredOn: "2026-12-18" };
+
+      it("counts from payday", async () => {
+        useDb(seed());
+        expect((await saveTransaction(spend)).headsUp).toMatchObject({ left: 879.54 });
+      });
+
+      it("uses the kinsenas in student mode, where the payday is kept but hidden", async () => {
+        useDb(seed(), { user: { sub: "user-1", user_metadata: { student: true } } });
+        expect((await saveTransaction(spend)).headsUp).toMatchObject({ left: 179.54 });
+      });
     });
 
     it("leaves dollar wallets out: no line for one, and theirs don't count", async () => {

@@ -7,7 +7,13 @@ import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { Pong } from "@/components/pong";
 import { showToast } from "@/components/toast";
-import { clearTrip, loadTrip, saveTrip, type ActiveTrip } from "@/lib/active-trip";
+import {
+  clearTrip,
+  loadTrip,
+  saveTrip,
+  type ActiveTrip,
+  type TripListItem,
+} from "@/lib/active-trip";
 import type { Account } from "@/lib/data";
 import { formatShortDay } from "@/lib/dates";
 import {
@@ -21,8 +27,10 @@ import {
   type CartItem,
   type PriceMemory,
 } from "@/lib/grocery";
+import { tickOnScan, type ListItem } from "@/lib/grocery-list";
 import { formatPeso, parseAmount, roundCents } from "@/lib/money";
 import { BarcodeScanner } from "./barcode-scanner";
+import { ListView, type UsualBuy } from "./list-view";
 
 const WARN_LEVELS = [0.7, 0.8, 0.9];
 
@@ -35,17 +43,26 @@ export function GroceryMode({
   memory,
   stores,
   today,
+  list,
+  usual,
 }: {
   wallets: Account[];
-  /** What's left in the Groceries budget this kinsenas; null without one. */
+  /** What's left in the Groceries budget this budget period; null without one. */
   groceriesLeft: number | null;
   groceriesBudget: number | null;
   memory: PriceMemory;
   stores: string[];
   today: string;
+  /** Grocery › List; "missing" until migration 0034 is run. */
+  list: ListItem[] | "missing";
+  usual: UsualBuy[];
 }) {
   const [loaded, setLoaded] = useState(false);
   const [step, setStep] = useState<Step>("start");
+  // Plan at home (List), or shop with the scanner (Shop).
+  const [mode, setMode] = useState<"list" | "shop">(
+    list !== "missing" && list.some((i) => !i.ticked) ? "list" : "shop",
+  );
   const [trip, setTrip] = useState<ActiveTrip>({
     budget: groceriesLeft || null,
     store: stores[0] ?? "",
@@ -62,6 +79,7 @@ export function GroceryMode({
       if (saved) {
         setTrip(saved);
         setStep(saved.step);
+        setMode("shop");
       }
       setLoaded(true);
     });
@@ -89,14 +107,67 @@ export function GroceryMode({
   }
 
   if (step === "start") {
+    const tabs = (
+      <div
+        role="tablist"
+        aria-label="Grocery"
+        className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
+      >
+        {(["list", "shop"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={`flex h-10 items-center justify-center rounded-xl text-sm ${
+              mode === m
+                ? "bg-sea font-extrabold text-white"
+                : "font-bold text-muted hover:text-ink"
+            }`}
+          >
+            {m === "list" ? "List" : "Shop"}
+          </button>
+        ))}
+      </div>
+    );
+    if (mode === "list") {
+      return (
+        <div className="flex flex-col gap-4">
+          {tabs}
+          <ListView
+            list={list}
+            usual={usual}
+            memory={memory}
+            store={stores[0] ?? null}
+            groceriesLeft={groceriesLeft}
+            onStartTrip={(items) => {
+              setTrip({
+                ...trip,
+                list: items.map((i) => ({
+                  id: i.id,
+                  name: i.name,
+                  barcode: i.barcode,
+                  ticked: false,
+                })),
+              });
+              setMode("shop");
+            }}
+          />
+        </div>
+      );
+    }
     return (
-      <StartTrip
-        trip={trip}
-        wallets={wallets}
-        stores={stores}
-        groceriesLeft={groceriesLeft}
-        onStart={(t) => update(t, "scan")}
-      />
+      <div className="flex flex-col gap-4">
+        {tabs}
+        <StartTrip
+          trip={trip}
+          wallets={wallets}
+          stores={stores}
+          groceriesLeft={groceriesLeft}
+          onStart={(t) => update(t, "scan")}
+        />
+      </div>
     );
   }
   if (step === "scan") {
@@ -144,7 +215,7 @@ export function GroceryMode({
         <button
           type="button"
           onClick={() => {
-            setTrip({ ...trip, items: [] });
+            setTrip({ ...trip, items: [], list: undefined });
             setStep("start");
           }}
           className="h-12 rounded-[18px] px-4 font-extrabold text-sea-dark"
@@ -224,7 +295,7 @@ function StartTrip({
         />
         <span className="text-xs text-muted">
           {groceriesLeft !== null ? (
-            `Prefilled: what's left in Groceries this kinsenas (${formatPeso(groceriesLeft)})`
+            `Prefilled: what's left in Groceries this pay period (${formatPeso(groceriesLeft)})`
           ) : (
             <>
               No Groceries budget yet.{" "}
@@ -371,7 +442,14 @@ function Scanning({
       name: `${item.name} ${formatPeso(item.price)}`,
       note: scanNote(total, item.price, trip.budget),
     });
-    onChange({ ...trip, items });
+    onChange({ ...trip, items, list: trip.list && tickOnScan(trip.list, item) });
+  }
+
+  function toggleListItem(id: string) {
+    onChange({
+      ...trip,
+      list: trip.list?.map((i) => (i.id === id ? { ...i, ticked: !i.ticked } : i)),
+    });
   }
 
   function onScan(code: string) {
@@ -492,6 +570,10 @@ function Scanning({
             Compare
           </Link>
         </div>
+      )}
+
+      {trip.list && trip.list.length > 0 && (
+        <TripChecklist list={trip.list} onToggle={toggleListItem} />
       )}
 
       {last && (
@@ -661,6 +743,43 @@ function Scanning({
   );
 }
 
+/** The list the trip started from: scanning ticks items, or tap one you got without scanning. */
+function TripChecklist({
+  list,
+  onToggle,
+}: {
+  list: TripListItem[];
+  onToggle: (id: string) => void;
+}) {
+  const done = list.filter((i) => i.ticked).length;
+  return (
+    <details open={done < list.length} className="rounded-[20px] bg-card px-4 py-2">
+      <summary className="flex h-10 cursor-pointer items-center font-extrabold">
+        Your list · {done} of {list.length}
+      </summary>
+      <ul className="flex flex-col pb-1">
+        {list.map((i) => (
+          <li key={i.id} className="flex items-center gap-3 border-t border-line-soft py-2">
+            <input
+              id={`trip-list-${i.id}`}
+              type="checkbox"
+              checked={i.ticked}
+              onChange={() => onToggle(i.id)}
+              className="h-6 w-6 shrink-0 accent-sea"
+            />
+            <label
+              htmlFor={`trip-list-${i.id}`}
+              className={`flex-1 ${i.ticked ? "text-muted line-through" : "font-bold"}`}
+            >
+              {i.name}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function Checkout({
   trip,
   wallets,
@@ -812,6 +931,7 @@ function Checkout({
                 price,
                 qty,
               })),
+              listDone: trip.list?.filter((i) => i.ticked).map((i) => i.id),
             });
             if (result.error) setError(result.error);
             else {
