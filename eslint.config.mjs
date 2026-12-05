@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     ".lighthouseci/**",
+    // Claude Code worktrees: other checkouts of this repo, linted there.
+    ".claude/**",
   ]),
 ]);
 

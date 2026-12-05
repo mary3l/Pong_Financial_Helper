@@ -7,6 +7,9 @@ reports/
 next-env.d.ts
 package-lock.json
 
+# Claude Code worktrees: other checkouts of this repo
+.claude/
+
 # Not formatted by Prettier
 supabase/
 *.md
