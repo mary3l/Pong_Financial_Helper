@@ -116,8 +116,12 @@ export type Suggestion = {
   total: number;
   /** pool − total: unplanned money, a buffer or savings. */
   spare: number;
-  /** "usual" when it all fit, "wants" when only wants were cut, "needs" when needs were too. */
-  kind: "usual" | "wants" | "needs";
+  /**
+   * "usual" when it all fit, "wants" when only wants were cut, "needs" when
+   * needs were cut too but keep at least WANT_FLOOR of their usual, "tight"
+   * when even that wasn't enough.
+   */
+  kind: "usual" | "wants" | "needs" | "tight";
   /** Categories cut to nothing (dropped from the lines). */
   dropped: string[];
 };
@@ -125,10 +129,12 @@ export type Suggestion = {
 /**
  * Splits `pool` across categories. Each starts at its usual (rounded up), or
  * your current budget when there's no history for it. If they fit, that's it.
- * If not, wants are cut by the same share each, down to WANT_FLOOR of where
- * they started; still over, needs are cut by the same share each. Cut lines
- * round down, so the total never goes over the pool. Null when there's
- * nothing to go on or no money to split.
+ * If not, it cuts in four steps, each by the same share across the group,
+ * each starting only once the one before is used up: wants down to
+ * WANT_FLOOR of where they started, needs down to WANT_FLOOR, wants down to
+ * nothing, and needs below WANT_FLOOR last. Cut lines round down, so the
+ * total never goes over the pool. Null when there's nothing to go on or no
+ * money to split.
  */
 export function suggestBudgets({
   pool,
@@ -167,16 +173,21 @@ export function suggestBudgets({
     const gap = startTotal - free;
     const wantTotal = sum(wants);
     const needTotal = sum(needs);
-    const wantRoom = wantTotal * (1 - WANT_FLOOR);
-    if (gap <= wantRoom) {
-      wantShare = gap / wantTotal;
-    } else if (gap <= wantRoom + needTotal) {
-      wantShare = 1 - WANT_FLOOR;
-      needShare = (gap - wantRoom) / needTotal;
-    } else {
-      // Even with every need gone it's over: wants go below half too.
-      needShare = needTotal > 0 ? 1 : 0;
-      wantShare = Math.min(1, (gap - needTotal) / wantTotal);
+    // Each step frees part of a group; a group that's empty frees nothing.
+    const steps = [
+      { want: true, from: 0, to: 1 - WANT_FLOOR },
+      { want: false, from: 0, to: 1 - WANT_FLOOR },
+      { want: true, from: 1 - WANT_FLOOR, to: 1 },
+      { want: false, from: 1 - WANT_FLOOR, to: 1 },
+    ];
+    let left = gap;
+    for (const step of steps) {
+      const total = step.want ? wantTotal : needTotal;
+      if (left <= 0 || total <= 0) continue;
+      const share = Math.min(step.to, step.from + left / total);
+      left -= (share - step.from) * total;
+      if (step.want) wantShare = share;
+      else needShare = share;
     }
   }
 
@@ -184,7 +195,7 @@ export function suggestBudgets({
   const dropped: string[] = [];
   for (const b of base) {
     const share = b.need ? needShare : wantShare;
-    const amount = share > 0 ? roundDown(b.start * (1 - share)) : b.start;
+    const amount = share > 0 ? roundDown(roundCents(b.start * (1 - share))) : b.start;
     if (amount <= 0) {
       dropped.push(b.category);
       continue;
@@ -206,7 +217,14 @@ export function suggestBudgets({
     lines,
     total,
     spare: roundCents(free - total),
-    kind: needShare > 0 ? "needs" : wantShare > 0 ? "wants" : "usual",
+    kind:
+      needShare > 1 - WANT_FLOOR + 1e-9
+        ? "tight"
+        : needShare > 0
+          ? "needs"
+          : wantShare > 0
+            ? "wants"
+            : "usual",
     dropped,
   };
 }
@@ -238,6 +256,11 @@ export function suggestionWhy(
   const cutWants = s.lines.filter((l) => !l.need && l.cut > 0).map((l) => l.category);
   if (s.kind === "wants") {
     return `${names(cutWants)} ${cutWants.length === 1 ? "was" : "were"} cut so your bills are covered until ${endLabel}.`;
+  }
+  if (s.kind === "needs") {
+    return cutWants.length
+      ? `${names(cutWants)} ${cutWants.length === 1 ? "was" : "were"} cut most, so needs keep at least half until ${endLabel}.`
+      : `Needs were trimmed to fit until ${endLabel}.`;
   }
   return `Wants and needs were both cut: money is tight until ${endLabel}.`;
 }

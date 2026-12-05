@@ -187,7 +187,28 @@ describe("suggestBudgets", () => {
     expect(Object.keys(amounts(s))).toEqual(["food"]);
   });
 
-  it("drops a line cut to nothing, and cuts wants below half once needs are gone", () => {
+  it("keeps needs at half and cuts wants harder first when money is tight", () => {
+    // The design review's worked example.
+    const s = suggestBudgets({
+      pool: 1500,
+      usual: new Map([
+        ["food", 1500],
+        ["health", 500],
+        ["fun", 1600],
+        ["gifts", 1000],
+        ["shopping", 300],
+      ]),
+      budgets: [],
+    })!;
+    expect(s.kind).toBe("needs");
+    expect(amounts(s)).toEqual({ food: 750, health: 250, fun: 250, gifts: 170, shopping: 50 });
+    expect(s.lines.find((l) => l.category === "food")!.cut).toBe(50);
+    expect(s.lines.find((l) => l.category === "fun")!.cut).toBe(84);
+    expect(s.total).toBe(1470);
+    expect(s.spare).toBe(30);
+  });
+
+  it("drops wants cut to nothing before needs go below half", () => {
     const s = suggestBudgets({
       pool: 50,
       usual: new Map([
@@ -196,9 +217,17 @@ describe("suggestBudgets", () => {
       ]),
       budgets: [],
     })!;
-    expect(s.dropped).toEqual(["food"]);
-    expect(amounts(s)).toEqual({ fun: 50 });
+    expect(s.kind).toBe("tight");
+    expect(s.dropped).toEqual(["fun"]);
+    expect(amounts(s)).toEqual({ food: 50 });
     expect(s.total).toBeLessThanOrEqual(50);
+  });
+
+  it("never goes over the pool, whatever the pool", () => {
+    for (let pool = 100; pool <= 12_000; pool += 137) {
+      const s = suggestBudgets({ pool, usual, budgets: [] })!;
+      expect(s.total).toBeLessThanOrEqual(s.pool);
+    }
   });
 
   it("cuts wants below half when there are no needs", () => {
@@ -269,9 +298,23 @@ describe("suggestionWhy", () => {
     );
   });
 
-  it("says money is tight when needs were trimmed", () => {
+  it("says wants were cut most when needs keep at least half", () => {
     expect(
       suggestionWhy(suggestBudgets({ pool: 2000, usual, budgets: [] })!, label, "Dec 29"),
+    ).toBe("Fun and Shopping were cut most, so needs keep at least half until Dec 29.");
+    const onlyNeeds = suggestBudgets({
+      pool: 2000,
+      usual: new Map([["food", 3000]]),
+      budgets: [],
+    })!;
+    expect(suggestionWhy(onlyNeeds, label, "Dec 29")).toBe(
+      "Needs were trimmed to fit until Dec 29.",
+    );
+  });
+
+  it("says money is tight when needs go below half", () => {
+    expect(
+      suggestionWhy(suggestBudgets({ pool: 1000, usual, budgets: [] })!, label, "Dec 29"),
     ).toBe("Wants and needs were both cut: money is tight until Dec 29.");
   });
 

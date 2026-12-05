@@ -21,6 +21,16 @@ export type BudgetRow = {
   spent: number;
 };
 
+/** Your numbers for the Add/Edit box, per budget period. */
+export type BudgetHints = {
+  /** "Nov 30 – Dec 14" */
+  periodLabel: string;
+  /** Usual spending per period, by category (only those with history). */
+  usual: Record<string, number>;
+  /** Spent so far this period, by category. */
+  spent: Record<string, number>;
+};
+
 /** Warn from 80% used. */
 const WARN_AT = 0.8;
 
@@ -29,6 +39,7 @@ export function BudgetManager({
   view,
   byPayday = false,
   custom = [],
+  hints,
 }: {
   rows: BudgetRow[];
   view: "kinsenas" | "month";
@@ -36,6 +47,7 @@ export function BudgetManager({
   byPayday?: boolean;
   /** Your own categories, which can have budgets too. */
   custom?: UserCategory[];
+  hints?: BudgetHints;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -51,12 +63,24 @@ export function BudgetManager({
           title={`${categoryInfo("expense", edited.category, custom).label} budget`}
           onClose={() => setEditing(null)}
         >
-          <BudgetForm row={edited} byPayday={byPayday} onDone={() => setEditing(null)} />
+          <BudgetForm
+            row={edited}
+            byPayday={byPayday}
+            hints={hints}
+            custom={custom}
+            onDone={() => setEditing(null)}
+          />
         </FormDialog>
       )}
       {adding && (
         <FormDialog title="Add budget" onClose={() => setAdding(false)}>
-          <BudgetForm categories={free} byPayday={byPayday} onDone={() => setAdding(false)} />
+          <BudgetForm
+            categories={free}
+            byPayday={byPayday}
+            hints={hints}
+            custom={custom}
+            onDone={() => setAdding(false)}
+          />
         </FormDialog>
       )}
       {rows.length ? (
@@ -170,11 +194,15 @@ function BudgetForm({
   row,
   categories,
   byPayday,
+  hints,
+  custom,
   onDone,
 }: {
   /** The budget to edit; omit to add one. */
   row?: BudgetRow;
   byPayday: boolean;
+  hints?: BudgetHints;
+  custom: UserCategory[];
   /** Categories you can add a budget for. */
   categories?: Category[];
   onDone: () => void;
@@ -257,6 +285,11 @@ function BudgetForm({
           </div>
         </div>
       </div>
+      {hints && category && (
+        <p aria-live="polite" className="text-sm text-muted">
+          {hintLine(hints, categoryInfo("expense", category, custom).label, category, byPayday)}
+        </p>
+      )}
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
         {error}
       </p>
@@ -288,4 +321,18 @@ function BudgetForm({
       </div>
     </form>
   );
+}
+
+/** "You usually spend ₱1,500 a pay period · ₱300 spent so far (Nov 30 – Dec 14)" */
+export function hintLine(
+  hints: BudgetHints,
+  label: string,
+  category: string,
+  byPayday: boolean,
+): string {
+  const usual = hints.usual[category];
+  const spent = `${formatPeso(hints.spent[category] ?? 0)} spent so far (${hints.periodLabel})`;
+  return usual !== undefined && usual > 0
+    ? `You usually spend ${formatPeso(Math.round(usual))} ${byPayday ? "a pay period" : "a kinsenas"} · ${spent}`
+    : `Pong hasn't seen enough ${label} spending yet · ${spent}`;
 }
