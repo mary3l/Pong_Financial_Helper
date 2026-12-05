@@ -73,13 +73,20 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
     getPlanInputs(today, PLAN_DAYS),
     getTransactions({ from: today, to: today }),
   ]);
-  const spent = new Map<string, number>();
   // Budgets are in pesos: dollar wallets are left out, not converted.
-  for (const t of pesoWalletsOnly(transactions, accounts)) {
-    if (t.type !== "expense" || t.category === "adjustment") continue;
-    const key = t.category ?? "other";
-    spent.set(key, roundCents((spent.get(key) ?? 0) + t.amount));
-  }
+  const pesoTxns = pesoWalletsOnly(transactions, accounts);
+  const spent = spentByCategory(pesoTxns);
+  // The Add/Edit box's numbers are per budget period, even in the month view.
+  const periodSpent =
+    view === "month"
+      ? spentByCategory(
+          pesoTxns.filter(
+            (t) => t.occurredOn >= budgetPeriod.start && t.occurredOn <= budgetPeriod.end,
+          ),
+        )
+      : spent;
+  const usual = usualPerPeriod(pesoWalletsOnly(earlier, accounts), budgetPeriod);
+  const periodLabel = formatBudgetPeriod(budgetPeriod, today);
 
   // Pong's suggestion: what the plan lets you spend this period, split by
   // what you usually spend. Day-to-day spending already done in the period
@@ -109,7 +116,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
             spentBefore,
             planned: planSpend(day.plan, today, addDays(budgetPeriod.end, 1)),
           }),
-          usual: usualPerPeriod(pesoWalletsOnly(earlier, accounts), budgetPeriod),
+          usual,
           budgets,
         });
   const label = (key: string) => categoryInfo("expense", key, custom).label;
@@ -148,7 +155,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
       {suggestion && changes && (
         <SuggestionCard
           periodStart={budgetPeriod.start}
-          periodLabel={formatBudgetPeriod(budgetPeriod, today)}
+          periodLabel={periodLabel}
           suggestion={suggestion}
           labels={Object.fromEntries(suggestion.lines.map((l) => [l.category, label(l.category)]))}
           why={suggestionWhy(suggestion, label, formatShortDay(budgetPeriod.end, today))}
@@ -184,7 +191,17 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
         </section>
       )}
 
-      <BudgetManager rows={rows} view={view} byPayday={byPayday} custom={custom} />
+      <BudgetManager
+        rows={rows}
+        view={view}
+        byPayday={byPayday}
+        custom={custom}
+        hints={{
+          periodLabel,
+          usual: Object.fromEntries(usual),
+          spent: Object.fromEntries(periodSpent),
+        }}
+      />
 
       {unbudgeted.length > 0 && (
         <p className="text-sm text-muted">
@@ -199,6 +216,17 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
       )}
     </>
   );
+}
+
+/** Expenses by category, adjustments left out. */
+function spentByCategory(txns: { type: string; category: string | null; amount: number }[]) {
+  const out = new Map<string, number>();
+  for (const t of txns) {
+    if (t.type !== "expense" || t.category === "adjustment") continue;
+    const key = t.category ?? "other";
+    out.set(key, roundCents((out.get(key) ?? 0) + t.amount));
+  }
+  return out;
 }
 
 function BudgetsSkeleton() {
