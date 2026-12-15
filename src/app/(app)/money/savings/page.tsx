@@ -17,6 +17,7 @@ import { MoneyTabs } from "../money-tabs";
 import { WalletManager } from "../wallet-manager";
 import { isSavingsWallet, walletInterest } from "@/lib/wallet-interest";
 import { PaydaySavings } from "./payday-savings";
+import { Bone, CardSkeleton, RowsSkeleton, TwoColumnSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Savings · Money · Pong Money" };
 
@@ -27,7 +28,19 @@ export default function SavingsPage() {
     <div className="flex flex-col gap-4 lg:max-w-6xl">
       <h1 className="font-display text-3xl font-semibold">Money</h1>
       <MoneyTabs current="savings" />
-      <Suspense fallback={<div className="h-80 rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <TwoColumnSkeleton
+            main={
+              <>
+                <Bone className="h-4 w-48" />
+                <RowsSkeleton rows={3} />
+              </>
+            }
+            side={<CardSkeleton />}
+          />
+        }
+      >
         <Savings />
       </Suspense>
     </div>

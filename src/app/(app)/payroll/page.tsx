@@ -4,6 +4,7 @@ import { getInstallmentPlans, getPayroll, getRecurringItems } from "@/lib/data";
 import { isValidDate, today as getToday } from "@/lib/dates";
 import { cutoffContaining, cutoffRuleOf, pageRule, salaryLoansOf } from "@/lib/payroll";
 import { PayrollManager } from "./payroll-manager";
+import { CardSkeleton, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Pay · Pong Money" };
 
@@ -18,7 +19,14 @@ export default function PayrollPage({ searchParams }: PageProps<"/payroll">) {
         <h1 className="font-display text-3xl font-semibold">Pay</h1>
         <p className="text-[15px] text-muted">Gross pay − what your office takes = each payday</p>
       </div>
-      <Suspense fallback={<div className="h-96 rounded-[20px] bg-line-soft" aria-hidden="true" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <CardSkeleton />
+            <RowsSkeleton rows={5} />
+          </PageLoading>
+        }
+      >
         <Payroll searchParams={searchParams} />
       </Suspense>
     </div>

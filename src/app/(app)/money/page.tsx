@@ -21,6 +21,12 @@ import { payPerMonth as monthlyPay } from "@/lib/schedule";
 import { MoneyTabs } from "./money-tabs";
 import { WalletManager } from "./wallet-manager";
 import { isSavingsWallet, walletInterest } from "@/lib/wallet-interest";
+import {
+  RowsSkeleton,
+  SectionSkeleton,
+  TilesSkeleton,
+  TwoColumnSkeleton,
+} from "@/components/skeleton";
 
 export const metadata = { title: "Money · Pong Money" };
 
@@ -33,7 +39,19 @@ export default function MoneyPage() {
     <div className="flex flex-col gap-4 lg:max-w-6xl">
       <h1 className="font-display text-3xl font-semibold">Money</h1>
       <MoneyTabs current="wallets" />
-      <Suspense fallback={<div className="h-80 rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <TwoColumnSkeleton
+            main={
+              <>
+                <TilesSkeleton />
+                <RowsSkeleton rows={4} />
+              </>
+            }
+            side={<SectionSkeleton title="Utang & pautang" link="See all ›" rows={3} />}
+          />
+        }
+      >
         <Wallets />
       </Suspense>
     </div>

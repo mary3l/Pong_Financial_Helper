@@ -31,6 +31,7 @@ import { PLAN_DAYS, planSpend, planToday } from "@/lib/payment-plan";
 import { PlanTabs, SegmentLinks } from "../plan-tabs";
 import { BudgetManager, type BudgetRow } from "./budget-manager";
 import { SuggestionCard } from "./suggestion-card";
+import { Bone, CardSkeleton, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Budgets · Pong Money" };
 
@@ -229,12 +230,13 @@ function spentByCategory(txns: { type: string; category: string | null; amount: 
   return out;
 }
 
+/** Shaped like Budgets: the period line, the summary card, the list of budgets. */
 function BudgetsSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-hidden="true">
-      <div className="h-12 rounded-2xl bg-line-soft" />
-      <div className="h-36 rounded-[28px] bg-line-soft" />
-      <div className="h-64 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading>
+      <Bone className="h-12 w-full rounded-2xl" />
+      <CardSkeleton className="rounded-[28px]" />
+      <RowsSkeleton rows={4} />
+    </PageLoading>
   );
 }

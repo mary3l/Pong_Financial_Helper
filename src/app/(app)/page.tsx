@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { after, connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { ForecastChart } from "@/components/forecast-chart";
 import { ChevronIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
 import { Pong } from "@/components/pong";
+import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 import { TransactionList } from "@/components/transaction-list";
 import { getCurrentUser } from "@/lib/auth";
 import { creditRoom } from "@/lib/bnpl";
@@ -23,8 +24,6 @@ import {
   getTransactions,
   withoutArchived,
   type Account,
-  type Budget,
-  type Transaction,
 } from "@/lib/data";
 import {
   addDays,
@@ -59,15 +58,117 @@ import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 // Design canvas 2.1: Safe to spend (with its breakdown), Coming up (bills and
 // expenses with Mark paid, pay and income with Add income), the next 30 days,
 // wallet balances and today's activity.
+//
+// The layout, headings and links show at once; each card fills in as soon as
+// its own data is ready, so Safe to spend doesn't wait on the dollar rate or
+// on goals. The loaders below are cache()d, so the cards share one read.
 export default function HomePage() {
   return (
     <div className="flex flex-col gap-5">
       <Suspense fallback={<HeaderSkeleton />}>
         <Header />
       </Suspense>
-      <Suspense fallback={<DashboardSkeleton />}>
-        <Dashboard />
-      </Suspense>
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex flex-col gap-5">
+          <Suspense fallback={<SafeToSpendSkeleton />}>
+            <SafeToSpend />
+          </Suspense>
+
+          {/* A big Pong stands behind the card, peeking over its top edge: the
+              card, drawn after him, hides all of him below his eyes. At 240px
+              his sprout starts ~55px down the drawing and his eyes end ~131px
+              down, so he sits 52px up (the top of the drawing is empty, so
+              nothing shows over the card above) and the card starts 80px down,
+              just under his eyes. */}
+          <div className="relative pt-20">
+            <Pong
+              mood="peek"
+              size={240}
+              decorative
+              className="pong-peek pointer-events-none absolute -top-[52px] left-[14%]"
+            />
+            {/* Opens as a dialog over Home: see @modal/(.)afford. */}
+            <Link
+              href="/afford"
+              className="relative flex min-h-[76px] items-center gap-3 rounded-[22px] bg-sun-tint py-3.5 pr-3.5 pl-5 text-ink transition-transform active:scale-[0.99]"
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-display text-lg leading-tight font-semibold">
+                  Can I afford this?
+                </span>
+                <span className="text-[13px] leading-snug text-muted">
+                  Check a purchase before you buy it
+                </span>
+              </span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sun text-ink shadow-[0_3px_0_rgba(0,0,0,0.12)]">
+                <ChevronIcon size={22} />
+              </span>
+            </Link>
+          </div>
+
+          <Suspense fallback={null}>
+            <Overdue />
+          </Suspense>
+
+          <section aria-labelledby="due-heading" className="flex flex-col gap-2.5">
+            <div className="flex items-baseline justify-between">
+              <h2 id="due-heading" className="font-display text-xl font-semibold">
+                Coming up
+              </h2>
+              <Link href="/plan/scheduled" className="text-sm font-extrabold text-sea">
+                Scheduled ›
+              </Link>
+            </div>
+            <Suspense fallback={<RowsSkeleton rows={3} />}>
+              <ComingUp />
+            </Suspense>
+          </section>
+
+          <section aria-labelledby="wallets-heading" className="flex flex-col gap-2.5">
+            <div className="flex items-baseline justify-between">
+              <h2 id="wallets-heading" className="font-display text-xl font-semibold">
+                Wallets
+              </h2>
+              <Link href="/money" className="text-sm font-extrabold text-sea">
+                Money ›
+              </Link>
+            </div>
+            <Suspense fallback={<RowsSkeleton rows={2} />}>
+              <Wallets />
+            </Suspense>
+          </section>
+        </div>
+
+        <div className="flex flex-col gap-5">
+          <Suspense fallback={<ForecastSkeleton />}>
+            <Forecast />
+          </Suspense>
+
+          {/* Shows only when there are goals or budgets, so nothing stands in
+              for it: a box that then vanished would make the page jump. */}
+          <Suspense fallback={null}>
+            <GoalsBudgetsCard />
+          </Suspense>
+
+          <section aria-labelledby="today-heading" className="flex flex-col gap-2.5">
+            <div className="flex items-baseline justify-between">
+              <h2 id="today-heading" className="font-display text-xl font-semibold">
+                Today
+              </h2>
+              <Link href="/activity" className="text-sm font-extrabold text-sea">
+                See all ›
+              </Link>
+            </div>
+            <Suspense fallback={<RowsSkeleton rows={2} />}>
+              <TodayList />
+            </Suspense>
+          </section>
+
+          <Suspense fallback={null}>
+            <DollarsCard />
+          </Suspense>
+        </div>
+      </div>
     </div>
   );
 }
@@ -96,37 +197,37 @@ async function Header() {
   );
 }
 
-async function Dashboard() {
-  // Read the clock only at request time (Cache Components).
+// Loaders, once per request each (React cache), shared by the cards below.
+
+/** Today's date. Read the clock only at request time (Cache Components). */
+const loadToday = cache(async () => {
   await connection();
-  const today = getToday();
+  return getToday();
+});
+
+const loadPlan = cache(async () => getPlanInputs(await loadToday(), PLAN_DAYS));
+
+const loadTodays = cache(async () => {
+  const today = await loadToday();
+  return getTransactions({ from: today, to: today });
+});
+
+/** Today's share of the week's plan, and the 30-day balance forecast. */
+const loadDay = cache(async () => {
+  const today = await loadToday();
   const monday = weekStartOf(today);
-  // Budgets run payday to payday (budget-plan.ts).
-  const periodTxns = getBudgetPeriod(today).then(async (period) => ({
-    period,
-    txns: await getTransactions({ from: period.start, to: period.end }),
-  }));
-  const [plan, todays, budgets, { period, txns: spentThisKinsenas }, earlierThisWeek] =
-    await Promise.all([
-      getPlanInputs(today, PLAN_DAYS),
-      getTransactions({ from: today, to: today }),
-      getBudgets(),
-      periodTxns,
-      monday < today ? getTransactions({ from: monday, to: addDays(today, -1) }) : [],
-    ]);
-  const { accounts, inWallets, setAside, payday, items, people, rules, student, nextAllowance } =
-    plan;
-  const [activity, cash, spentThisWeek, lines] = await Promise.all([
-    withoutArchived(todays),
+  const [plan, todays, earlierThisWeek] = await Promise.all([
+    loadPlan(),
+    loadTodays(),
+    monday < today ? getTransactions({ from: monday, to: addDays(today, -1) }) : [],
+  ]);
+  const { accounts, inWallets, items, rules } = plan;
+  const [cash, spentThisWeek, lines] = await Promise.all([
     getCashSpent(todays, accounts),
     getCashSpent(earlierThisWeek, accounts),
     getCapLines(accounts, today),
   ]);
-  const billTags = await getBillTags(activity, accounts, today);
   const day = planToday({ inWallets, cash, items, today, lines, spentThisWeek, rules });
-  const limitLeft = roundCents(
-    creditRoom(accounts).reduce((sum, l) => sum + (l.creditLeft ?? 0), 0),
-  );
   // The home screen widget shows this too (0020_widget_safe_to_spend.sql).
   // This morning's pace: the widget takes today's spending off it itself.
   // Started now, while the request's cookies can still be read, but Home
@@ -134,6 +235,144 @@ async function Dashboard() {
   after(saveWidgetSnapshot({ perDay: day.week.morningPace, until: day.week.until }, today));
   // And the phone notifications (0033_push_notifications.sql).
   after(savePushReminders(items, today, plan.allowanceReminder));
+  return { today, plan, day };
+});
+
+async function SafeToSpend() {
+  const { today, plan, day } = await loadDay();
+  const { accounts, setAside, payday, student, nextAllowance } = plan;
+  const limitLeft = roundCents(
+    creditRoom(accounts).reduce((sum, l) => sum + (l.creditLeft ?? 0), 0),
+  );
+  const pong = pongSays(day, {
+    hasWallets: accounts.length > 0,
+    hasPayday: Boolean(payday),
+    student,
+    nextAllowance,
+  });
+  return (
+    <SafeToSpendCard
+      day={day}
+      pong={pong}
+      setAside={setAside}
+      limitLeft={limitLeft}
+      today={today}
+      student={student}
+      nextAllowance={nextAllowance}
+    />
+  );
+}
+
+async function Overdue() {
+  const [today, { people }] = await Promise.all([loadToday(), loadPlan()]);
+  const overdue = people.filter((p) => isOverdue(p, today));
+  if (!overdue.length) return null;
+  return (
+    <section
+      aria-label="Overdue pautang"
+      className="flex flex-col gap-1 rounded-[20px] bg-coral-tint px-4 py-3"
+    >
+      {overdue.map((p) => (
+        <p key={p.id} className="text-[15px]">
+          <strong>{p.name}</strong>&apos;s {formatPeso(p.balance)} was due{" "}
+          {formatShortDay(dueDate(p)!, today)}.{" "}
+          <Link href={`/money/people/${p.id}`} className="font-extrabold text-coral-text underline">
+            Remind {p.name}
+          </Link>
+        </p>
+      ))}
+    </section>
+  );
+}
+
+async function ComingUp() {
+  const [today, { items, accounts }] = await Promise.all([loadToday(), loadPlan()]);
+  // Everything still to come in the next 7 days, plus late planned items.
+  // Once received or paid it's done and drops off (Plan still has its undo).
+  const weekOut = addDays(today, 7);
+  const dueSoon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
+  const hasScheduled = items.some((i) => i.kind !== "planned");
+  return (
+    <div className="rounded-[20px] bg-card px-4 py-1.5">
+      {dueSoon.length ? (
+        <ul className="flex flex-col">
+          {dueSoon.map((item) => (
+            <DueRow key={item.key} item={item} accounts={accounts} today={today} />
+          ))}
+        </ul>
+      ) : (
+        <p className="py-3 text-[15px] text-muted">
+          {hasScheduled ? (
+            "Nothing coming in or going out in the next 7 days."
+          ) : (
+            <>
+              Nothing scheduled yet.{" "}
+              <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
+                Add bills, payroll and other income
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+async function Wallets() {
+  const { accounts } = await loadPlan();
+  const wallets = accounts.filter((a) => isSpendable(a.type));
+  const owed = roundCents(
+    accounts.filter((a) => isDebt(a.type)).reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
+  );
+  return (
+    <div className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+      {wallets.length ? (
+        wallets.map((a) => (
+          <div
+            key={a.id}
+            className="flex items-center justify-between gap-3 border-b border-line-soft py-2.5 last:border-0"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-bold">{a.name}</span>
+              <span className="text-[13px] text-muted">
+                {accountTypeLabel(a.type)}
+                {a.purpose !== "spending" && ` · ${purposeLabel(a.purpose)}`}
+              </span>
+            </span>
+            <span
+              className={`font-display text-[17px] font-semibold ${a.balance < 0 ? "text-coral-text" : ""}`}
+            >
+              {formatBalance(a)}
+            </span>
+          </div>
+        ))
+      ) : (
+        <p className="py-3 text-[15px] text-muted">
+          No wallets yet.{" "}
+          <Link href="/money" className="font-extrabold text-sea-dark underline">
+            Add one
+          </Link>
+        </p>
+      )}
+      {owed > 0 && (
+        <Link href="/money" className="flex items-center justify-between gap-3 py-2.5 text-ink">
+          <span className="flex flex-col">
+            <span className="font-bold">You owe</span>
+            <span className="text-[13px] text-muted">BNPL and loans</span>
+          </span>
+          <span className="font-display text-[17px] font-semibold text-coral-text">
+            {formatPeso(owed)}
+          </span>
+        </Link>
+      )}
+    </div>
+  );
+}
+
+async function Forecast() {
+  const { today, plan, day } = await loadDay();
+  const { accounts, payday, items, student, nextAllowance } = plan;
+  if (!accounts.length) return null;
   // The plan's balance: spending its daily amount, with BNPL caps held.
   const forecastDays = day.plan.days.slice(0, 30);
   const forecastLow = lowestBetween(forecastDays, today, addDays(today, 30))!;
@@ -148,244 +387,55 @@ async function Dashboard() {
       ? [nextAllowance]
       : []
     : items.filter((i) => i.kind === "payday").map((i) => i.dueOn);
-  const pong = pongSays(day, {
-    hasWallets: accounts.length > 0,
-    hasPayday: Boolean(payday),
-    student,
-    nextAllowance,
-  });
-  // Everything still to come in the next 7 days, plus late planned items.
-  // Once received or paid it's done and drops off (Plan still has its undo).
-  const weekOut = addDays(today, 7);
-  const dueSoon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
-  const hasScheduled = items.some((i) => i.kind !== "planned");
-  const wallets = accounts.filter((a) => isSpendable(a.type));
-  const dollars = wallets.filter((a) => a.currency === "USD");
-  const overdue = people.filter((p) => isOverdue(p, today));
-  const owed = roundCents(
-    accounts.filter((a) => isDebt(a.type)).reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
-  );
-
   return (
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
-      <div className="flex flex-col gap-5">
-        <SafeToSpendCard
-          day={day}
-          pong={pong}
-          setAside={setAside}
-          limitLeft={limitLeft}
-          today={today}
-          student={student}
-          nextAllowance={nextAllowance}
-        />
+    <Link
+      href="/plan"
+      className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5 text-ink hover:ring-2 hover:ring-sea-tint"
+    >
+      <span className="flex items-baseline justify-between">
+        <span className="font-display text-xl font-semibold">Next 30 days</span>
+        <span className="text-sm font-extrabold text-sea">Forecast ›</span>
+      </span>
+      <ForecastChart
+        days={forecastDays}
+        low={forecastLow}
+        floor={day.plan.floor}
+        paydays={paydays}
+        height={64}
+        label={`Projected balance for the next 30 days. Lowest ${formatPeso(forecastLow.balance)} on ${formatShortDay(forecastLow.date, today)}.`}
+      />
+      <span className="text-[15px]">
+        Lowest:{" "}
+        <strong className={forecastLow.balance < day.plan.floor ? "text-coral-text" : ""}>
+          {formatPeso(forecastLow.balance)} on {formatShortDay(forecastLow.date, today)}
+        </strong>
+        {nextPayday &&
+          forecastLow.date === addDays(nextPayday, -1) &&
+          (student ? ", the day before allowance" : ", the day before payday")}
+      </span>
+    </Link>
+  );
+}
 
-        {/* A big Pong stands behind the card, peeking over its top edge: the
-            card, drawn after him, hides all of him below his eyes. At 240px
-            his sprout starts ~55px down the drawing and his eyes end ~131px
-            down, so he sits 52px up (the top of the drawing is empty, so
-            nothing shows over the card above) and the card starts 80px down,
-            just under his eyes. */}
-        <div className="relative pt-20">
-          <Pong
-            mood="peek"
-            size={240}
-            decorative
-            className="pong-peek pointer-events-none absolute -top-[52px] left-[14%]"
-          />
-          {/* Opens as a dialog over Home: see @modal/(.)afford. */}
-          <Link
-            href="/afford"
-            className="relative flex min-h-[76px] items-center gap-3 rounded-[22px] bg-sun-tint py-3.5 pr-3.5 pl-5 text-ink transition-transform active:scale-[0.99]"
-          >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="font-display text-lg leading-tight font-semibold">
-                Can I afford this?
-              </span>
-              <span className="text-[13px] leading-snug text-muted">
-                Check a purchase before you buy it
-              </span>
-            </span>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sun text-ink shadow-[0_3px_0_rgba(0,0,0,0.12)]">
-              <ChevronIcon size={22} />
-            </span>
-          </Link>
-        </div>
-
-        {overdue.length > 0 && (
-          <section
-            aria-label="Overdue pautang"
-            className="flex flex-col gap-1 rounded-[20px] bg-coral-tint px-4 py-3"
-          >
-            {overdue.map((p) => (
-              <p key={p.id} className="text-[15px]">
-                <strong>{p.name}</strong>&apos;s {formatPeso(p.balance)} was due{" "}
-                {formatShortDay(dueDate(p)!, today)}.{" "}
-                <Link
-                  href={`/money/people/${p.id}`}
-                  className="font-extrabold text-coral-text underline"
-                >
-                  Remind {p.name}
-                </Link>
-              </p>
-            ))}
-          </section>
-        )}
-
-        <section aria-labelledby="due-heading" className="flex flex-col gap-2.5">
-          <div className="flex items-baseline justify-between">
-            <h2 id="due-heading" className="font-display text-xl font-semibold">
-              Coming up
-            </h2>
-            <Link href="/plan/scheduled" className="text-sm font-extrabold text-sea">
-              Scheduled ›
-            </Link>
-          </div>
-          <div className="rounded-[20px] bg-card px-4 py-1.5">
-            {dueSoon.length ? (
-              <ul className="flex flex-col">
-                {dueSoon.map((item) => (
-                  <DueRow key={item.key} item={item} accounts={accounts} today={today} />
-                ))}
-              </ul>
-            ) : (
-              <p className="py-3 text-[15px] text-muted">
-                {hasScheduled ? (
-                  "Nothing coming in or going out in the next 7 days."
-                ) : (
-                  <>
-                    Nothing scheduled yet.{" "}
-                    <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
-                      Add bills, payroll and other income
-                    </Link>
-                  </>
-                )}
-              </p>
-            )}
-          </div>
-        </section>
-
-        <section aria-labelledby="wallets-heading" className="flex flex-col gap-2.5">
-          <div className="flex items-baseline justify-between">
-            <h2 id="wallets-heading" className="font-display text-xl font-semibold">
-              Wallets
-            </h2>
-            <Link href="/money" className="text-sm font-extrabold text-sea">
-              Money ›
-            </Link>
-          </div>
-          <div className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
-            {wallets.length ? (
-              wallets.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex items-center justify-between gap-3 border-b border-line-soft py-2.5 last:border-0"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-bold">{a.name}</span>
-                    <span className="text-[13px] text-muted">
-                      {accountTypeLabel(a.type)}
-                      {a.purpose !== "spending" && ` · ${purposeLabel(a.purpose)}`}
-                    </span>
-                  </span>
-                  <span
-                    className={`font-display text-[17px] font-semibold ${a.balance < 0 ? "text-coral-text" : ""}`}
-                  >
-                    {formatBalance(a)}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="py-3 text-[15px] text-muted">
-                No wallets yet.{" "}
-                <Link href="/money" className="font-extrabold text-sea-dark underline">
-                  Add one
-                </Link>
-              </p>
-            )}
-            {owed > 0 && (
-              <Link
-                href="/money"
-                className="flex items-center justify-between gap-3 py-2.5 text-ink"
-              >
-                <span className="flex flex-col">
-                  <span className="font-bold">You owe</span>
-                  <span className="text-[13px] text-muted">BNPL and loans</span>
-                </span>
-                <span className="font-display text-[17px] font-semibold text-coral-text">
-                  {formatPeso(owed)}
-                </span>
-              </Link>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <div className="flex flex-col gap-5">
-        {accounts.length > 0 && (
-          <Link
-            href="/plan"
-            className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5 text-ink hover:ring-2 hover:ring-sea-tint"
-          >
-            <span className="flex items-baseline justify-between">
-              <span className="font-display text-xl font-semibold">Next 30 days</span>
-              <span className="text-sm font-extrabold text-sea">Forecast ›</span>
-            </span>
-            <ForecastChart
-              days={forecastDays}
-              low={forecastLow}
-              floor={day.plan.floor}
-              paydays={paydays}
-              height={64}
-              label={`Projected balance for the next 30 days. Lowest ${formatPeso(forecastLow.balance)} on ${formatShortDay(forecastLow.date, today)}.`}
-            />
-            <span className="text-[15px]">
-              Lowest:{" "}
-              <strong className={forecastLow.balance < day.plan.floor ? "text-coral-text" : ""}>
-                {formatPeso(forecastLow.balance)} on {formatShortDay(forecastLow.date, today)}
-              </strong>
-              {nextPayday &&
-                forecastLow.date === addDays(nextPayday, -1) &&
-                (student ? ", the day before allowance" : ", the day before payday")}
-            </span>
-          </Link>
-        )}
-
-        <GoalsBudgetsCard
-          budgets={budgets}
-          kinsenas={spentThisKinsenas}
+async function TodayList() {
+  const [today, todays, { accounts }] = await Promise.all([loadToday(), loadTodays(), loadPlan()]);
+  const activity = await withoutArchived(todays);
+  const billTags = await getBillTags(activity, accounts, today);
+  return (
+    <div className="rounded-[20px] bg-card px-4 py-1.5">
+      {activity.length ? (
+        <TransactionList
+          transactions={activity}
           accounts={accounts}
-          period={period}
           today={today}
+          grouped={false}
+          billTags={billTags}
         />
-
-        <section aria-labelledby="today-heading" className="flex flex-col gap-2.5">
-          <div className="flex items-baseline justify-between">
-            <h2 id="today-heading" className="font-display text-xl font-semibold">
-              Today
-            </h2>
-            <Link href="/activity" className="text-sm font-extrabold text-sea">
-              See all ›
-            </Link>
-          </div>
-          <div className="rounded-[20px] bg-card px-4 py-1.5">
-            {activity.length ? (
-              <TransactionList
-                transactions={activity}
-                accounts={accounts}
-                today={today}
-                grouped={false}
-                billTags={billTags}
-              />
-            ) : (
-              <p className="py-3 text-[15px] text-muted">
-                Nothing logged today. Tap <strong className="text-ink">+</strong> to add an expense.
-              </p>
-            )}
-          </div>
-        </section>
-
-        {dollars.length > 0 && <DollarsCard wallets={dollars} today={today} />}
-      </div>
+      ) : (
+        <p className="py-3 text-[15px] text-muted">
+          Nothing logged today. Tap <strong className="text-ink">+</strong> to add an expense.
+        </p>
+      )}
     </div>
   );
 }
@@ -394,26 +444,22 @@ async function Dashboard() {
  * Goals & budgets: running spending goals (Insights), then budgets for this
  * budget period (payday to payday), on every screen size. Peso wallets only, as Insights counts goals.
  */
-async function GoalsBudgetsCard({
-  budgets,
-  kinsenas,
-  accounts,
-  period,
-  today,
-}: {
-  budgets: Budget[];
-  kinsenas: Transaction[];
-  accounts: Account[];
-  period: { start: string; end: string; byPayday?: boolean };
-  today: string;
-}) {
-  const span = period.byPayday ? "pay period" : "kinsenas";
-  const saved = await getGoals();
+async function GoalsBudgetsCard() {
+  const today = await loadToday();
+  // Budgets run payday to payday (budget-plan.ts).
+  const [budgets, saved, period, { accounts }] = await Promise.all([
+    getBudgets(),
+    getGoals(),
+    getBudgetPeriod(today),
+    loadPlan(),
+  ]);
   const goals = saved === "missing" ? [] : saved.filter((g) => g.endsOn >= today);
   if (!goals.length && !budgets.length) return null;
+  const span = period.byPayday ? "pay period" : "kinsenas";
   const earliest = goals.reduce((min, g) => (g.startsOn < min ? g.startsOn : min), period.start);
-  const [custom, older] = await Promise.all([
+  const [custom, kinsenas, older] = await Promise.all([
     getUserCategories(),
+    getTransactions({ from: period.start, to: period.end }),
     earliest < period.start
       ? getTransactions({ from: earliest, to: addDays(period.start, -1) })
       : [],
@@ -569,8 +615,10 @@ function DueRow({
  * Your dollars (a GoTyme USD Time Deposit) at today's rate, and how many
  * pesos more (or less) that is than the rate you got for them.
  */
-async function DollarsCard({ wallets, today }: { wallets: Account[]; today: string }) {
-  const rate = await getUsdRate();
+async function DollarsCard() {
+  const [today, { accounts }, rate] = await Promise.all([loadToday(), loadPlan(), getUsdRate()]);
+  const wallets = accounts.filter((a) => isSpendable(a.type) && a.currency === "USD");
+  if (!wallets.length) return null;
   const total = roundCents(wallets.reduce((sum, a) => sum + a.balance, 0));
   const worth = pesoTotal(wallets);
   const gain = roundCents(wallets.reduce((sum, a) => sum + fxGain(a), 0));
@@ -656,15 +704,49 @@ async function DollarsCard({ wallets, today }: { wallets: Account[]; today: stri
 }
 
 function HeaderSkeleton() {
-  return <div className="h-12 w-48 rounded-lg bg-line-soft" aria-hidden="true" />;
+  return (
+    <PageLoading className="flex flex-col gap-1.5">
+      <Bone className="h-4 w-24" />
+      <Bone className="h-8 w-52 rounded-lg lg:h-9" />
+    </PageLoading>
+  );
 }
 
-function DashboardSkeleton() {
+/** Shaped like SafeToSpendCard: the green card, its heading, and Pong's corner. */
+function SafeToSpendSkeleton() {
   return (
-    <div className="flex flex-col gap-5" aria-hidden="true">
-      <div className="h-24 rounded-[20px] bg-line-soft" />
-      <div className="h-44 rounded-[28px] bg-line-soft" />
-      <div className="h-40 rounded-[20px] bg-line-soft" />
+    <section
+      role="status"
+      className="relative flex flex-col gap-1.5 overflow-hidden rounded-[28px] bg-sea p-6 text-white lg:p-7"
+    >
+      <span className="sr-only">Loading safe to spend</span>
+      <div
+        aria-hidden="true"
+        className="absolute -top-12 -right-10 h-40 w-40 rounded-full bg-sea-light"
+      />
+      <div aria-hidden="true" className="relative flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <span className="text-sm font-bold text-sea-text">LEFT TODAY</span>
+          <Bone className="bone-on-sea h-11 w-40 rounded-lg" />
+          <Bone className="bone-on-sea h-4 w-44" />
+        </div>
+        <Bone className="bone-on-sea -mt-1 -mr-2 h-[84px] w-[84px] shrink-0 rounded-full" />
+      </div>
+      <Bone className="bone-on-sea relative mt-1 h-11 w-full rounded-[18px_6px_18px_18px]" />
+    </section>
+  );
+}
+
+/** Shaped like the Next 30 days card. */
+function ForecastSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5">
+      <span className="flex items-baseline justify-between">
+        <span className="font-display text-xl font-semibold">Next 30 days</span>
+        <span className="text-sm font-extrabold text-sea">Forecast ›</span>
+      </span>
+      <Bone className="h-16 w-full rounded-xl" />
+      <Bone className="h-4 w-56 max-w-full" />
     </div>
   );
 }

@@ -41,7 +41,13 @@ function Section({
   // "What you can adjust" → "what-you-can-adjust-heading": ids can't have spaces.
   const headingId = `${id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-heading`;
   return (
-    <section aria-labelledby={headingId} id={id} className="flex scroll-mt-4 flex-col gap-2.5">
+    // Sections you can jump to (#goals) are always drawn, so the jump lands
+    // exactly; the rest wait until they're near the screen (.lazy-paint).
+    <section
+      aria-labelledby={headingId}
+      id={id}
+      className={`flex scroll-mt-4 flex-col gap-2.5 ${id ? "" : "lazy-paint"}`}
+    >
       <div className="flex flex-col gap-0.5">
         <h2 id={headingId} className="font-display text-xl font-semibold">
           {title}

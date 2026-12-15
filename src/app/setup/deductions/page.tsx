@@ -6,6 +6,7 @@ import { today as getToday } from "@/lib/dates";
 import { isEmployee } from "@/lib/payroll";
 import { SetupHeader } from "../setup-header";
 import { DeductionsStep } from "./deductions-step";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Taken from your pay · Pong Money" };
 
@@ -20,7 +21,13 @@ export default function SetupDeductionsPage() {
         message="Your office takes these before pay lands."
         mood="listen"
       />
-      <Suspense fallback={<div className="h-96 rounded-3xl bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} className="rounded-3xl" />
+          </PageLoading>
+        }
+      >
         <Deductions />
       </Suspense>
     </div>

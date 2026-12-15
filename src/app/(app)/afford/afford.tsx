@@ -5,6 +5,7 @@ import { today as getToday } from "@/lib/dates";
 import { nextUnreceivedPayday } from "@/lib/forecast";
 import { countsAsSpending, paysInPesos } from "@/lib/money";
 import { AffordForm } from "./afford-form";
+import { CardSkeleton, FormSkeleton, PageLoading } from "@/components/skeleton";
 
 // Installments can run up to a year past the purchase date.
 const HORIZON_DAYS = 420;
@@ -46,12 +47,11 @@ export async function Afford({ mode }: { mode: "modal" | "page" }) {
 
 export function AffordSkeleton({ mode }: { mode: "modal" | "page" }) {
   return (
-    <div
-      aria-busy="true"
+    <PageLoading
       className={`flex flex-col gap-4 lg:flex-row lg:gap-6 ${mode === "modal" ? "p-5 lg:p-7" : ""}`}
     >
-      <div className="h-96 flex-1 rounded-[20px] bg-line-soft" />
-      <div className="hidden h-96 flex-1 rounded-[20px] bg-line-soft lg:block" />
-    </div>
+      <FormSkeleton fields={3} className="flex-1" />
+      <CardSkeleton className="hidden flex-1 lg:flex" />
+    </PageLoading>
   );
 }

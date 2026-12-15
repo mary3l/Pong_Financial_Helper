@@ -25,6 +25,7 @@ import {
 import { aheadCandidates } from "@/lib/pay-ahead";
 import { PlanTabs, SegmentLinks } from "../plan-tabs";
 import { PayAheadCalendar } from "./pay-ahead-calendar";
+import { CardSkeleton, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Payments · Pong Money" };
 
@@ -298,12 +299,13 @@ function PaymentRow({
   );
 }
 
+/** Shaped like Payments: the summary card, then the weeks of bills. */
 function PaymentsSkeleton() {
   return (
-    <div className="flex flex-col gap-2" aria-hidden="true">
-      <div className="h-28 rounded-[20px] bg-line-soft" />
-      <div className="h-40 rounded-[20px] bg-line-soft" />
-      <div className="h-40 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading className="flex flex-col gap-2">
+      <CardSkeleton />
+      <RowsSkeleton rows={3} />
+      <RowsSkeleton rows={3} />
+    </PageLoading>
   );
 }

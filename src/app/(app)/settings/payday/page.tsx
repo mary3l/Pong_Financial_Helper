@@ -5,6 +5,7 @@ import { PaydayForm } from "@/app/setup/payday/payday-form";
 import { getAccounts, getPayroll, getRecurringItems } from "@/lib/data";
 import { today as getToday } from "@/lib/dates";
 import { coversText, cutoffRuleOf } from "@/lib/payroll";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Payday and bills · Pong Money" };
 
@@ -24,7 +25,11 @@ export default function PaydaySettingsPage() {
         </p>
       </div>
       <Suspense
-        fallback={<div className="h-[560px] rounded-3xl bg-line-soft" aria-hidden="true" />}
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} className="rounded-3xl" />
+          </PageLoading>
+        }
       >
         <Payday />
       </Suspense>

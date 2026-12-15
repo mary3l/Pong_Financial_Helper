@@ -14,6 +14,7 @@ import { countsAsSpending, isSpendable, roundCents } from "@/lib/money";
 import { bestPicks } from "@/lib/wishlist";
 import { PlanTabs } from "../plan-tabs";
 import { WishlistManager, type WishRow } from "./wishlist-manager";
+import { Bone, CardSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Wishlist · Pong Money" };
 
@@ -96,12 +97,13 @@ async function Wishlist() {
   );
 }
 
+/** Shaped like the wishlist: the add bar, then wish cards. */
 function WishlistSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-hidden="true">
-      <div className="h-12 rounded-2xl bg-line-soft" />
-      <div className="h-48 rounded-[20px] bg-line-soft" />
-      <div className="h-48 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading>
+      <Bone className="h-12 w-full rounded-2xl" />
+      <CardSkeleton />
+      <CardSkeleton />
+    </PageLoading>
   );
 }

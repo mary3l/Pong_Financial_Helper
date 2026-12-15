@@ -15,6 +15,7 @@ import { billBreakdownText, toSplitBill, typedNote, unpaidByRecord } from "@/lib
 import { AddToBill } from "./add-to-bill";
 import { DeleteSplit } from "./delete-split";
 import { EditSplit } from "./edit-split";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Split bill · Pong Money" };
 
@@ -23,7 +24,13 @@ export const metadata = { title: "Split bill · Pong Money" };
 export default function SplitPage({ params, searchParams }: PageProps<"/activity/split/[id]">) {
   return (
     <div className="flex flex-col gap-4 lg:max-w-2xl">
-      <Suspense fallback={<div className="h-[560px] rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} />
+          </PageLoading>
+        }
+      >
         <SplitDetail params={params} searchParams={searchParams} />
       </Suspense>
     </div>

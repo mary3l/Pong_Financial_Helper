@@ -18,6 +18,7 @@ import { cashflow, formatPeso, inPesos } from "@/lib/money";
 import { groupSplits, pageOfItems, readPage } from "@/lib/splits";
 import { periodOf, readSpan, type Span } from "@/lib/trend";
 import { ActivityFilters, type CategoryOption } from "./activity-filters";
+import { Bone, PageLoading, RowsSkeleton, TilesSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Activity · Pong Money" };
 
@@ -230,12 +231,21 @@ async function Activity({ searchParams }: Pick<PageProps<"/activity">, "searchPa
   );
 }
 
+/** Shaped like Activity: the period bar, the filters, In · Out · Net, the list. */
 function ActivitySkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-hidden="true">
-      <div className="h-16 rounded-[20px] bg-line-soft" />
-      <div className="h-16 rounded-2xl bg-line-soft" />
-      <div className="h-72 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading>
+      <div
+        aria-hidden="true"
+        className="flex h-16 items-center justify-between rounded-[20px] bg-card px-4"
+      >
+        <Bone className="h-8 w-8 rounded-full" />
+        <Bone className="h-5 w-40" />
+        <Bone className="h-8 w-8 rounded-full" />
+      </div>
+      <Bone className="h-12 w-full rounded-2xl" />
+      <TilesSkeleton className="grid-cols-3!" />
+      <RowsSkeleton rows={6} />
+    </PageLoading>
   );
 }

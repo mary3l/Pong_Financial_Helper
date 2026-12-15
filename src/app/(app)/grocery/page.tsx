@@ -13,6 +13,7 @@ import { today as getToday } from "@/lib/dates";
 import { usualBuys } from "@/lib/grocery-list";
 import { paysInPesos, roundCents } from "@/lib/money";
 import { GroceryMode } from "./grocery-mode";
+import { GrocerySkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Grocery mode · Pong Money" };
 
@@ -22,7 +23,7 @@ export const metadata = { title: "Grocery mode · Pong Money" };
 export default function GroceryPage() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
-      <Suspense fallback={<div className="h-[640px] rounded-[20px] bg-line-soft" />}>
+      <Suspense fallback={<GrocerySkeleton />}>
         <Grocery />
       </Suspense>
     </div>

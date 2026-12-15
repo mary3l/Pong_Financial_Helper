@@ -31,6 +31,7 @@ import { tickOnScan, type ListItem } from "@/lib/grocery-list";
 import { formatPeso, parseAmount, roundCents } from "@/lib/money";
 import { BarcodeScanner } from "./barcode-scanner";
 import { ListView, type UsualBuy } from "./list-view";
+import { GrocerySkeleton } from "@/components/skeleton";
 
 const WARN_LEVELS = [0.7, 0.8, 0.9];
 
@@ -91,7 +92,7 @@ export function GroceryMode({
     if (nextStep === "scan" || nextStep === "checkout") saveTrip({ ...next, step: nextStep });
   }
 
-  if (!loaded) return <div aria-busy="true" className="h-[640px] rounded-[20px] bg-line-soft" />;
+  if (!loaded) return <GrocerySkeleton />;
   if (!wallets.length) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">

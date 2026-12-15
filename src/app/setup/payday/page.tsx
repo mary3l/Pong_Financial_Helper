@@ -6,6 +6,7 @@ import { today as getToday } from "@/lib/dates";
 import { coversText, cutoffRuleOf } from "@/lib/payroll";
 import { SetupHeader } from "../setup-header";
 import { PaydayForm } from "./payday-form";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Payday and bills · Pong Money" };
 
@@ -15,7 +16,13 @@ export const metadata = { title: "Payday and bills · Pong Money" };
 export default function SetupPaydayPage({ searchParams }: PageProps<"/setup/payday">) {
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <Suspense fallback={<div className="h-[560px] rounded-3xl bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} className="rounded-3xl" />
+          </PageLoading>
+        }
+      >
         <Payday searchParams={searchParams} />
       </Suspense>
     </div>

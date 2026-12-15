@@ -54,6 +54,7 @@ import {
   SummaryCard,
   type Labeler,
 } from "./sections";
+import { Bone, CardSkeleton, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Insights · Pong Money" };
 
@@ -315,14 +316,16 @@ function readPrefill(
   };
 }
 
+/** Shaped like Insights: the period bar, the headline, then a few cards. */
 function InsightsSkeleton() {
   return (
-    <div className="flex flex-col gap-3" aria-hidden="true">
-      <div className="h-12 rounded-[16px] bg-line-soft" />
-      <div className="h-16 rounded-[20px] bg-line-soft" />
-      <div className="h-20 rounded-[20px] bg-line-soft" />
-      <div className="h-20 rounded-[20px] bg-line-soft" />
-      <div className="h-20 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading className="flex flex-col gap-3">
+      <Bone className="h-12 w-full rounded-[16px]" />
+      <CardSkeleton />
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
+        <RowsSkeleton rows={4} />
+        <RowsSkeleton rows={4} />
+      </div>
+    </PageLoading>
   );
 }
