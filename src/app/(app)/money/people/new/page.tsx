@@ -5,6 +5,7 @@ import { getAccounts, getInstallmentPlans, getPeople } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { paysInPesos, roundCents } from "@/lib/money";
 import { LendForm } from "./lend-form";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Lend / borrow · Pong Money" };
 
@@ -19,7 +20,13 @@ export default function LendPage({ searchParams }: PageProps<"/money/people/new"
         ‹ Utang &amp; pautang
       </Link>
       <h1 className="font-display text-3xl font-semibold">Utang / Pautang</h1>
-      <Suspense fallback={<div className="h-[560px] rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={3} />
+          </PageLoading>
+        }
+      >
         <Lend searchParams={searchParams} />
       </Suspense>
     </div>

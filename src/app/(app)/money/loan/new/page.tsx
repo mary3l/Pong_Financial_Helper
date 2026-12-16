@@ -6,6 +6,7 @@ import { today } from "@/lib/dates";
 import { paysInPesos } from "@/lib/money";
 import { isEmployee } from "@/lib/payroll";
 import { LoanForm } from "./loan-form";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Add loan · Pong Money" };
 
@@ -17,7 +18,13 @@ export default function NewLoanPage() {
         ‹ Money
       </Link>
       <h1 className="font-display text-3xl font-semibold">Add loan</h1>
-      <Suspense fallback={<div className="h-[560px] rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={5} />
+          </PageLoading>
+        }
+      >
         <Loan />
       </Suspense>
     </div>

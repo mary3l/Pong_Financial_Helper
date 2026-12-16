@@ -5,6 +5,7 @@ import { AllowanceForm } from "@/components/allowance-form";
 import { StudentSwitch } from "@/components/student-switch";
 import { getStudentMode } from "@/lib/auth";
 import { today as getToday } from "@/lib/dates";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Next allowance · Pong Money" };
 
@@ -17,7 +18,13 @@ export default function AllowancePage() {
         ‹ Settings
       </Link>
       <h1 className="font-display text-3xl font-semibold">Next allowance</h1>
-      <Suspense fallback={<div className="h-56 rounded-3xl bg-line-soft" aria-hidden="true" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={2} className="rounded-3xl" />
+          </PageLoading>
+        }
+      >
         <Allowance />
       </Suspense>
     </div>

@@ -28,6 +28,7 @@ import { PLAN_DAYS, planRows, planToday } from "@/lib/payment-plan";
 import { BillsByPayday, PaymentsByPeriod } from "./payment-sections";
 import { PlanTabs, SegmentLinks } from "./plan-tabs";
 import { LogButton } from "@/components/log-button";
+import { Bone, CardSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Plan · Pong Money" };
 
@@ -309,12 +310,17 @@ function headsUpMood(low: DayBalance, floor: number): PongMood {
   return "happy";
 }
 
+/** Shaped like the forecast: the tabs' summary line, the chart card, the heads-up. */
 function ForecastSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-hidden="true">
-      <div className="h-12 rounded-2xl bg-line-soft" />
-      <div className="h-56 rounded-[20px] bg-line-soft" />
-      <div className="h-24 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading>
+      <Bone className="h-12 w-full rounded-2xl" />
+      <div aria-hidden="true" className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+        <Bone className="h-4 w-36" />
+        <Bone className="h-40 w-full rounded-xl" />
+        <Bone className="h-4 w-56 max-w-full" />
+      </div>
+      <CardSkeleton />
+    </PageLoading>
   );
 }

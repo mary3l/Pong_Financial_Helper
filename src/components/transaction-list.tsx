@@ -50,6 +50,15 @@ export async function TransactionList({
         <section
           key={`${day.date}-${itemKey(day.items[0])}`}
           aria-label={grouped ? formatRelativeDay(day.date, today) : undefined}
+          // Long lists: days far off screen aren't drawn until you scroll
+          // near them. The guess (a heading and ~62px a row) keeps the
+          // scrollbar steady; the browser remembers the real height after.
+          className={grouped ? "lazy-paint" : undefined}
+          style={
+            grouped
+              ? ({ "--lazy-h": `${32 + day.items.length * 62}px` } as React.CSSProperties)
+              : undefined
+          }
         >
           {grouped && (
             <h3 className="pt-3 pb-1 text-[13px] font-extrabold text-muted uppercase">

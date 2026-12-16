@@ -4,6 +4,7 @@ import { getScheduled, getUserCategories } from "@/lib/data";
 import { today as getToday } from "@/lib/dates";
 import { PlanTabs } from "../plan-tabs";
 import { ScheduledManager } from "./scheduled-manager";
+import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Scheduled · Pong Money" };
 
@@ -65,11 +66,18 @@ async function JustAdded({ searchParams }: Pick<PageProps<"/plan/scheduled">, "s
   );
 }
 
+/** Shaped like Scheduled: money in and money out, side by side on wide screens. */
 function ScheduledSkeleton() {
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2" aria-hidden="true">
-      <div className="h-64 rounded-[20px] bg-line-soft" />
-      <div className="h-64 rounded-[20px] bg-line-soft" />
-    </div>
+    <PageLoading className="flex flex-col gap-4 lg:grid lg:grid-cols-2">
+      <div className="flex flex-col gap-2.5">
+        <Bone className="h-6 w-32" />
+        <RowsSkeleton rows={4} />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <Bone className="h-6 w-32" />
+        <RowsSkeleton rows={4} />
+      </div>
+    </PageLoading>
   );
 }

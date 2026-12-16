@@ -38,6 +38,7 @@ import {
   PaymentForm,
   RestorePerson,
 } from "../person-actions";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Person · Pong Money" };
 
@@ -53,7 +54,13 @@ export default function PersonPage({ params }: PageProps<"/money/people/[id]">) 
       >
         ‹ Utang &amp; pautang
       </Link>
-      <Suspense fallback={<div className="h-[560px] rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} />
+          </PageLoading>
+        }
+      >
         <PersonDetail params={params} />
       </Suspense>
     </div>

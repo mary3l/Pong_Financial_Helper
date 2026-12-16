@@ -12,6 +12,7 @@ import {
 import { today } from "@/lib/dates";
 import { parseAmount } from "@/lib/money";
 import { interestToLog, walletInterest } from "@/lib/wallet-interest";
+import { Bone, FormSkeleton, PageLoading } from "@/components/skeleton";
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -120,11 +121,24 @@ export async function AddTransaction({
   );
 }
 
+/** Shaped like the add screen: the amount, the type chips and the keypad. */
 export function AddTransactionSkeleton() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-3 p-5 lg:flex-row lg:gap-7 lg:p-7">
-      <div className="h-[420px] flex-1 rounded-[22px] bg-line-soft" />
-      <div className="hidden h-[420px] flex-1 rounded-[22px] bg-line-soft lg:block" />
-    </div>
+    <PageLoading className="flex flex-col gap-3 p-5 lg:flex-row lg:gap-7 lg:p-7">
+      <div aria-hidden="true" className="flex flex-1 flex-col gap-3">
+        <div className="flex gap-2">
+          <Bone className="h-10 w-24 rounded-full" />
+          <Bone className="h-10 w-24 rounded-full" />
+          <Bone className="h-10 w-24 rounded-full" />
+        </div>
+        <Bone className="mx-auto my-3 h-14 w-48 rounded-xl" />
+        <div className="grid grid-cols-3 gap-2">
+          {Array.from({ length: 12 }, (_, i) => (
+            <Bone key={i} className="h-14 rounded-2xl" />
+          ))}
+        </div>
+      </div>
+      <FormSkeleton fields={3} className="hidden flex-1 lg:flex" />
+    </PageLoading>
   );
 }

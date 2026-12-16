@@ -19,6 +19,7 @@ import {
 import { formatShortDay, today } from "@/lib/dates";
 import { formatPeso } from "@/lib/money";
 import { describeSchedule, hasOwnAmounts } from "@/lib/schedule";
+import { Bone } from "@/components/skeleton";
 
 export const metadata = { title: "Settings & tools · Pong Money" };
 
@@ -30,7 +31,13 @@ export default function SettingsPage() {
       <h1 className="font-display text-3xl font-semibold">Settings &amp; tools</h1>
 
       <Group title="PLANNING">
-        <Suspense fallback={<li className="h-[68px] border-b border-line-soft" />}>
+        <Suspense
+          fallback={
+            <li className="flex h-[68px] items-center border-b border-line-soft">
+              <Bone className="h-4 w-40" />
+            </li>
+          }
+        >
           <StudentRow />
         </Suspense>
         <Suspense fallback={<Row title="Payday & bills" href="/settings/payday" />}>
@@ -86,14 +93,14 @@ export default function SettingsPage() {
 
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-6">
         <h2 className="font-display text-xl font-semibold">Notifications</h2>
-        <Suspense fallback={<div className="h-40 rounded-[14px] bg-line-soft" />}>
+        <Suspense fallback={<SettingsBlockSkeleton lines={3} />}>
           <Notifications />
         </Suspense>
       </section>
 
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-6">
         <h2 className="font-display text-xl font-semibold">Home screen widget</h2>
-        <Suspense fallback={<div className="h-40 rounded-[14px] bg-line-soft" />}>
+        <Suspense fallback={<SettingsBlockSkeleton lines={3} />}>
           <Widget />
         </Suspense>
       </section>
@@ -105,14 +112,14 @@ export default function SettingsPage() {
 
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-6">
         <h2 className="font-display text-xl font-semibold">Profile</h2>
-        <Suspense fallback={<div className="h-28 rounded-[14px] bg-line-soft" />}>
+        <Suspense fallback={<SettingsBlockSkeleton lines={2} />}>
           <Profile />
         </Suspense>
       </section>
 
       <section className="flex flex-col gap-4 rounded-3xl bg-card p-6">
         <h2 className="font-display text-xl font-semibold">Account</h2>
-        <Suspense fallback={<p className="h-6 w-56 rounded bg-line-soft" />}>
+        <Suspense fallback={<Bone className="h-6 w-56 max-w-full" />}>
           <SignedInAs />
         </Suspense>
         <form action={signOut}>
@@ -297,5 +304,18 @@ async function SignedInAs() {
     <p className="text-muted">
       Signed in as <strong className="text-ink">{user.email}</strong>
     </p>
+  );
+}
+
+/** A few lines of text and a button, for a settings card still loading. */
+function SettingsBlockSkeleton({ lines }: { lines: number }) {
+  return (
+    <div role="status" className="flex flex-col gap-2.5">
+      <span className="sr-only">Loading…</span>
+      {Array.from({ length: lines }, (_, i) => (
+        <Bone key={i} className={`h-4 ${i === lines - 1 ? "w-2/3" : "w-full"}`} />
+      ))}
+      <Bone className="mt-1.5 h-11 w-40 rounded-full" />
+    </div>
   );
 }

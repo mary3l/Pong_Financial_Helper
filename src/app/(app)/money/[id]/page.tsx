@@ -33,6 +33,7 @@ import {
 } from "./account-actions";
 import { AddPurchasesButton, AddSplitsButton } from "./add-splits";
 import { WalletActivity } from "./wallet-activity";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Account · Pong Money" };
 
@@ -45,7 +46,13 @@ export default function AccountPage({ params, searchParams }: PageProps<"/money/
       <Link href="/money" className="flex h-10 w-fit items-center font-extrabold text-sea-dark">
         ‹ Money
       </Link>
-      <Suspense fallback={<div className="h-[560px] rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} />
+          </PageLoading>
+        }
+      >
         <Account params={params} searchParams={searchParams} />
       </Suspense>
     </div>

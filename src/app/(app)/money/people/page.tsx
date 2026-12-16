@@ -18,6 +18,7 @@ import { groupSplits, unpaidByRecord, type SplitBill } from "@/lib/splits";
 import { MoneyTabs } from "../money-tabs";
 import { Avatar } from "./avatar";
 import { RestorePerson, SettleButton } from "./person-actions";
+import { PageLoading, RowsSkeleton, TilesSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Utang & pautang · Pong Money" };
 
@@ -28,7 +29,14 @@ export default function PeoplePage({ searchParams }: PageProps<"/money/people">)
     <div className="flex flex-col gap-4 lg:max-w-3xl">
       <h1 className="font-display text-3xl font-semibold">Money</h1>
       <MoneyTabs current="people" />
-      <Suspense fallback={<div className="h-80 rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <TilesSkeleton tiles={2} className="sm:grid-cols-2" />
+            <RowsSkeleton rows={4} />
+          </PageLoading>
+        }
+      >
         <People searchParams={searchParams} />
       </Suspense>
     </div>

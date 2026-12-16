@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getUserCategories } from "@/lib/data";
 import { CategoryManager } from "./category-manager";
+import { PageLoading, RowsSkeleton } from "@/components/skeleton";
 
 export const metadata = { title: "Categories · Pong Money" };
 
@@ -15,7 +16,13 @@ export default function CategoriesPage() {
         ‹ Settings
       </Link>
       <h1 className="font-display text-3xl font-semibold">Categories</h1>
-      <Suspense fallback={<div className="h-80 rounded-[20px] bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <RowsSkeleton rows={6} />
+          </PageLoading>
+        }
+      >
         <Categories />
       </Suspense>
     </div>

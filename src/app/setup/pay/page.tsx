@@ -4,6 +4,7 @@ import { getStudentMode } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { SetupHeader } from "../setup-header";
 import { PayStep } from "./pay-step";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Your pay · Pong Money" };
 
@@ -19,7 +20,13 @@ export default function SetupPayPage() {
         message="Gross pay and cutoffs: I'll work out each payday."
         mood="listen"
       />
-      <Suspense fallback={<div className="h-96 rounded-3xl bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={4} className="rounded-3xl" />
+          </PageLoading>
+        }
+      >
         <Pay />
       </Suspense>
     </div>

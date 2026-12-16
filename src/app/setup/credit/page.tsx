@@ -6,6 +6,7 @@ import { paysInPesos } from "@/lib/money";
 import { isEmployee } from "@/lib/payroll";
 import { SetupHeader } from "../setup-header";
 import { DebtsStep } from "./debts-step";
+import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "What you owe · Pong Money" };
 
@@ -20,7 +21,13 @@ export default function SetupCreditPage() {
         message="Bills from these come out before what's left this week."
         mood="listen"
       />
-      <Suspense fallback={<div className="h-80 rounded-3xl bg-line-soft" />}>
+      <Suspense
+        fallback={
+          <PageLoading>
+            <FormSkeleton fields={3} className="rounded-3xl" />
+          </PageLoading>
+        }
+      >
         <Debts />
       </Suspense>
     </div>
