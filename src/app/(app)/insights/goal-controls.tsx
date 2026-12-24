@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { removeGoal, saveGoal } from "@/app/goal-actions";
 import { saveBudget } from "@/app/plan-actions";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { CloseIcon } from "@/components/icons";
 import { showToast } from "@/components/toast";
 import { formatShortDay, isValidDate } from "@/lib/dates";
@@ -53,7 +54,7 @@ export function GoalComposer({ hasGoals, ...form }: GoalFormProps & { hasGoals: 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-12 items-center gap-2 rounded-[20px] bg-card px-4 text-left font-extrabold text-sea-dark hover:bg-sea-tint"
+        className="flex h-12 items-center gap-2 rounded-2xl bg-card px-4 text-left font-extrabold text-sea-dark hover:bg-sea-tint"
       >
         <span aria-hidden="true">+</span>
         {hasGoals ? "New goal" : "Set your first goal"}
@@ -70,7 +71,7 @@ export function GoalComposer({ hasGoals, ...form }: GoalFormProps & { hasGoals: 
           close();
         }
       }}
-      className="flex flex-col rounded-[20px] bg-card px-4 pt-3 pb-4 ring-2 ring-sea/40"
+      className="flex flex-col rounded-2xl bg-card px-4 pt-3 pb-4 ring-2 ring-sea-mark/40"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id="new-goal-heading" className="font-extrabold">
@@ -80,7 +81,7 @@ export function GoalComposer({ hasGoals, ...form }: GoalFormProps & { hasGoals: 
           type="button"
           onClick={close}
           aria-label="Close without saving"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-mint text-muted hover:text-ink"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-mint text-muted hover:text-ink"
         >
           <CloseIcon size={16} />
         </button>
@@ -186,7 +187,7 @@ function GoalForm({
           className={FIELD_CLASS}
         />
         {hint !== undefined && (
-          <p className="text-[13px] text-muted">
+          <p className="text-footnote text-muted">
             You usually spend {formatPeso(hint)} a kinsenas on {label}. A goal a little under that
             is one you can keep.
           </p>
@@ -223,13 +224,13 @@ function GoalForm({
             min={today}
             value={endsOn}
             onChange={(e) => setEndsOn(e.target.value)}
-            className="h-10 rounded-full border-2 border-line bg-card px-3 text-sm font-bold"
+            className="h-11 rounded-full border-2 border-line bg-card px-3 text-base font-bold"
           />
         </div>
       </div>
 
       {category && amount > 0 && (
-        <p className="rounded-[14px] bg-sea-tint px-3.5 py-2.5 text-[15px] text-sea-dark">
+        <p className="rounded-xl bg-sea-tint px-3.5 py-2.5 text-sm text-sea-dark">
           Spend under <b>{formatPeso(amount)}</b> on{" "}
           <b>
             {label}
@@ -245,7 +246,7 @@ function GoalForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-[52px] flex-[2] rounded-[18px] bg-sun font-extrabold text-ink disabled:opacity-60"
+          className="h-[52px] flex-[2] rounded-2xl bg-sun font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Set goal"}
         </button>
@@ -253,7 +254,7 @@ function GoalForm({
           type="button"
           onClick={onDone}
           disabled={pending}
-          className="h-[52px] flex-1 rounded-[18px] border-2 border-line font-extrabold"
+          className="h-[52px] flex-1 rounded-2xl border-2 border-line font-extrabold"
         >
           Cancel
         </button>
@@ -264,26 +265,23 @@ function GoalForm({
 
 export function RemoveGoalButton({ id, label }: { id: string; label: string }) {
   const [pending, startTransition] = useTransition();
-  const [confirm, setConfirm] = useState(false);
   return (
-    <button
-      type="button"
-      disabled={pending}
-      onBlur={() => setConfirm(false)}
-      onClick={() => {
-        if (!confirm) return setConfirm(true);
+    <ConfirmButton
+      title={`Remove ${label}?`}
+      message="The spending you logged stays."
+      confirmLabel="Remove goal"
+      onConfirm={() =>
         startTransition(async () => {
           const result = await removeGoal(id);
           showToast(result.error ?? "Goal removed");
-        });
-      }}
-      aria-label={confirm ? `Tap again to remove ${label}` : `Remove ${label}`}
-      className={`h-9 shrink-0 rounded-full px-3 text-xs font-extrabold ${
-        confirm ? "bg-coral text-white" : "bg-mint text-muted"
-      }`}
+        })
+      }
+      disabled={pending}
+      aria-label={`Remove ${label}`}
+      className="h-11 shrink-0 rounded-full bg-mint px-3 text-xs font-extrabold text-muted"
     >
-      {pending ? "…" : confirm ? "Tap again" : "Remove"}
-    </button>
+      {pending ? "…" : "Remove"}
+    </ConfirmButton>
   );
 }
 
@@ -307,7 +305,7 @@ export function SetBudgetButton({
           showToast(result.error ?? `${label} budget set: ${formatPeso(amount)} a kinsenas`);
         })
       }
-      className="h-10 shrink-0 rounded-full border-2 border-line px-3.5 text-sm font-extrabold text-ink hover:bg-sea-tint disabled:opacity-60"
+      className="h-11 shrink-0 rounded-full border-2 border-line px-3.5 text-sm font-extrabold text-ink hover:bg-sea-tint disabled:opacity-60"
     >
       {pending ? "Setting…" : "Set budget"}
     </button>

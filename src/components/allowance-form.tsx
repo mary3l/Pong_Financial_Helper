@@ -56,7 +56,7 @@ export function AllowanceForm({ saved, today }: { saved: string | null; today: s
       <button
         type="submit"
         disabled={pending}
-        className="h-[52px] rounded-[18px] bg-sun font-extrabold text-ink disabled:opacity-60"
+        className="h-[52px] rounded-2xl bg-sun font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Saving…" : "Save"}
       </button>

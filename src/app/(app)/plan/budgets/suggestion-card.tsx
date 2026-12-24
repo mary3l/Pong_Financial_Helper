@@ -86,7 +86,7 @@ export function SuggestionCard({
   return (
     <section
       aria-labelledby="budget-suggestion-heading"
-      className="flex flex-col gap-3 rounded-[20px] bg-card p-5"
+      className="flex flex-col gap-3 rounded-2xl bg-card p-5"
     >
       <div className="flex items-start gap-3">
         <Pong mood="happy" size={56} decorative />
@@ -108,7 +108,7 @@ export function SuggestionCard({
             className="flex items-center gap-3 border-b border-line-soft py-2 last:border-0"
           >
             <span className="min-w-0 flex-1 truncate font-bold">{labels[l.category]}</span>
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               {l.cut > 0 ? `−${l.cut}%` : l.usual === null ? "kept" : "usual"}
             </span>
             {editing ? (
@@ -154,7 +154,7 @@ export function SuggestionCard({
           type="button"
           onClick={apply}
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="h-11 rounded-xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : editing ? "Save these" : "Use these"}
         </button>
@@ -162,7 +162,7 @@ export function SuggestionCard({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="h-11 rounded-[14px] px-4 font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-xl px-4 font-extrabold text-sea-dark hover:bg-mint"
           >
             Edit
           </button>
@@ -170,7 +170,7 @@ export function SuggestionCard({
         <button
           type="button"
           onClick={dismiss}
-          className="ml-auto h-11 rounded-[14px] px-4 font-extrabold text-muted hover:bg-line-soft"
+          className="ml-auto h-11 rounded-xl px-4 font-extrabold text-muted hover:bg-line-soft"
         >
           Dismiss
         </button>

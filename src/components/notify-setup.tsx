@@ -152,7 +152,7 @@ export function NotifySetup({
     });
   }
 
-  const button = "h-12 rounded-[18px] px-5 font-extrabold text-ink disabled:opacity-60";
+  const button = "h-12 rounded-2xl px-5 font-extrabold text-ink disabled:opacity-60";
   const outline = `${button} border-2 border-line font-bold hover:bg-mint`;
 
   return (
@@ -160,7 +160,7 @@ export function NotifySetup({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-bold">This phone</span>
         {supported === null ? (
-          <span className="h-12 w-28 rounded-[18px] bg-line-soft" />
+          <span className="h-12 w-28 rounded-2xl bg-line-soft" />
         ) : ios && !standalone ? (
           <span className="text-sm text-muted">
             Share → <strong className="text-ink">Add to Home Screen</strong>, then open Pong there
@@ -182,12 +182,12 @@ export function NotifySetup({
         <legend className="sr-only">Notify me about</legend>
         {PREFS.map(({ key, label }) => (
           <label key={key} className="flex min-h-11 items-center justify-between gap-3">
-            <span className="text-[15px]">{label}</span>
+            <span className="text-sm">{label}</span>
             <input
               type="checkbox"
               checked={prefs[key]}
               onChange={(e) => toggle(key, e.target.checked)}
-              className="h-5 w-5 shrink-0 accent-sea"
+              className="h-5 w-5 shrink-0 accent-sea-mark"
             />
           </label>
         ))}
@@ -195,11 +195,11 @@ export function NotifySetup({
 
       {phones.length > 0 && (
         <section className="flex flex-col gap-1">
-          <h3 className="text-[13px] font-extrabold text-muted">PHONES</h3>
+          <h3 className="text-footnote font-extrabold text-muted">PHONES</h3>
           <ul className="flex flex-col">
             {phones.map((p) => (
               <li key={p.id} className="flex min-h-11 items-center justify-between gap-3">
-                <span className="text-[15px]">
+                <span className="text-sm">
                   {p.label ?? "Phone"}
                   {p.endpoint === endpoint && <span className="text-muted"> · this one</span>}
                 </span>

@@ -14,6 +14,7 @@ import { refreshApp } from "@/app/actions";
 import { lendOrBorrow, saveSplit } from "@/app/people-actions";
 import { deleteTransaction, saveBnplPurchase, saveTransaction } from "@/app/transaction-actions";
 import { AmountInput } from "@/components/amount-input";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { CloseIcon, PathIcon } from "@/components/icons";
 import { Keypad } from "@/components/keypad";
 import { PersonPicker } from "@/components/person-picker";
@@ -342,7 +343,6 @@ export function TransactionForm({
   );
   const [note, setNote] = useState(transaction?.note ?? prefill?.note ?? "");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   // BNPL payment plan, shown when paying with a credit line.
   const [planMonths, setPlanMonths] = useState(3);
   const [planRate, setPlanRate] = useState("0");
@@ -778,10 +778,6 @@ export function TransactionForm({
 
   function remove() {
     if (!transaction) return;
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
     startTransition(async () => {
       const result = await deleteTransaction(transaction.id);
       if (result.error) setSaveError(result.error);
@@ -839,7 +835,7 @@ export function TransactionForm({
         </p>
         <Link
           href="/money"
-          className="flex h-12 items-center rounded-[18px] bg-sun px-5 font-extrabold text-ink"
+          className="flex h-12 items-center rounded-2xl bg-sun px-5 font-extrabold text-ink"
         >
           Add a wallet
         </Link>
@@ -965,7 +961,7 @@ export function TransactionForm({
     <div
       role="group"
       aria-label="Type"
-      className={`flex-wrap gap-1 rounded-2xl bg-card p-1 ${className}`}
+      className={`flex-wrap gap-1 rounded-xl bg-card p-1 ${className}`}
     >
       {/* Editing a lend or borrow stays on its person's page; a shortcut opens as what it saved. */}
       {KINDS.filter(
@@ -976,7 +972,7 @@ export function TransactionForm({
           type="button"
           aria-pressed={kind === t.value}
           onClick={() => pickKind(t.value)}
-          className={`h-[34px] flex-auto rounded-xl px-2 text-sm whitespace-nowrap lg:flex-none lg:px-3 ${
+          className={`h-11 flex-auto rounded-lg px-2 text-sm whitespace-nowrap lg:flex-none lg:px-3 ${
             kind === t.value
               ? "bg-sea font-extrabold text-white"
               : "font-bold text-muted hover:text-ink"
@@ -1000,12 +996,12 @@ export function TransactionForm({
           dissolve into one list ordered by the order-* classes. */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-3.5">
         <div className="order-1 hidden items-center justify-between lg:order-none lg:flex">
-          <h2 className="font-display text-[26px] font-semibold">{title}</h2>
+          <h2 className="font-display text-3xl font-semibold">{title}</h2>
           <button
             type="button"
             onClick={close}
             aria-label="Close"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-card"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-card"
           >
             <CloseIcon size={18} />
           </button>
@@ -1013,7 +1009,7 @@ export function TransactionForm({
 
         <div
           aria-live="polite"
-          className="relative order-2 flex flex-col items-center rounded-[22px] bg-card px-4 py-2 lg:order-none lg:items-end lg:px-[18px] lg:py-3.5"
+          className="relative order-2 flex flex-col items-center rounded-2xl bg-card px-4 py-2 lg:order-none lg:items-end lg:px-[18px] lg:py-3.5"
         >
           {/* Phones: the amount opens the keypad sheet. */}
           <button
@@ -1023,12 +1019,12 @@ export function TransactionForm({
             aria-label={amount ? `Amount ${money(amount)}. Tap to change.` : "Type the amount"}
             aria-expanded={padOpen}
             aria-controls="keypad-sheet"
-            className="absolute inset-0 rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-sea lg:hidden"
+            className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-sea-mark lg:hidden"
           />
-          <span className="min-h-6 text-[17px] font-bold text-muted">
+          <span className="min-h-6 text-lg font-bold text-muted">
             {hasOperator(calc.expr) ? prettyExpression(calc.expr) : " "}
           </span>
-          <span className="font-display text-[52px] leading-[1.05] font-semibold">
+          <span className="font-display text-5xl leading-[1.05] font-semibold">
             {money(Math.max(0, value ?? 0))}
           </span>
           <span
@@ -1078,20 +1074,20 @@ export function TransactionForm({
           aria-label="Amount keypad"
           tabIndex={-1}
           inert={!padOpen}
-          className={`fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2.5 rounded-t-[28px] bg-mint px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(18,48,42,0.25)] outline-none touch-none transition-[translate,visibility] duration-300 ease-out lg:hidden ${
+          className={`fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2.5 rounded-t-3xl bg-mint px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(18,48,42,0.25)] outline-none touch-none transition-[translate,visibility] duration-300 ease-out lg:hidden ${
             padOpen ? "visible translate-y-0" : "invisible translate-y-full"
           }`}
         >
           <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-line" />
-          <div className="flex flex-col items-end rounded-[20px] bg-card px-4 py-2">
-            <span className="min-h-5 text-[15px] font-bold text-muted">
+          <div className="flex flex-col items-end rounded-2xl bg-card px-4 py-2">
+            <span className="min-h-5 text-sm font-bold text-muted">
               {hasOperator(calc.expr) ? prettyExpression(calc.expr) : " "}
             </span>
-            <span className="font-display text-[36px] leading-[1.05] font-semibold">
+            <span className="font-display text-4xl leading-[1.05] font-semibold">
               {money(Math.max(0, value ?? 0))}
             </span>
             <span
-              className={`min-h-5 text-[13px] font-bold ${calc.error ? "text-coral-text" : "text-muted"}`}
+              className={`min-h-5 text-footnote font-bold ${calc.error ? "text-coral-text" : "text-muted"}`}
             >
               {calc.error ?? "Add them up, like 120 + 45 + 20."}
             </span>
@@ -1100,13 +1096,13 @@ export function TransactionForm({
           <button
             type="button"
             onClick={donePad}
-            className="h-14 rounded-[18px] bg-sun text-[17px] font-extrabold text-ink"
+            className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink"
           >
             {amount ? `Done · ${money(amount)}` : "Done"}
           </button>
         </div>
 
-        <p className="hidden flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] text-muted lg:flex">
+        <p className="hidden flex-wrap gap-x-3.5 gap-y-1.5 text-footnote text-muted lg:flex">
           <strong className="text-ink">Keyboard works too:</strong>
           <span>0–9 and .</span>
           <span>+ − * /</span>
@@ -1120,7 +1116,11 @@ export function TransactionForm({
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
         {/* Phones: four kinds don't fit beside Cancel, so they get their own row. */}
         <div className="order-0 flex h-11 items-center lg:hidden">
-          <button type="button" onClick={close} className="w-16 text-left font-bold text-sea">
+          <button
+            type="button"
+            onClick={close}
+            className="-ml-2 h-11 rounded-xl px-2 text-left text-lg font-bold text-sea-dark"
+          >
             Cancel
           </button>
         </div>
@@ -1128,9 +1128,9 @@ export function TransactionForm({
         <h2 className="sr-only lg:hidden">{title}</h2>
         {typePicker("hidden self-start lg:flex")}
 
-        <div className="order-3 flex min-h-14 items-center gap-2 rounded-[18px] bg-card py-1 pr-3 pl-1 lg:order-none lg:min-h-[68px] lg:rounded-[20px]">
+        <div className="order-3 flex min-h-14 items-center gap-2 rounded-2xl bg-card py-1 pr-3 pl-1 lg:order-none lg:min-h-[68px] lg:rounded-2xl">
           <Pong mood={pong.mood} size={52} decorative />
-          <p className="text-sm leading-snug lg:text-[15px]">{pong.line}</p>
+          <p className="text-sm leading-snug lg:text-sm">{pong.line}</p>
         </div>
 
         {lending && (
@@ -1138,7 +1138,7 @@ export function TransactionForm({
             <div
               role="group"
               aria-label="Lent or borrowed"
-              className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
             >
               {(["lend", "borrow"] as const).map((d) => (
                 <button
@@ -1149,7 +1149,7 @@ export function TransactionForm({
                     setDirection(d);
                     setSaveError(null);
                   }}
-                  className={`h-10 rounded-xl text-sm ${direction === d ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+                  className={`h-11 rounded-lg text-sm ${direction === d ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
                 >
                   {d === "lend" ? "I lent (pautang)" : "I borrowed (utang)"}
                 </button>
@@ -1170,10 +1170,10 @@ export function TransactionForm({
                 setLendName(text);
               }}
               labelClassName="text-sm font-extrabold"
-              inputClassName="h-11 min-w-0 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+              inputClassName="h-11 min-w-0 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
             />
             {direction === "borrow" && (
-              <label className="flex items-start justify-between gap-3 rounded-[18px] bg-card p-3.5 text-sm font-extrabold">
+              <label className="flex items-start justify-between gap-3 rounded-2xl bg-card p-3.5 text-sm font-extrabold">
                 <span className="flex flex-col gap-0.5">
                   The money came to one of my wallets
                   <span className="text-xs font-semibold text-muted">
@@ -1185,7 +1185,7 @@ export function TransactionForm({
                   type="checkbox"
                   checked={toWallet}
                   onChange={(e) => setToWallet(e.target.checked)}
-                  className="h-6 w-6 shrink-0 accent-sea"
+                  className="h-6 w-6 shrink-0 accent-sea-mark"
                 />
               </label>
             )}
@@ -1211,7 +1211,7 @@ export function TransactionForm({
                     key={i}
                     type="button"
                     onClick={() => applyTemplate(t)}
-                    className="h-9 shrink-0 rounded-full border-2 border-dashed border-line bg-card px-3 text-[13px] font-bold hover:border-sea"
+                    className="h-11 shrink-0 rounded-full border-2 border-dashed border-line bg-card px-3 text-footnote font-bold hover:border-sea-mark"
                   >
                     {templateLabel(t, accounts, customCategories)}
                   </button>
@@ -1239,7 +1239,7 @@ export function TransactionForm({
                     ? ""
                     : "Lunch, jeep, Meralco…"
             }
-            className="h-11 min-w-0 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+            className="h-11 min-w-0 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
           />
           <datalist id="txn-note-suggestions">
             {[...new Set(templates.map((t) => t.note).filter((n): n is string => Boolean(n)))].map(
@@ -1269,12 +1269,12 @@ export function TransactionForm({
                   type="button"
                   aria-pressed={category === c.key}
                   onClick={() => pickCategory(c.key)}
-                  className={`flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-2xl border-[2.5px] bg-card px-1 py-1.5 text-xs font-extrabold lg:w-auto ${
-                    category === c.key ? "border-sea" : "border-transparent"
+                  className={`flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-xl border-[2.5px] bg-card px-1 py-1.5 text-xs font-extrabold lg:w-auto ${
+                    category === c.key ? "border-sea-mark" : "border-transparent"
                   }`}
                 >
                   <span
-                    className={`flex h-[34px] w-[34px] items-center justify-center rounded-xl ${c.tint}`}
+                    className={`flex h-[34px] w-[34px] items-center justify-center rounded-lg ${c.tint}`}
                   >
                     <PathIcon d={c.icon} size={19} />
                   </span>
@@ -1284,7 +1284,7 @@ export function TransactionForm({
             </div>
             {category && !lending && (
               <div className="flex flex-col gap-1.5">
-                <span id="subcategory-label" className="text-[13px] font-extrabold text-muted">
+                <span id="subcategory-label" className="text-footnote font-extrabold text-muted">
                   {categoryInfo(type, category, customCategories).label.toUpperCase()} · SUBCATEGORY
                   (OPTIONAL)
                 </span>
@@ -1301,11 +1301,11 @@ export function TransactionForm({
                         aria-pressed={sub === name}
                         onClick={() => setSubcategory(sub === name ? null : name)}
                         // A starter you haven't used yet looks like a suggestion: dashed, like Recent.
-                        className={`h-8 shrink-0 rounded-full px-3 text-[13px] font-extrabold ${
+                        className={`h-11 shrink-0 rounded-full px-3 text-footnote font-extrabold ${
                           sub === name
                             ? "bg-ink text-mint"
                             : starter
-                              ? "border-2 border-dashed border-line bg-card text-ink hover:border-sea"
+                              ? "border-2 border-dashed border-line bg-card text-ink hover:border-sea-mark"
                               : "bg-card text-ink hover:bg-sea-tint"
                         }`}
                       >
@@ -1330,13 +1330,13 @@ export function TransactionForm({
                     }}
                     maxLength={SUBCATEGORY_MAX}
                     placeholder={`New subcategory${STARTER_SUBCATEGORIES[category]?.[0] ? `, like ${STARTER_SUBCATEGORIES[category][0]}` : ""}`}
-                    className="h-10 min-w-0 flex-1 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                    className="h-11 min-w-0 flex-1 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
                   />
                   <button
                     type="button"
                     onClick={addSubcategory}
                     disabled={!newSub.trim()}
-                    className="h-10 rounded-[14px] bg-card px-3.5 text-sm font-extrabold disabled:opacity-50"
+                    className="h-11 rounded-xl bg-card px-3.5 text-sm font-extrabold disabled:opacity-50"
                   >
                     Add
                   </button>
@@ -1344,7 +1344,10 @@ export function TransactionForm({
               </div>
             )}
             {category === "groceries" && !editing && !lending && (
-              <Link href="/grocery" className="text-[13px] font-extrabold text-sea-dark underline">
+              <Link
+                href="/grocery"
+                className="text-footnote font-extrabold text-sea-dark underline"
+              >
                 At the store now? Scan as you shop in Grocery mode
               </Link>
             )}
@@ -1352,19 +1355,19 @@ export function TransactionForm({
         )}
 
         {type === "expense" && !editing && !lending && (
-          <div className="order-6 flex flex-col gap-2.5 rounded-[18px] bg-card p-3.5 lg:order-none">
+          <div className="order-6 flex flex-col gap-2.5 rounded-2xl bg-card p-3.5 lg:order-none">
             <label className="flex items-center justify-between gap-3 text-sm font-extrabold">
               Split this bill
               <input
                 type="checkbox"
                 checked={splitOn}
                 onChange={(e) => toggleSplit(e.target.checked)}
-                className="h-6 w-6 accent-sea"
+                className="h-6 w-6 accent-sea-mark"
               />
             </label>
             {splitting && (
               <>
-                <span id="split-with-label" className="text-[13px] font-extrabold text-muted">
+                <span id="split-with-label" className="text-footnote font-extrabold text-muted">
                   SPLIT WITH
                 </span>
                 <div
@@ -1383,7 +1386,7 @@ export function TransactionForm({
                         type="button"
                         aria-pressed={on}
                         onClick={() => toggleParticipant(p)}
-                        className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${on ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"}`}
+                        className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${on ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"}`}
                       >
                         {p.name}
                       </button>
@@ -1406,19 +1409,19 @@ export function TransactionForm({
                     }}
                     maxLength={60}
                     placeholder="Add someone"
-                    className="h-10 min-w-0 flex-1 rounded-[14px] bg-mint px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                    className="h-11 min-w-0 flex-1 rounded-xl bg-mint px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
                   />
                   <button
                     type="button"
                     onClick={addNewName}
-                    className="h-10 rounded-[14px] bg-mint px-3.5 text-sm font-extrabold"
+                    className="h-11 rounded-xl bg-mint px-3.5 text-sm font-extrabold"
                   >
                     Add
                   </button>
                 </div>
                 {participants.length > 0 && (
                   <>
-                    <span id="split-paid-label" className="text-[13px] font-extrabold text-muted">
+                    <span id="split-paid-label" className="text-footnote font-extrabold text-muted">
                       WHO PAID?
                     </span>
                     <div
@@ -1432,7 +1435,7 @@ export function TransactionForm({
                           type="button"
                           aria-pressed={paidBy === p.key}
                           onClick={() => setPaidBy(p.key)}
-                          className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${paidBy === p.key ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"}`}
+                          className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${paidBy === p.key ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"}`}
                         >
                           {p.name}
                         </button>
@@ -1441,7 +1444,7 @@ export function TransactionForm({
                     <div
                       role="group"
                       aria-label="How to split"
-                      className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1"
+                      className="grid grid-cols-2 gap-1 rounded-lg bg-mint p-1"
                     >
                       {(["equal", "exact"] as const).map((m) => (
                         <button
@@ -1449,7 +1452,7 @@ export function TransactionForm({
                           type="button"
                           aria-pressed={splitMethod === m}
                           onClick={() => setSplitMethod(m)}
-                          className={`h-8 rounded-lg text-sm ${splitMethod === m ? "bg-card font-extrabold" : "font-bold text-muted"}`}
+                          className={`h-11 rounded-lg text-sm ${splitMethod === m ? "bg-card font-extrabold" : "font-bold text-muted"}`}
                         >
                           {m === "equal" ? "Split equally" : "Exact amounts"}
                         </button>
@@ -1457,10 +1460,7 @@ export function TransactionForm({
                     </div>
                     <ul className="flex flex-col gap-1.5">
                       {[{ key: "me", name: "You" }, ...participants].map((p) => (
-                        <li
-                          key={p.key}
-                          className="flex items-center justify-between gap-3 text-[15px]"
-                        >
+                        <li key={p.key} className="flex items-center justify-between gap-3 text-sm">
                           <span className="font-bold">{p.name}</span>
                           {splitMethod === "exact" ? (
                             <AmountInput
@@ -1469,7 +1469,7 @@ export function TransactionForm({
                               onChange={(v) => setExact((x) => ({ ...x, [p.key]: v }))}
                               placeholder="0.00"
                               wrapperClassName="w-32"
-                              className="h-9 w-full rounded-[12px] bg-mint px-3 text-right text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                              className="h-11 w-full rounded-lg bg-mint px-3 text-right text-base outline-none focus:ring-2 focus:ring-sea-mark"
                             />
                           ) : (
                             <span className="font-display font-semibold">
@@ -1483,7 +1483,7 @@ export function TransactionForm({
                       {leftToSplit !== null && (
                         <li
                           aria-live="polite"
-                          className={`mt-1 flex items-center justify-between gap-3 rounded-[12px] px-3 py-2 text-[15px] ${
+                          className={`mt-1 flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
                             leftToSplit === 0
                               ? "bg-sea-tint text-sea-dark"
                               : leftToSplit < 0
@@ -1546,12 +1546,12 @@ export function TransactionForm({
                 list={fromList}
               />
             )}
-            {interestNote && <p className="text-[13px] text-muted">{interestNote}</p>}
+            {interestNote && <p className="text-footnote text-muted">{interestNote}</p>}
           </div>
         )}
 
         {withPlan && (
-          <div className="order-7 flex flex-col gap-2.5 rounded-[18px] bg-card p-3.5 lg:order-none">
+          <div className="order-7 flex flex-col gap-2.5 rounded-2xl bg-card p-3.5 lg:order-none">
             <span id="plan-label" className="text-sm font-extrabold">
               Payment plan
             </span>
@@ -1562,7 +1562,7 @@ export function TransactionForm({
                   type="button"
                   aria-pressed={planMonths === m}
                   onClick={() => setPlanMonths(m)}
-                  className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${planMonths === m ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"}`}
+                  className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${planMonths === m ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"}`}
                 >
                   {m === 1
                     ? account?.creditKind === "card"
@@ -1575,7 +1575,7 @@ export function TransactionForm({
             {/* Fee and first due side by side, Pay from under them: three across cut off the date and wallet. */}
             <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-1">
-                <label htmlFor="plan-rate" className="text-[13px] font-extrabold">
+                <label htmlFor="plan-rate" className="text-footnote font-extrabold">
                   Fee % / mo
                 </label>
                 <input
@@ -1583,11 +1583,11 @@ export function TransactionForm({
                   value={planRate}
                   onChange={(e) => setPlanRate(e.target.value)}
                   inputMode="decimal"
-                  className="h-11 min-w-0 rounded-[14px] bg-mint px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                  className="h-11 min-w-0 rounded-xl bg-mint px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="plan-first" className="text-[13px] font-extrabold">
+                <label htmlFor="plan-first" className="text-footnote font-extrabold">
                   First due
                 </label>
                 <input
@@ -1595,18 +1595,18 @@ export function TransactionForm({
                   type="date"
                   value={firstDue}
                   onChange={(e) => setPlanFirstDue(e.target.value)}
-                  className="h-11 w-full min-w-0 rounded-[14px] bg-mint px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                  className="h-11 w-full min-w-0 rounded-xl bg-mint px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
                 />
               </div>
               <div className="col-span-2 flex flex-col gap-1">
-                <label htmlFor="plan-from" className="text-[13px] font-extrabold">
+                <label htmlFor="plan-from" className="text-footnote font-extrabold">
                   Pay from
                 </label>
                 <select
                   id="plan-from"
                   value={planPayFrom}
                   onChange={(e) => setPlanPayFrom(e.target.value)}
-                  className="h-11 w-full min-w-0 rounded-[14px] bg-mint px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                  className="h-11 w-full min-w-0 rounded-xl bg-mint px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
                 >
                   <option value="">Any wallet</option>
                   {accounts
@@ -1640,7 +1640,7 @@ export function TransactionForm({
                 type="button"
                 onClick={swapWallets}
                 aria-label="Swap From and To"
-                className="-my-1 flex h-8 w-8 items-center justify-center self-center rounded-full bg-card text-sea-dark hover:bg-sea-tint"
+                className="-my-1 flex h-11 w-11 items-center justify-center self-center rounded-full bg-card text-sea-dark hover:bg-sea-tint"
               >
                 <span aria-hidden="true" className="text-base font-extrabold">
                   ⇅
@@ -1673,7 +1673,7 @@ export function TransactionForm({
             )}
             {crossing && toAccount && (
               <div className="mt-1 flex flex-col gap-1">
-                <label htmlFor="txn-landed" className="text-[13px] font-extrabold">
+                <label htmlFor="txn-landed" className="text-footnote font-extrabold">
                   Landed in {toAccount.name}
                 </label>
                 <div className="relative w-48">
@@ -1692,7 +1692,7 @@ export function TransactionForm({
                     }}
                     inputMode="decimal"
                     placeholder={suggestedLanded ? String(suggestedLanded) : "0.00"}
-                    className="h-11 w-full rounded-[14px] bg-card pr-3 pl-8 text-right text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                    className="h-11 w-full rounded-xl bg-card pr-3 pl-8 text-right text-base outline-none focus:ring-2 focus:ring-sea-mark"
                   />
                 </div>
                 <span className="text-xs text-muted">
@@ -1716,7 +1716,7 @@ export function TransactionForm({
           className={`order-8 grid grid-cols-2 gap-2.5 lg:order-none ${lending ? "" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)]"}`}
         >
           <div className={`flex flex-col gap-1 ${splitting ? "col-span-2" : ""}`}>
-            <label htmlFor="txn-date" className="text-[13px] font-extrabold">
+            <label htmlFor="txn-date" className="text-footnote font-extrabold">
               Date
             </label>
             <input
@@ -1725,12 +1725,12 @@ export function TransactionForm({
               value={date}
               required
               onChange={(e) => setDate(e.target.value)}
-              className="h-11 min-w-0 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+              className="h-11 min-w-0 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
             />
           </div>
           {lending && (
             <div className="flex flex-col gap-1">
-              <label htmlFor="lend-due" className="text-[13px] font-extrabold">
+              <label htmlFor="lend-due" className="text-footnote font-extrabold">
                 {direction === "lend" ? "Promised to pay on" : "I'll pay back on"}{" "}
                 <span className="font-semibold text-muted">(optional)</span>
               </label>
@@ -1740,14 +1740,14 @@ export function TransactionForm({
                 value={dueOn}
                 min={isValidDate(date) ? date : undefined}
                 onChange={(e) => setDueOn(e.target.value)}
-                className="h-11 min-w-0 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                className="h-11 min-w-0 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
               />
             </div>
           )}
           {/* A split saves several records through its own flow, which keeps just the date. So does a lend or borrow. */}
           {!splitting && !lending && (
             <div className="flex flex-col gap-1">
-              <label htmlFor="txn-time" className="text-[13px] font-extrabold">
+              <label htmlFor="txn-time" className="text-footnote font-extrabold">
                 Time
               </label>
               <input
@@ -1757,7 +1757,7 @@ export function TransactionForm({
                 onChange={(e) => setTime(e.target.value)}
                 // Now on the server and in the browser can be a minute apart.
                 suppressHydrationWarning
-                className="h-11 min-w-0 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                className="h-11 min-w-0 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark"
               />
             </div>
           )}
@@ -1773,7 +1773,7 @@ export function TransactionForm({
                   checked={countIn && Boolean(dueOn)}
                   disabled={!dueOn}
                   onChange={(e) => setCountIn(e.target.checked)}
-                  className="h-6 w-6 shrink-0 accent-sea"
+                  className="h-6 w-6 shrink-0 accent-sea-mark"
                 />
               </label>
             ) : (
@@ -1784,7 +1784,7 @@ export function TransactionForm({
             {direction === "lend" && (
               <Link
                 href={`/money/people/new?direction=lend${lendPersonId ? `&who=${lendPersonId}` : ""}`}
-                className="text-[13px] font-extrabold text-sea-dark underline"
+                className="text-footnote font-extrabold text-sea-dark underline"
               >
                 Someone used your credit line? Lend on it
               </Link>
@@ -1806,22 +1806,21 @@ export function TransactionForm({
           </p>
           <div className="flex gap-2.5">
             {editing ? (
-              <button
-                type="button"
-                onClick={remove}
-                onBlur={() => setConfirmDelete(false)}
+              <ConfirmButton
+                title="Delete this transaction?"
+                message="Your wallet balance goes back to what it'd be without it. This can't be undone."
+                confirmLabel="Delete transaction"
+                onConfirm={remove}
                 disabled={pending}
-                className={`h-14 flex-1 rounded-[18px] font-extrabold ${
-                  confirmDelete ? "bg-coral text-white" : "bg-card text-coral-text"
-                }`}
+                className="h-14 flex-1 rounded-2xl bg-card font-extrabold text-coral-text"
               >
-                {confirmDelete ? "Tap again to delete" : "Delete"}
-              </button>
+                Delete
+              </ConfirmButton>
             ) : (
               <button
                 type="button"
                 onClick={close}
-                className="hidden h-14 flex-1 rounded-[18px] bg-card font-extrabold lg:block"
+                className="hidden h-14 flex-1 rounded-2xl bg-card font-extrabold lg:block"
               >
                 Cancel
               </button>
@@ -1829,7 +1828,7 @@ export function TransactionForm({
             <button
               type="submit"
               disabled={pending || (missing !== null && Boolean(amount))}
-              className="h-14 flex-[2] rounded-[18px] bg-sun text-[17px] font-extrabold text-ink disabled:opacity-60"
+              className="h-14 flex-[2] rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
             >
               {saveLabel}
             </button>

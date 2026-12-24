@@ -889,6 +889,40 @@ Then, in [Check access and connections](#check-access-and-connections):
 
 ---
 
+## Step 35 · Pay for every kind of job
+
+File: `migrations/0035_pay_rules.sql`
+
+- `payroll_settings.allowance`: PERA or another allowance, a month's worth. It comes with the
+  month's first payday.
+- `payroll_settings.varies`: your pay changes each time, so you type what came in.
+- `payroll_days.paid`: a leave that still gets the day's pay. Leave you saved before stays unpaid.
+- `payroll_months`: paid by the week from a monthly salary, a month's weekly amounts when you
+  type them from your payslip (Estimated Pay › Edit).
+
+Until you run this, Pay works out every payday as usual, without PERA. Paid leave, changing a
+month's weekly amounts, and switching to pay that changes each time say to run this step.
+
+**Check**
+
+```sql
+select to_regclass('public.payroll_months') is not null as months,
+       exists (select 1 from information_schema.columns
+               where table_name = 'payroll_settings' and column_name = 'allowance') as allowance,
+       exists (select 1 from information_schema.columns
+               where table_name = 'payroll_days' and column_name = 'paid') as paid_leave;
+```
+
+Expect `true`, `true`, `true`.
+
+Then, in [Check access and connections](#check-access-and-connections):
+
+- The CRUD check shows `payroll_months` with every column `true` and one policy.
+- The connections check lists `payroll_months_user_id_fkey` (`user_id → auth.users (id)`, on
+  delete `cascade`).
+
+---
+
 ## Check access and connections
 
 Two read-only checks you can run any time. They only look; they change nothing.
@@ -1039,7 +1073,8 @@ select
   exists (select 1 from information_schema.columns
           where table_name = 'recurring_items' and column_name = 'to_account_id') as step_32,
   to_regclass('public.push_reminders') is not null        as step_33,
-  to_regclass('public.grocery_list_items') is not null    as step_34;
+  to_regclass('public.grocery_list_items') is not null    as step_34,
+  to_regclass('public.payroll_months') is not null        as step_35;
 ```
 
 The first `false` is the step to run next.

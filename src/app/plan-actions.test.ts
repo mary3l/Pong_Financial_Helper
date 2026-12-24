@@ -42,6 +42,37 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe("logging pay that changes each time", () => {
+  const payday = {
+    id: "p1",
+    kind: "payday",
+    name: "Payday",
+    amount: 15000,
+    amount_varies: true,
+    account_id: "bank",
+    category: null,
+  };
+  const guess = () => db.table("recurring_items")[0].amount;
+
+  it("keeps what came in as the guess for the next one", async () => {
+    useDb({ accounts: wallets, recurring_items: [payday] });
+    expect(await logRecurring("p1", "2026-11-15", "bank", 18200)).toEqual({
+      transactionId: expect.any(String),
+    });
+    expect(guess()).toBe(18200);
+  });
+
+  it("leaves it when Pong works it out, or you set amounts per payday", async () => {
+    useDb({ accounts: wallets, recurring_items: [payday], payroll_settings: [{ user_id: "u" }] });
+    await logRecurring("p1", "2026-11-15", "bank", 18200);
+    expect(guess()).toBe(15000);
+
+    useDb({ accounts: wallets, recurring_items: [{ ...payday, pay_amounts: [14000, 16000] }] });
+    await logRecurring("p1", "2026-11-15", "bank", 18200);
+    expect(guess()).toBe(15000);
+  });
+});
+
 describe("logRecurring", () => {
   const bill = {
     id: "b1",
@@ -125,7 +156,9 @@ describe("logRecurring", () => {
       recurring_items: [{ ...bill, kind: "payday", amount: null, account_id: null }],
       accounts: wallets,
     });
-    expect(await logRecurring("b1", "2026-11-15", undefined, 18000.004)).toEqual({});
+    expect(await logRecurring("b1", "2026-11-15", undefined, 18000.004)).toEqual({
+      transactionId: expect.any(String),
+    });
     expect(db.table("transactions")[0]).toMatchObject({
       type: "income",
       amount: 18000,
@@ -452,7 +485,9 @@ describe("a payday with a salary loan", () => {
 
   it("logs what landed plus the loan, then pays the loan from it", async () => {
     useDb(seed());
-    expect(await logRecurring("pay", "2026-11-30", "bank", 11000, ["sp-3"])).toEqual({});
+    expect(await logRecurring("pay", "2026-11-30", "bank", 11000, ["sp-3"])).toEqual({
+      transactionId: expect.any(String),
+    });
     const txns = db.table("transactions");
     // ₱11,000 landed; ₱2,000 went to the loan before it did.
     expect(txns.find((t) => t.type === "income")).toMatchObject({
@@ -482,7 +517,9 @@ describe("a payday with a salary loan", () => {
     const s = seed();
     s.installment_plans[0] = { ...s.installment_plans[0], pay_by: "wallet" };
     useDb(s);
-    expect(await logRecurring("pay", "2026-11-30", "bank", 11000, ["sp-3"])).toEqual({});
+    expect(await logRecurring("pay", "2026-11-30", "bank", 11000, ["sp-3"])).toEqual({
+      transactionId: expect.any(String),
+    });
     expect(db.table("transactions")).toEqual([
       expect.objectContaining({ type: "income", amount: 11000 }),
     ]);

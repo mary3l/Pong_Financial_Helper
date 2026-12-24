@@ -50,6 +50,7 @@ import { getStudentMode } from "@/lib/auth";
 import { planRulesFor, upcomingAllowance } from "@/lib/student";
 import {
   isEmployment,
+  paydayLabel,
   paydayAmounts,
   salaryLoansOf,
   resolveDeductions,
@@ -61,7 +62,8 @@ import {
 } from "@/lib/payroll";
 import { offBill } from "@/lib/off-bill";
 import { personItems, type EntryKind, type Person } from "@/lib/people";
-import type { Frequency } from "@/lib/schedule";
+import { nextOccurrence, occurrences, type Frequency } from "@/lib/schedule";
+import { FROM_PAY } from "@/lib/server-writes";
 import { createClient } from "@/lib/supabase/server";
 
 // Reads for the signed-in user. Row-level security limits every query to the
@@ -545,11 +547,12 @@ export async function readPayroll(
   today: string,
 ): Promise<PayrollRecords | null | "missing"> {
   const from = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const [s, d, o, c, p, cc, dd] = await Promise.all([
+  const [s, d, o, c, p, cc, dd, m] = await Promise.all([
     supabase.from("payroll_settings").select("*").maybeSingle(),
     supabase
       .from("payroll_days")
-      .select("work_date, status, leave_type, note, time_in")
+      // "*": paid is there once migration 0035 is run.
+      .select("*")
       .gte("work_date", from)
       .order("work_date"),
     supabase
@@ -568,6 +571,8 @@ export async function readPayroll(
       .order("usual_start"),
     // PGRST205 until migration 0024 is run: your office takes nothing.
     supabase.from("payroll_deductions").select("id, name, amount, kind, taken").order("created_at"),
+    // PGRST205 until migration 0035 is run: no months to check.
+    supabase.from("payroll_months").select("month, amounts").gte("month", from),
   ]);
   // 42703 until migration 0025 is run: every deduction is a monthly amount you typed.
   const deductionRows =
@@ -582,6 +587,7 @@ export async function readPayroll(
   if (c.error && c.error.code !== "PGRST205") throw dbError(c.error);
   if (deductionRows.error && deductionRows.error.code !== "PGRST205")
     throw dbError(deductionRows.error);
+  if (m.error && m.error.code !== "PGRST205") throw dbError(m.error);
   if (!s.data) return null;
   const row = s.data;
   const settings: PayrollRecords["settings"] = {
@@ -623,6 +629,9 @@ export async function readPayroll(
       : {}),
     // Missing until migration 0025 is run: self-employed, as before.
     ...(isEmployment(row.employment) ? { employment: row.employment } : {}),
+    // Undefined until migration 0035 is run: no allowance, pay Pong can work out.
+    ...(Number(row.allowance) > 0 ? { allowance: Number(row.allowance) } : {}),
+    ...(row.varies ? { varies: true } : {}),
   };
   const saved: SavedDeduction[] = ((deductionRows.data ?? []) as DeductionRow[]).map((x) => ({
     id: x.id,
@@ -639,6 +648,7 @@ export async function readPayroll(
       leaveType: day.leave_type,
       note: day.note,
       timeIn: day.time_in ? String(day.time_in).slice(0, 5) : null,
+      ...(day.paid ? { paid: true } : {}),
     })),
     overtime: o.data.map((ot) => ({
       date: ot.work_date,
@@ -654,6 +664,16 @@ export async function readPayroll(
       monthlyPay: ch.monthly_pay == null ? null : Number(ch.monthly_pay),
     })),
     deductions: resolveDeductions(settings, saved),
+    ...(m.data
+      ? {
+          months: Object.fromEntries(
+            m.data.map((x) => [
+              String(x.month).slice(0, 7),
+              (x.amounts as (number | string)[] | null)?.map(Number) ?? null,
+            ]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -674,12 +694,189 @@ async function payrollAmounts(
   today: string,
   until: string,
   salaryLoans: SalaryLoan[] = [],
+  from: string = today,
 ) {
   const payday = recurring.find((r) => r.kind === "payday");
   if (!payday) return undefined;
   const payroll = await getPayroll(today);
-  if (!payroll || payroll === "missing") return undefined;
-  return paydayAmounts({ ...payroll, salaryLoans }, payday, today, until, today);
+  // Pay that changes each time is a guess on the payday itself: your last pay.
+  if (!payroll || payroll === "missing" || payroll.settings.varies) return undefined;
+  return paydayAmounts({ ...payroll, salaryLoans }, payday, from, until, today);
+}
+
+/** A payday that came in: what landed, after any salary loans paid from it. */
+export type PaydayReceipt = {
+  transactionId: string;
+  amount: number;
+  accountId: string;
+  /** The day it was added. */
+  occurredOn: string;
+};
+
+/** Paydays you've added, by the date they were due, from `from` up to but not including `until`. */
+export async function getPaydayReceipts(
+  paydayId: string,
+  from: string,
+  until: string,
+): Promise<Record<string, PaydayReceipt>> {
+  const supabase = await db();
+  const { data: logged, error } = await supabase
+    .from("bill_payments")
+    .select("due_on, transaction_id")
+    .eq("recurring_item_id", paydayId)
+    .gte("due_on", from)
+    .lt("due_on", until);
+  if (error) throw dbError(error);
+  if (!logged.length) return {};
+  const { data: txns, error: txnError } = await supabase
+    .from("transactions")
+    .select("id, amount, account_id, occurred_on")
+    .in(
+      "id",
+      logged.map((l) => l.transaction_id),
+    );
+  if (txnError) throw dbError(txnError);
+  // Salary loans paid from it: transfers out of the same wallet that day (undoPayday finds them the same way).
+  const { data: loans, error: loanError } = await supabase
+    .from("transactions")
+    .select("amount, account_id, occurred_on")
+    .like("note", `%${FROM_PAY}`)
+    .in(
+      "occurred_on",
+      txns.map((t) => t.occurred_on),
+    );
+  if (loanError) throw dbError(loanError);
+  return Object.fromEntries(
+    logged.flatMap((l) => {
+      const t = txns.find((x) => x.id === l.transaction_id);
+      if (!t) return [];
+      const paid = loans
+        .filter((x) => x.account_id === t.account_id && x.occurred_on === t.occurred_on)
+        .reduce((sum, x) => sum + Number(x.amount), 0);
+      return [
+        [
+          l.due_on as string,
+          {
+            transactionId: t.id as string,
+            amount: roundCents(Number(t.amount) - paid),
+            accountId: t.account_id as string,
+            occurredOn: t.occurred_on as string,
+          },
+        ],
+      ];
+    }),
+  );
+}
+
+/** How many days after a payday Home keeps asking if it came in. */
+const PAY_ASK_DAYS = 6;
+
+/** The latest payday, not added yet, and which one of the month it is ("Week 1"). */
+export type PayPrompt = { item: ForecastItem; label: string };
+
+/** One payday of a month whose amounts you can change. */
+export type MonthPayday = {
+  date: string;
+  label: string;
+  amount: number;
+  /** Already came in: it stays as it is. */
+  received?: boolean;
+};
+
+/**
+ * The payday Home asks about: "Did your pay come in?" It stays asked for a
+ * few days after it's due, but not from the day you set it up (what you had
+ * is in your balances) or before, and not once you added your salary another
+ * way. Null: nothing to ask.
+ */
+export async function getPayPrompt(today: string): Promise<PayPrompt | null> {
+  const [recurring, mode] = await Promise.all([getRecurringItems(), getStudentMode()]);
+  const payday = recurring.find((r) => r.kind === "payday");
+  if (!payday || mode.student) return null;
+  const from = addDays(today, -PAY_ASK_DAYS);
+  // Past today, in case a payday was moved up to today from its usual date.
+  const until = addDays(today, 45);
+  const [plans, billPayments] = await Promise.all([getInstallmentPlans(), getBillPayments(from)]);
+  const paydayAmounts = await payrollAmounts(recurring, today, until, salaryLoansOf(plans), from);
+  const last = scheduledItems(
+    { recurring: [payday], billPayments, planned: [], paydayAmounts },
+    from,
+    until,
+  )
+    .filter((i) => i.dueOn <= today && (!payday.startsOn || i.dueOn > payday.startsOn))
+    .at(-1);
+  if (!last || last.transactionId) return null;
+  // Added your salary another way since then: nothing to ask.
+  const supabase = await db();
+  const { data: salary, error } = await supabase
+    .from("transactions")
+    .select("id")
+    .eq("type", "income")
+    .eq("category", "salary")
+    .gte("occurred_on", last.dueOn)
+    .limit(1);
+  if (error) throw dbError(error);
+  if (salary.length) return null;
+  return { item: last, label: paydayLabel(last.scheduledOn ?? last.dueOn, payday) };
+}
+
+/** One payday on Estimated Pay. */
+export type PaydayRow = {
+  /** Its usual date, and the day it's paid when that moved. */
+  date: string;
+  dueOn: string;
+  label: string;
+  /** Null: no pay that week, as you typed it. */
+  item: ForecastItem | null;
+  amount: number | null;
+  receipt: PaydayReceipt | null;
+  /** "PERA" when it comes with this payday. */
+  allowance: string | null;
+  /** You can add it now: it's due, or it's the next one. */
+  canAdd: boolean;
+};
+
+/** The paydays from `from` up to but not including `until`: what came in, and Pong's estimate for the rest. */
+export async function getPaydayRows(
+  recurring: RecurringItem[],
+  from: string,
+  until: string,
+  today: string,
+): Promise<PaydayRow[]> {
+  const payday = recurring.find((r) => r.kind === "payday");
+  if (!payday) return [];
+  const [plans, billPayments, receipts] = await Promise.all([
+    getInstallmentPlans(),
+    getBillPayments(from),
+    getPaydayReceipts(payday.id, from, until),
+  ]);
+  const amounts = await payrollAmounts(recurring, today, until, salaryLoansOf(plans), from);
+  const items = scheduledItems(
+    { recurring: [payday], billPayments, planned: [], paydayAmounts: amounts },
+    from,
+    until,
+  );
+  // The next one still to come can be added early, if it's the very next payday.
+  const next = nextOccurrence(payday, addDays(today, -1));
+  return occurrences(payday, from, until).map((date) => {
+    const item = items.find((i) => (i.scheduledOn ?? i.dueOn) === date) ?? null;
+    const receipt = receipts[date] ?? null;
+    const dueOn = item?.dueOn ?? date;
+    return {
+      date,
+      dueOn,
+      label: paydayLabel(date, payday),
+      item,
+      amount: receipt?.amount ?? item?.amount ?? null,
+      receipt,
+      allowance: amounts?.[date]?.allowance?.name ?? null,
+      canAdd:
+        !receipt &&
+        item !== null &&
+        (!payday.startsOn || dueOn >= payday.startsOn) &&
+        (dueOn <= today || date === next),
+    };
+  });
 }
 
 /**

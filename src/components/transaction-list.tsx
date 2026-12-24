@@ -61,7 +61,7 @@ export async function TransactionList({
           }
         >
           {grouped && (
-            <h3 className="pt-3 pb-1 text-[13px] font-extrabold text-muted uppercase">
+            <h3 className="pt-3 pb-1 text-footnote font-extrabold text-muted uppercase">
               {formatRelativeDay(day.date, today)}
             </h3>
           )}
@@ -114,7 +114,7 @@ export function ListPages({
   return (
     <nav
       aria-label="Pages"
-      className="flex items-center justify-between gap-2 rounded-[20px] bg-card px-2 py-1.5"
+      className="flex items-center justify-between gap-2 rounded-2xl bg-card px-2 py-1.5"
     >
       {page > 1 ? (
         <Link href={href(page - 1)} className={link} rel="prev">
@@ -177,21 +177,21 @@ function SplitRow({
   return (
     <Link
       href={`/activity/split/${split.splitId}`}
-      className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-mint"
+      className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-mint"
     >
       <span
-        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] ${info.tint}`}
+        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl ${info.tint}`}
       >
         <PathIcon d={info.icon} size={21} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-bold">{split.title}</span>
-        <span className="truncate text-[13px] text-muted">
+        <span className="truncate text-sm font-bold">{split.title}</span>
+        <span className="truncate text-footnote text-muted">
           {detail.filter(Boolean).join(" · ")}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
-        <span className="font-display text-[17px] font-semibold">
+        <span className="font-display text-lg font-semibold">
           {split.mine ? `−${formatPeso(split.mine.amount)}` : formatPeso(0)}
         </span>
         <span className="text-xs text-muted">of {formatPeso(split.total)}</span>
@@ -265,16 +265,16 @@ function TransactionRow({
   return (
     <Link
       href={`/activity/${txn.id}`}
-      className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-mint"
+      className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-mint"
     >
       <span
-        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] ${info.tint}`}
+        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl ${info.tint}`}
       >
         <PathIcon d={info.icon} size={21} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-bold">{title}</span>
-        <span className="truncate text-[13px] text-muted">
+        <span className="truncate text-sm font-bold">{title}</span>
+        <span className="truncate text-footnote text-muted">
           {detail.filter(Boolean).join(" · ")}
           {bill && (
             <>
@@ -287,7 +287,7 @@ function TransactionRow({
         </span>
       </span>
       <span
-        className={`shrink-0 font-display text-[17px] font-semibold ${
+        className={`shrink-0 font-display text-lg font-semibold ${
           flow > 0 ? "text-sea" : txn.type === "transfer" && !walletId ? "text-muted" : ""
         }`}
       >

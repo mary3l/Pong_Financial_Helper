@@ -60,7 +60,7 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
   after(savePushReminders(items, today, allowanceReminder));
   if (!accounts.length) {
     return (
-      <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
+      <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
         Add your wallets first.{" "}
         <Link href="/setup" className="font-extrabold text-sea-dark underline">
           Set up wallets
@@ -134,7 +134,7 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
   return (
     <div className="flex flex-col gap-2">
       {views}
-      <section className="flex flex-col gap-2.5 rounded-[20px] bg-sea p-4 text-white">
+      <section className="flex flex-col gap-2.5 rounded-2xl bg-sea p-4 text-white">
         <div className="grid grid-cols-2 gap-2">
           <Stretch
             label={`Now – ${formatShortDay(addDays(plan.segments[0].until, -1), today)}`}
@@ -144,7 +144,7 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
             <Stretch label={`From ${formatShortDay(next.from, today)}`} perDay={next.perDay} />
           )}
         </div>
-        <p className="text-[13px] text-sea-text">
+        <p className="text-footnote text-sea-text">
           {plan.short
             ? "Short · bills ahead need more than you have"
             : `Lowest ${formatPeso(plan.lowest.balance)} · ${formatShortDay(plan.lowest.date, today)}`}
@@ -159,15 +159,15 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
           <div key={date} className="flex flex-col gap-2">
             <section
               aria-label={formatRelativeDay(date, today)}
-              className="rounded-[20px] bg-card px-4 py-2"
+              className="rounded-2xl bg-card px-4 py-2"
             >
               <div className="flex items-baseline justify-between gap-3 py-1">
-                <h2 className="font-display text-[17px] font-semibold">
+                <h2 className="font-display text-lg font-semibold">
                   {formatRelativeDay(date, today)}
                 </h2>
                 {balance.has(date) && (
                   <span
-                    className={`text-[13px] font-bold ${balance.get(date)! < 0 ? "text-coral-text" : "text-muted"}`}
+                    className={`text-footnote font-bold ${balance.get(date)! < 0 ? "text-coral-text" : "text-muted"}`}
                   >
                     {formatPeso(balance.get(date)!)} left
                   </span>
@@ -199,9 +199,9 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
 
 function Stretch({ label, perDay }: { label: string; perDay: number }) {
   return (
-    <div className="rounded-[14px] bg-sea-deep px-3 py-2">
+    <div className="rounded-xl bg-sea-deep px-3 py-2">
       <p className="text-xs font-extrabold text-sea-text">{label}</p>
-      <p className="font-display text-[22px] font-semibold">{formatPeso(perDay)} a day</p>
+      <p className="font-display text-2xl font-semibold">{formatPeso(perDay)} a day</p>
     </div>
   );
 }
@@ -239,7 +239,7 @@ function PaymentRow({
             Cap
           </span>
         </span>
-        <span className="font-display text-[17px] font-semibold text-muted">
+        <span className="font-display text-lg font-semibold text-muted">
           about {formatPeso(item.amount!)}
         </span>
       </li>
@@ -273,9 +273,9 @@ function PaymentRow({
             </span>
           ) : null}
         </span>
-        {wallet && <span className="text-[13px] text-muted">{wallet}</span>}
+        {wallet && <span className="text-footnote text-muted">{wallet}</span>}
       </span>
-      <span className={`font-display text-[17px] font-semibold ${incoming ? "text-sea" : ""}`}>
+      <span className={`font-display text-lg font-semibold ${incoming ? "text-sea" : ""}`}>
         {incoming ? "+" : ""}
         {formatPeso(item.amount!)}
       </span>
@@ -286,7 +286,7 @@ function PaymentRow({
           <span
             aria-disabled="true"
             title={`Safe to pay from ${formatShortDay(earliest, today)}`}
-            className="flex h-10 min-w-[100px] items-center justify-center rounded-full bg-key px-3 text-[13px] font-extrabold text-muted"
+            className="flex h-11 min-w-[100px] items-center justify-center rounded-full bg-key px-3 text-footnote font-extrabold text-muted"
           >
             Pay
           </span>

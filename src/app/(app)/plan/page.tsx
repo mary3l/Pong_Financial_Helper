@@ -69,7 +69,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
     return (
       <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
         <Pong mood="ask" size={110} decorative />
-        <p className="max-w-xs text-[15px] text-muted">
+        <p className="max-w-xs text-sm text-muted">
           Add your wallets first. I&apos;ll project your balance from there.
         </p>
         <Link href="/setup" className="font-extrabold text-sea-dark underline">
@@ -125,7 +125,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
           }))}
         />
 
-        <section className="flex flex-col gap-2 rounded-[20px] bg-card px-4 pt-4 pb-3">
+        <section className="flex flex-col gap-2 rounded-2xl bg-card px-4 pt-4 pb-3">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-lg font-semibold">Projected balance</h2>
             <span className="text-sm font-bold text-muted">now {formatPeso(inWallets)}</span>
@@ -144,7 +144,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-0.5 w-4 bg-sea" />
+              <span aria-hidden="true" className="h-0.5 w-4 bg-sea-mark" />
               Balance
             </span>
             <span className="flex items-center gap-1.5">
@@ -158,11 +158,11 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
           </div>
         </section>
 
-        <section className="flex items-center gap-2 rounded-[20px] bg-card py-2 pr-4 pl-2">
+        <section className="flex items-center gap-2 rounded-2xl bg-card py-2 pr-4 pl-2">
           <Pong mood={pong} size={64} decorative />
           <div className="flex flex-col gap-0.5">
-            <h2 className="text-[13px] font-extrabold text-muted">HEADS UP</h2>
-            <p className="text-[15px] leading-snug">
+            <h2 className="text-footnote font-extrabold text-muted">HEADS UP</h2>
+            <p className="text-sm leading-snug">
               {lowBeforePayday ? `Lowest point before ${payWord} is ` : "Lowest point is "}
               <strong className={headsUp.balance < floor ? "text-coral-text" : ""}>
                 {formatPeso(headsUp.balance)} on {formatShortDay(headsUp.date, today)}
@@ -174,7 +174,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                 " You'd run out before then. Move a bill, or wait on big buys."}
             </p>
             {student && !nextAllowance && (
-              <p className="text-[13px] text-muted">
+              <p className="text-footnote text-muted">
                 No next allowance set.{" "}
                 <Link href="/settings/allowance" className="font-extrabold text-sea-dark underline">
                   Set it
@@ -182,7 +182,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
               </p>
             )}
             {!student && payday && payday.amount === null && (
-              <p className="text-[13px] text-muted">
+              <p className="text-footnote text-muted">
                 Your net pay isn&apos;t saved, so paydays add nothing here.{" "}
                 <Link href="/settings/payday" className="font-extrabold text-sea-dark underline">
                   Add it
@@ -190,7 +190,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
               </p>
             )}
             {!student && !payday && (
-              <p className="text-[13px] text-muted">
+              <p className="text-footnote text-muted">
                 No payday set.{" "}
                 <Link href="/settings/payday" className="font-extrabold text-sea-dark underline">
                   Set payday
@@ -213,7 +213,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
         <h2 id="coming-heading" className="font-display text-xl font-semibold">
           What&apos;s coming
         </h2>
-        <div className="rounded-[20px] bg-card px-4 py-1.5">
+        <div className="rounded-2xl bg-card px-4 py-1.5">
           {rows.length ? (
             <ul className="flex flex-col">
               {rows.map(({ item, date, balanceAfter }) => {
@@ -243,13 +243,13 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                       </span>
                     </span>
                     <span
-                      className={`text-right font-display text-[17px] font-semibold ${change > 0 ? "text-sea" : ""}`}
+                      className={`text-right font-display text-lg font-semibold ${change > 0 ? "text-sea" : ""}`}
                     >
                       {item.amount === null
                         ? "amount not set"
                         : `${change > 0 ? "+" : "−"}${formatPeso(item.amount)}`}
                     </span>
-                    <span className="text-[13px] text-muted">
+                    <span className="text-footnote text-muted">
                       {itemLabel(item)}
                       {item.category &&
                         item.kind !== "payday" &&
@@ -269,7 +269,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                           <Link
                             href={`/plan/scheduled?edit=${item.id}`}
                             aria-label={`Edit ${item.name}`}
-                            className="flex h-9 items-center rounded-full px-2.5 text-[13px] font-extrabold text-sea-dark hover:bg-mint"
+                            className="flex h-11 items-center rounded-full px-2.5 text-footnote font-extrabold text-sea-dark hover:bg-mint"
                           >
                             Edit
                           </Link>
@@ -283,7 +283,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
               })}
             </ul>
           ) : (
-            <p className="py-3 text-[15px] text-muted">
+            <p className="py-3 text-sm text-muted">
               Nothing scheduled in the next {days} days.{" "}
               <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
                 Add income &amp; expenses
@@ -314,10 +314,10 @@ function headsUpMood(low: DayBalance, floor: number): PongMood {
 function ForecastSkeleton() {
   return (
     <PageLoading>
-      <Bone className="h-12 w-full rounded-2xl" />
-      <div aria-hidden="true" className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+      <Bone className="h-12 w-full rounded-xl" />
+      <div aria-hidden="true" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
         <Bone className="h-4 w-36" />
-        <Bone className="h-40 w-full rounded-xl" />
+        <Bone className="h-40 w-full rounded-lg" />
         <Bone className="h-4 w-56 max-w-full" />
       </div>
       <CardSkeleton />

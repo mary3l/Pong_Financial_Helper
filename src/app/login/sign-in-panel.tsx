@@ -49,9 +49,9 @@ export function SignInPanel() {
 
   if (step === "sent") {
     return (
-      <div role="status" className="flex flex-col gap-3 rounded-[18px] bg-sea-tint p-4">
+      <div role="status" className="flex flex-col gap-3 rounded-2xl bg-sea-tint p-4">
         <p className="font-bold">Check your email</p>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           We sent a sign-in link to <strong className="text-ink">{email}</strong>. Open it on this
           device to continue.
         </p>
@@ -71,7 +71,7 @@ export function SignInPanel() {
       {error && (
         <p
           role="alert"
-          className="rounded-[14px] bg-coral-tint px-4 py-3 text-sm font-bold text-coral-text"
+          className="rounded-xl bg-coral-tint px-4 py-3 text-sm font-bold text-coral-text"
         >
           {error}
         </p>
@@ -83,7 +83,7 @@ export function SignInPanel() {
             type="button"
             onClick={signInWithGoogle}
             disabled={busy}
-            className="flex h-14 items-center justify-center gap-2.5 rounded-[18px] bg-sun text-[17px] font-extrabold text-ink disabled:opacity-60"
+            className="flex h-14 items-center justify-center gap-2.5 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
           >
             <GoogleIcon />
             Continue with Google
@@ -91,7 +91,7 @@ export function SignInPanel() {
           <button
             type="button"
             onClick={() => setStep("email")}
-            className="flex h-[52px] items-center justify-center rounded-[18px] border-2 border-line font-bold text-ink hover:bg-mint"
+            className="flex h-[52px] items-center justify-center rounded-2xl border-2 border-line font-bold text-ink hover:bg-mint"
           >
             Sign in with email
           </button>
@@ -108,12 +108,12 @@ export function SignInPanel() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-[52px] rounded-[14px] border-2 border-line px-4 text-base outline-none focus:border-sea"
+            className="h-[52px] rounded-xl border-2 border-line px-4 text-base outline-none focus:border-sea-mark"
           />
           <button
             type="submit"
             disabled={busy}
-            className="flex h-14 items-center justify-center rounded-[18px] bg-sun text-[17px] font-extrabold text-ink disabled:opacity-60"
+            className="flex h-14 items-center justify-center rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
           >
             {busy ? "Sending…" : "Email me a sign-in link"}
           </button>
@@ -137,7 +137,7 @@ export function SignInError() {
   return (
     <p
       role="alert"
-      className="rounded-[14px] bg-coral-tint px-4 py-3 text-sm font-bold text-coral-text"
+      className="rounded-xl bg-coral-tint px-4 py-3 text-sm font-bold text-coral-text"
     >
       That sign-in link didn&apos;t work. It may have expired or been opened on another device.
       Please try again.

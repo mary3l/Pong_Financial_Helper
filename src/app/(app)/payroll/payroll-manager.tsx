@@ -3,23 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { PayStep } from "@/app/setup/pay/pay-step";
 import {
-  setDeductionTaken,
   setEmployment,
-  estimateDeduction,
   addDeduction,
   deleteDeduction,
   removeCutoffChange,
   removePayChange,
+  saveAllowance,
   saveContributionAmounts,
   saveCutoff,
   saveCutoffChange,
+  savePayThatVaries,
   savePayrollSettings,
   setContributionDay,
   updateDeduction,
 } from "@/app/payroll-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton, ConfirmSheet } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { ChevronIcon } from "@/components/icons";
 import {
@@ -37,7 +39,8 @@ import {
   weekdayOf,
   type Period,
 } from "@/lib/dates";
-import { formatPeso, parseAmount } from "@/lib/money";
+import type { Account } from "@/lib/data";
+import { formatPeso, parseAmount, roundCents } from "@/lib/money";
 import {
   DEDUCTION_KINDS,
   DEFAULT_CUTOFF_WEEKDAY,
@@ -46,6 +49,7 @@ import {
   LEAVE_TYPES,
   RATES,
   WEEKEND_MODES,
+  allowanceName,
   calculatedContributions,
   changeFor,
   changeOf,
@@ -59,13 +63,14 @@ import {
   cutoffRuleText,
   cutoffsPaidOn,
   dailyFromMonthly,
-  deductionsOn,
   dayKind,
+  defaultDeductions,
   daysFor,
   formatCutoff,
   formatMinutes,
   formatTime,
   hourlyRate,
+  isWeeklySalary,
   minutesLate,
   monthlyBase,
   nextCutoff,
@@ -74,7 +79,9 @@ import {
   payForCutoff,
   paydayAmounts,
   paydayFor,
+  paydaysIn,
   previousCutoff,
+  resolveDeductions,
   settingsFor,
   shareOf,
   upcomingTaxPayments,
@@ -84,6 +91,7 @@ import {
   type CutoffRule,
   type Deduction,
   type DeductionKind,
+  type DeductionTaken,
   type Employment,
   type DayStatus,
   type OvertimeEntry,
@@ -112,22 +120,12 @@ const STATUSES: { value: DayStatus; label: string }[] = [
 /** How you're paid, in the calculator: no "irregular", it needs paydays. */
 const PAY_KINDS: PayKind[] = ["daily", "weekly", "twice_monthly", "monthly"];
 
-const DEFAULT_SETTINGS: PayrollSettings = {
-  dailyRate: 0,
-  hoursPerDay: 8,
-  startTime: "08:00",
-  overtimeRate: 1,
-  monthlyBase: null,
-  startedOn: null,
-  paySss: true,
-  payPhilhealth: true,
-  payPagibig: true,
-  payTax: true,
-  sssAmount: null,
-  philhealthAmount: null,
-  pagibigAmount: null,
-};
+type Payday = Schedule & { accountId: string | null; amount: number | null };
 
+/**
+ * Under Estimated Pay: the days each payday pays for, what's taken from it,
+ * and how your pay is set up. Before there's any pay: the setup questions.
+ */
 export function PayrollManager({
   today,
   period,
@@ -135,6 +133,7 @@ export function PayrollManager({
   missing,
   payday,
   contributionDays,
+  accounts,
 }: {
   today: string;
   /** The cutoff on screen; with daily pay, the week. */
@@ -144,9 +143,10 @@ export function PayrollManager({
   /** Migration 0013 hasn't been run. */
   missing: boolean;
   /** Your payday. Null when pay is irregular: Your pay sets one. */
-  payday: Schedule | null;
+  payday: Payday | null;
   /** The day each contribution's bill is due, by key ("sss"): the pay it comes out of. */
   contributionDays: Record<string, number>;
+  accounts: Account[];
 }) {
   if (missing) {
     return (
@@ -157,24 +157,82 @@ export function PayrollManager({
     );
   }
 
+  if (!records) return <NoPayYet payday={payday} accounts={accounts} today={today} />;
+  const varies = Boolean(records.settings.varies);
   return (
     <div className="flex flex-col gap-6">
+      {!payday && (
+        <Notice>Pick when you get paid (Pay setup › Edit), so each cutoff has a payday.</Notice>
+      )}
+      {payday && !varies && (
+        <CutoffCard records={records} period={period} payday={payday} today={today} />
+      )}
+      {payday && (!varies || !isEmployee(records.settings.employment)) && (
+        <SelfPaidCard records={records} today={today} payday={payday} days={contributionDays} />
+      )}
       <SettingsCard records={records} period={period} today={today} payday={payday} />
-      {records && payday && (
-        <>
-          <SelfPaidCard records={records} today={today} payday={payday} days={contributionDays} />
-          <CutoffCard records={records} period={period} payday={payday} today={today} />
-        </>
-      )}
-      {records && !payday && (
-        <Notice>Pick when you get paid (Your pay › Edit), so each cutoff has a payday.</Notice>
-      )}
     </div>
   );
 }
 
+/** No pay for Pong to work out yet: the setup questions, or behind Edit when you only have a payday. */
+function NoPayYet({
+  payday,
+  accounts,
+  today,
+}: {
+  payday: Payday | null;
+  accounts: Account[];
+  today: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (!payday) {
+    return (
+      <section aria-label="Set up your pay" className="flex flex-col">
+        <PayStep today={today} accounts={accounts} onDone={() => undefined} />
+      </section>
+    );
+  }
+  return (
+    <Card title="Pay setup" aside={<EditButton onClick={() => setEditing(true)} />}>
+      <p className="text-sm text-muted">
+        <strong className="text-ink">
+          Paid {describeSchedule(payday).replace(/^Every/, "every")}
+        </strong>{" "}
+        · you type what comes in
+      </p>
+      <p className="text-sm text-muted">
+        Have a salary or a daily rate? Tap Edit and Pong works out each payday.
+      </p>
+      {editing && (
+        <FormDialog title="Pay setup" onClose={() => setEditing(false)}>
+          <PayStep
+            today={today}
+            accounts={accounts}
+            payday={payday}
+            onDone={() => setEditing(false)}
+          />
+        </FormDialog>
+      )}
+    </Card>
+  );
+}
+
+function EditButton({ onClick, children = "Edit" }: { onClick: () => void; children?: string }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onClick}
+      className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+    >
+      {children}
+    </button>
+  );
+}
+
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-[20px] bg-sun-tint p-4 text-[15px] leading-relaxed">{children}</p>;
+  return <p className="rounded-2xl bg-sun-tint p-4 text-sm leading-relaxed">{children}</p>;
 }
 
 function Card({
@@ -187,7 +245,7 @@ function Card({
   aside?: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4 sm:p-5">
+    <section className="flex flex-col gap-3 rounded-2xl bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-xl font-semibold">{title}</h2>
         {aside}
@@ -207,19 +265,19 @@ function Toggle({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex min-h-11 items-center gap-2.5 text-[15px] font-bold">
+    <label className="flex min-h-11 items-center gap-2.5 text-sm font-bold">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-5 w-5 accent-sea"
+        className="h-5 w-5 accent-sea-mark"
       />
       {children}
     </label>
   );
 }
 
-// ---------------------------------------------------------------- Your pay
+// ---------------------------------------------------------------- Pay setup
 
 function rateText(
   s: Pick<
@@ -249,99 +307,97 @@ function SettingsCard({
   today,
   payday,
 }: {
-  records: PayrollRecords | null;
+  records: PayrollRecords;
   period: Period;
   today: string;
-  payday: Schedule | null;
+  payday: Payday | null;
 }) {
   const [editing, setEditing] = useState(false);
-
-  if (records) {
-    // The pay for the cutoff on screen: a change from a later cutoff leaves this one as it was.
-    const settings = settingsFor(records, period.start);
-    const changes = records.changes ?? [];
-    return (
-      <Card
-        title="Your pay"
-        aside={
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setEditing(true)}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
-          >
-            Edit
-          </button>
-        }
-      >
-        <p className="text-[15px] text-muted">
-          {changes.length > 0 && (
-            <strong className="text-ink">{formatCutoff(period, today)} cutoff: </strong>
-          )}
-          {rateText(settings)}
-        </p>
-        <p className="text-[15px] text-muted">
-          {payday ? (
-            <>
-              <strong className="text-ink">
-                Paid {describeSchedule(payday).replace(/^Every/, "every")}
-              </strong>{" "}
-              · {coversText(cutoffRuleOf(records.settings))}
-            </>
-          ) : (
-            "No payday yet: pick when you get paid."
-          )}
-        </p>
-        <p className="text-[15px] text-muted">
+  // The pay for the cutoff on screen: a change from a later cutoff leaves this one as it was.
+  const settings = settingsFor(records, period.start);
+  const { varies, allowance, employment } = records.settings;
+  const changes = varies ? [] : (records.changes ?? []);
+  return (
+    <Card title="Pay setup" aside={<EditButton onClick={() => setEditing(true)} />}>
+      <p className="text-sm text-muted">
+        {changes.length > 0 && (
+          <strong className="text-ink">{formatCutoff(period, today)} cutoff: </strong>
+        )}
+        {varies ? "Changes each time: you type what comes in" : rateText(settings)}
+      </p>
+      <p className="text-sm text-muted">
+        {payday ? (
+          <>
+            <strong className="text-ink">
+              Paid {describeSchedule(payday).replace(/^Every/, "every")}
+            </strong>
+            {!varies && ` · ${coversText(cutoffRuleOf(records.settings))}`}
+          </>
+        ) : (
+          "No payday yet: pick when you get paid."
+        )}
+      </p>
+      {!varies && (
+        <p className="text-sm text-muted">
           {weekendText(records.settings)} · late is {formatPeso(hourlyRate(settings) / 60)} a minute
         </p>
-        <EmploymentPicker employment={records.settings.employment ?? "self"} />
-        {changes.length > 0 && (
-          <PayByCutoff records={records} changes={changes} period={period} today={today} />
-        )}
-        {editing && (
-          <FormDialog title="Your pay" onClose={() => setEditing(false)} wide>
-            <SettingsForm
-              initial={settings}
-              records={records}
-              payday={payday}
-              isNew={false}
-              period={period}
-              hasChanges={changes.length > 0}
-              today={today}
-              onClose={() => setEditing(false)}
-            />
-          </FormDialog>
-        )}
-      </Card>
-    );
-  }
-
-  // First time: nothing else is on the page until it's set up, so it stays on it.
-  return (
-    <Card title="Set up your pay">
-      <SettingsForm
-        initial={{ ...DEFAULT_SETTINGS, frequency: payday?.frequency }}
-        records={null}
-        payday={payday}
-        isNew
-        period={period}
-        hasChanges={false}
-        today={today}
-        onClose={() => undefined}
-      />
+      )}
+      {!varies && allowance ? (
+        <p className="text-sm text-muted">
+          {allowanceName(employment)} {formatPeso(allowance)} a month, on the first payday
+        </p>
+      ) : null}
+      <EmploymentPicker records={records} />
+      {changes.length > 0 && (
+        <PayByCutoff records={records} changes={changes} period={period} today={today} />
+      )}
+      {editing && (
+        <FormDialog title="Pay setup" onClose={() => setEditing(false)} wide>
+          <SettingsForm
+            initial={settings}
+            records={records}
+            payday={payday}
+            period={period}
+            hasChanges={changes.length > 0}
+            today={today}
+            onClose={() => setEditing(false)}
+          />
+        </FormDialog>
+      )}
     </Card>
   );
 }
 
 /** How you earn: what your office takes from your pay, and what you pay yourself. */
-function EmploymentPicker({ employment }: { employment: Employment }) {
+function EmploymentPicker({ records }: { records: PayrollRecords }) {
+  // Missing when setup was skipped: nothing is picked until you say.
+  const { employment } = records.settings;
+  const [asking, setAsking] = useState<Employment | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  /** Amounts you typed that this kind of job doesn't have: gone if you switch. */
+  const lost = (next: Employment) =>
+    (records.deductions ?? []).filter(
+      (d) =>
+        !d.estimated &&
+        d.kind !== undefined &&
+        d.kind !== "other" &&
+        !defaultDeductions(next).some((u) => u.kind === d.kind),
+    );
+
+  function change(next: Employment) {
+    setError(null);
+    startTransition(async () => {
+      const result = await setEmployment(next);
+      if (result.error) setError(result.error);
+    });
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       <span id="employment-label" className="text-sm font-bold">
-        How you earn
+        {employment ? "How you earn" : "How do you earn?"}
       </span>
       <div role="group" aria-labelledby="employment-label" className="flex flex-wrap gap-2">
         {EMPLOYMENTS.map((e) => (
@@ -350,11 +406,8 @@ function EmploymentPicker({ employment }: { employment: Employment }) {
             selected={employment === e.value}
             onClick={() => {
               if (pending || e.value === employment) return;
-              setError(null);
-              startTransition(async () => {
-                const result = await setEmployment(e.value);
-                if (result.error) setError(result.error);
-              });
+              if (lost(e.value).length) setAsking(e.value);
+              else change(e.value);
             }}
             className={employment === e.value ? "" : "bg-mint"}
           >
@@ -365,6 +418,21 @@ function EmploymentPicker({ employment }: { employment: Employment }) {
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
         {error}
       </p>
+      {asking && (
+        <ConfirmSheet
+          title={`Change to ${EMPLOYMENTS.find((e) => e.value === asking)!.label}?`}
+          message={`This removes the amounts you typed for ${lost(asking)
+            .map((d) => `${d.name} (${formatPeso(d.amount)})`)
+            .join(", ")}.`}
+          confirmLabel="Change and remove"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            const next = asking;
+            setAsking(null);
+            change(next);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -415,7 +483,7 @@ function PayByCutoff({
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-sm font-extrabold">Pay by cutoff</h3>
-      <ul className="flex flex-col rounded-2xl bg-mint px-3 py-1">
+      <ul className="flex flex-col rounded-xl bg-mint px-3 py-1">
         {rows.map((r) => (
           <li
             key={r.key}
@@ -426,18 +494,20 @@ function PayByCutoff({
                 {r.when}
                 {r.on && <span className="ml-1.5 text-xs text-sea">Shown below</span>}
               </span>
-              <span className="text-[13px] text-muted">{rateText(r.rate)}</span>
+              <span className="text-footnote text-muted">{rateText(r.rate)}</span>
             </span>
             {r.from && (
-              <button
-                type="button"
+              <ConfirmButton
+                title={`Remove the pay change from ${formatShortDay(r.from, today)}?`}
+                message="Those cutoffs go back to the pay before it."
+                confirmLabel="Remove pay change"
+                onConfirm={() => remove(r.from!)}
                 disabled={pending}
-                onClick={() => remove(r.from!)}
                 aria-label={`Remove the pay change from ${formatShortDay(r.from, today)}`}
-                className="h-9 rounded-full px-3 text-[13px] font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
+                className="h-11 rounded-full px-3 text-footnote font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
               >
                 Remove
-              </button>
+              </ConfirmButton>
             )}
           </li>
         ))}
@@ -449,23 +519,26 @@ function PayByCutoff({
   );
 }
 
-/** A segmented row of choices: Per day / Per month, Off / Regular day / Overtime. */
+/** A segmented row of choices: Monthly salary / Per day, Off / Regular day / Overtime. */
 function Segmented<T extends string>({
   label,
   value,
   options,
   onChange,
+  onSheet = false,
 }: {
   label: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
+  /** Straight on a sheet, which is mint already. */
+  onSheet?: boolean;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={`grid gap-1 rounded-xl bg-mint p-1`}
+      className={`grid gap-1 rounded-lg p-1 ${onSheet ? "bg-card" : "bg-mint"}`}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((o) => (
@@ -474,7 +547,11 @@ function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`h-9 rounded-lg px-2 text-sm ${value === o.value ? "bg-card font-extrabold" : "font-bold text-muted"}`}
+          className={`h-11 rounded-lg px-2 text-sm ${
+            value === o.value
+              ? `${onSheet ? "bg-ink text-mint" : "bg-card"} font-extrabold`
+              : "font-bold text-muted"
+          }`}
         >
           {o.label}
         </button>
@@ -487,24 +564,30 @@ function SettingsForm({
   initial,
   records,
   payday,
-  isNew,
   period,
   hasChanges,
   today,
   onClose,
 }: {
   initial: PayrollSettings;
-  /** Your saved days, for the paydays preview. Null the first time. */
-  records: PayrollRecords | null;
-  payday: Schedule | null;
-  isNew: boolean;
+  /** Your saved days and what's taken, for the paydays preview. */
+  records: PayrollRecords;
+  payday: Payday | null;
   /** The cutoff on screen: a new pay starts with it unless you pick another. */
   period: Period;
   hasChanges: boolean;
   today: string;
   onClose: () => void;
 }) {
-  const [rateType, setRateType] = useState<"day" | "month">(initial.monthlyPay ? "month" : "day");
+  const [rateType, setRateType] = useState<"day" | "month" | "varies">(
+    initial.varies ? "varies" : initial.monthlyPay ? "month" : "day",
+  );
+  // Pay that changes each time: about how much, from the last one you got.
+  const [guess, setGuess] = useState(payday?.amount ? String(payday.amount) : "");
+  // PERA or an allowance, for employees.
+  const employee = isEmployee(initial.employment);
+  const allowanceWord = allowanceName(initial.employment);
+  const [allowance, setAllowance] = useState(initial.allowance ? String(initial.allowance) : "");
   const [rate, setRate] = useState(
     initial.dailyRate && !initial.monthlyPay ? String(initial.dailyRate) : "",
   );
@@ -520,6 +603,8 @@ function SettingsForm({
   const [choice, setChoice] = useState(() => choiceFrom(payday, "twice_monthly"));
   const frequency: Frequency = choice.kind === "irregular" ? "twice_monthly" : choice.kind;
   const picked = scheduleFrom(choice);
+  // Pay that changes each time has nothing below to work out.
+  const computed = rateType !== "varies";
   // What each pay covers. Twice a month: the days your two cutoffs start
   // (3 and 18 is 3–17 and 18–2). Weekly: the day your week starts. Monthly:
   // the day your month starts. Daily: the day itself.
@@ -575,12 +660,34 @@ function SettingsForm({
   function save(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (rateType === "month" ? !(monthlyPay > 0) : !(dailyRate > 0)) {
-      setError(rateType === "month" ? "Enter your monthly pay." : "Enter your daily rate.");
-      return;
-    }
     if (picked.error || !picked.schedule) {
       setError(picked.error ?? "Pick when you get paid.");
+      return;
+    }
+    if (rateType === "varies") {
+      const usual = guess.trim() ? parseAmount(guess) : null;
+      if (usual !== null && !(usual > 0)) {
+        setError("Check how much you usually get, or leave it blank.");
+        return;
+      }
+      startTransition(async () => {
+        const result = await savePayThatVaries(picked.schedule!, usual);
+        if (result.error) setError(result.error);
+        else onClose();
+      });
+      return;
+    }
+    if (rateType === "month" ? !(monthlyPay > 0) : !(dailyRate > 0)) {
+      setError(rateType === "month" ? "Enter your monthly salary." : "Enter your daily rate.");
+      return;
+    }
+    if (rateType === "month" && frequency === "daily") {
+      setError("Paid every work day? Pick Per day, with your daily rate.");
+      return;
+    }
+    const extra = allowance.trim() ? parseAmount(allowance) : 0;
+    if (employee && !(extra >= 0)) {
+      setError(`Check the ${allowanceWord} amount, or leave it blank.`);
       return;
     }
     const contributionBase = base.trim() ? parseAmount(base) : null;
@@ -592,7 +699,7 @@ function SettingsForm({
       setError("Pick two different days for your cutoffs.");
       return;
     }
-    if (!isNew && !every && !from) {
+    if (!every && !from) {
       setError("Pick the day the new pay starts.");
       return;
     }
@@ -607,28 +714,58 @@ function SettingsForm({
       pagibigAmount: initial.pagibigAmount,
       // Read with your settings, saved on their own.
       cutoffChanges: undefined,
+      varies: undefined,
     };
     startTransition(async () => {
-      const result = await savePayrollSettings(input, isNew ? null : from, picked.schedule);
-      if (result.error) setError(result.error);
-      else onClose();
+      const result = await savePayrollSettings(input, from, picked.schedule);
+      if (result.error) return setError(result.error);
+      if (employee && extra !== (initial.allowance ?? 0)) {
+        const added = await saveAllowance(extra);
+        if (added.error) return setError(added.error);
+      }
+      onClose();
     });
   }
 
   return (
     <form onSubmit={save} className="flex flex-col gap-5">
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-sm font-bold">Rate</legend>
+        <legend className="mb-1 text-sm font-bold">How your pay is set</legend>
         <Segmented
-          label="Rate"
+          label="How your pay is set"
           value={rateType}
           options={[
+            { value: "month", label: "Monthly salary" },
             { value: "day", label: "Per day" },
-            { value: "month", label: "Per month" },
+            { value: "varies", label: "Changes" },
           ]}
           onChange={setRateType}
         />
-        {rateType === "day" ? (
+        {rateType === "varies" ? (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="pay-guess" className="text-sm font-bold">
+              You usually get <span className="font-semibold text-muted">(optional)</span>
+            </label>
+            <div className="relative sm:w-64">
+              <span
+                aria-hidden="true"
+                className="absolute top-1/2 left-4 -translate-y-1/2 font-bold text-muted"
+              >
+                ₱
+              </span>
+              <AmountInput
+                id="pay-guess"
+                value={guess}
+                onChange={setGuess}
+                placeholder="0.00"
+                className={`${FIELD_CLASS} w-full pl-8`}
+              />
+            </div>
+            <span className="text-xs text-muted">
+              It changes each time, so you type what came in on each payday.
+            </span>
+          </div>
+        ) : rateType === "day" ? (
           <div className="flex flex-col gap-1">
             <label htmlFor="pay-rate" className="text-sm font-bold">
               Daily rate
@@ -655,7 +792,7 @@ function SettingsForm({
         ) : (
           <div className="flex flex-col gap-1">
             <label htmlFor="pay-monthly" className="text-sm font-bold">
-              Monthly pay
+              Monthly salary
             </label>
             <div className="relative sm:w-64">
               <span
@@ -674,81 +811,111 @@ function SettingsForm({
             </div>
             <span className="text-xs text-muted">
               {dailyRate > 0
-                ? `A work day you miss takes off ${formatPeso(dailyRate)} (÷ ${RATES.workDaysPerMonth}).`
-                : `A work day you miss takes off your monthly pay ÷ ${RATES.workDaysPerMonth}.`}
+                ? `Before deductions. A work day you miss takes off ${formatPeso(dailyRate)} (÷ ${RATES.workDaysPerMonth}).`
+                : `Before deductions. A work day you miss takes off your salary ÷ ${RATES.workDaysPerMonth}.`}
             </span>
           </div>
         )}
-        <div className="grid gap-3 sm:grid-cols-3">
+        {computed && employee && (
           <div className="flex flex-col gap-1">
-            <label htmlFor="pay-hours" className="text-sm font-bold">
-              Hours per day
+            <label htmlFor="pay-allowance" className="text-sm font-bold">
+              {allowanceWord} each month{" "}
+              <span className="font-semibold text-muted">(optional)</span>
             </label>
-            <input
-              id="pay-hours"
-              type="number"
-              inputMode="decimal"
-              min={1}
-              max={24}
-              step={0.5}
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              className={FIELD_CLASS}
-            />
+            <div className="relative sm:w-64">
+              <span
+                aria-hidden="true"
+                className="absolute top-1/2 left-4 -translate-y-1/2 font-bold text-muted"
+              >
+                ₱
+              </span>
+              <AmountInput
+                id="pay-allowance"
+                value={allowance}
+                onChange={setAllowance}
+                placeholder="0.00"
+                className={`${FIELD_CLASS} w-full pl-8`}
+              />
+            </div>
+            <span className="text-xs text-muted">Added to the month&apos;s first payday.</span>
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="pay-start" className="text-sm font-bold">
-              Work starts at
-            </label>
-            <input
-              id="pay-start"
-              type="time"
-              value={start}
-              required
-              onChange={(e) => setStart(e.target.value)}
-              className={FIELD_CLASS}
-            />
+        )}
+        {computed && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="pay-hours" className="text-sm font-bold">
+                Hours per day
+              </label>
+              <input
+                id="pay-hours"
+                type="number"
+                inputMode="decimal"
+                min={1}
+                max={24}
+                step={0.5}
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                className={FIELD_CLASS}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="pay-start" className="text-sm font-bold">
+                Work starts at
+              </label>
+              <input
+                id="pay-start"
+                type="time"
+                value={start}
+                required
+                onChange={(e) => setStart(e.target.value)}
+                className={FIELD_CLASS}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="pay-ot" className="text-sm font-bold">
+                Overtime rate
+              </label>
+              <select
+                id="pay-ot"
+                value={otRate}
+                onChange={(e) => setOtRate(e.target.value)}
+                className={FIELD_CLASS}
+              >
+                <option value="1">1× (your hourly rate)</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.3">1.3×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="pay-ot" className="text-sm font-bold">
-              Overtime rate
-            </label>
-            <select
-              id="pay-ot"
-              value={otRate}
-              onChange={(e) => setOtRate(e.target.value)}
-              className={FIELD_CLASS}
-            >
-              <option value="1">1× (your hourly rate)</option>
-              <option value="1.25">1.25×</option>
-              <option value="1.3">1.3×</option>
-              <option value="1.5">1.5×</option>
-              <option value="2">2×</option>
-            </select>
-          </div>
-        </div>
-        <span className="text-xs text-muted">Every minute after work starts is deducted.</span>
+        )}
+        {computed && (
+          <span className="text-xs text-muted">Every minute after work starts is deducted.</span>
+        )}
       </fieldset>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-bold">Work days</legend>
-        <p className="text-sm text-muted">Monday to Friday are regular days.</p>
-        {(
-          [
-            ["Saturdays", saturday, setSaturday],
-            ["Sundays", sunday, setSunday],
-          ] as const
-        ).map(([name, value, set]) => (
-          <div key={name} className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
-            <span className="text-sm font-bold">{name}</span>
-            <Segmented label={name} value={value} options={WEEKEND_MODES} onChange={set} />
-          </div>
-        ))}
-        <span className="text-xs text-muted">
-          Regular day: a day&apos;s pay, and late counts. Overtime: only the hours you work, at your
-          overtime rate.
-        </span>
-      </fieldset>
+      {computed && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-bold">Work days</legend>
+          <p className="text-sm text-muted">Monday to Friday are regular days.</p>
+          {(
+            [
+              ["Saturdays", saturday, setSaturday],
+              ["Sundays", sunday, setSunday],
+            ] as const
+          ).map(([name, value, set]) => (
+            <div key={name} className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
+              <span className="text-sm font-bold">{name}</span>
+              <Segmented label={name} value={value} options={WEEKEND_MODES} onChange={set} />
+            </div>
+          ))}
+          <span className="text-xs text-muted">
+            Regular day: a day&apos;s pay, and late counts. Overtime: only the hours you work, at
+            your overtime rate.
+          </span>
+        </fieldset>
+      )}
 
       <fieldset className="flex flex-col gap-3">
         <legend id="pay-when" className="mb-1 text-sm font-bold">
@@ -762,7 +929,7 @@ function SettingsForm({
           labelledBy="pay-when"
         />
 
-        {frequency === "twice_monthly" && (
+        {computed && frequency === "twice_monthly" && (
           <div className="flex flex-col gap-1">
             <span id="cutoff-starts" className="text-sm font-bold">
               Cutoffs start on the
@@ -799,7 +966,7 @@ function SettingsForm({
             </span>
           </div>
         )}
-        {(frequency === "weekly" || frequency === "monthly") && (
+        {computed && (frequency === "weekly" || frequency === "monthly") && (
           <div className="flex flex-col gap-1">
             <label htmlFor="cutoff-start" className="text-sm font-bold">
               {frequency === "weekly" ? "Your work week starts on" : "Your cutoff starts on the"}
@@ -835,125 +1002,142 @@ function SettingsForm({
           </div>
         )}
 
-        <NextPaydays
-          settings={formSettings}
-          records={records}
-          schedule={picked.schedule}
-          today={today}
-        />
+        {computed && (
+          <NextPaydays
+            settings={{
+              ...formSettings,
+              varies: undefined,
+              allowance:
+                employee && parseAmount(allowance) > 0 ? parseAmount(allowance) : undefined,
+            }}
+            records={records}
+            schedule={picked.schedule}
+            today={today}
+          />
+        )}
       </fieldset>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="pay-started" className="text-sm font-bold">
-            Started working on <span className="font-semibold text-muted">(optional)</span>
-          </label>
-          <input
-            id="pay-started"
-            type="date"
-            value={startedOn}
-            onChange={(e) => setStartedOn(e.target.value)}
-            className={FIELD_CLASS}
-          />
-          <span className="text-xs text-muted">
-            If it was this year, tax only counts pay from then.
-          </span>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="pay-base" className="text-sm font-bold">
-            Monthly pay for contributions{" "}
-            <span className="font-semibold text-muted">(optional)</span>
-          </label>
-          <div className="relative">
-            <span
-              aria-hidden="true"
-              className="absolute top-1/2 left-4 -translate-y-1/2 font-bold text-muted"
-            >
-              ₱
-            </span>
-            <AmountInput
-              id="pay-base"
-              value={base}
-              onChange={setBase}
-              placeholder={estimatedBase ? estimatedBase.toFixed(2) : "0.00"}
-              className={`${FIELD_CLASS} w-full pl-8`}
-            />
-          </div>
-          <span className="text-xs text-muted">
-            {rateType === "month"
-              ? "Blank: your monthly pay."
-              : `Blank: daily rate × ${RATES.workDaysPerMonth} days.`}
-          </span>
-        </div>
-      </div>
-
-      {!isNew && (
-        <div className="flex flex-col gap-1">
-          <span id="pay-from-label" className="text-sm font-bold">
-            Use this pay for
-          </span>
-          <div role="group" aria-labelledby="pay-from-label" className="flex flex-wrap gap-2">
-            <ChoiceChip selected={!every} onClick={() => setEvery(false)}>
-              From a date on
-            </ChoiceChip>
-            <ChoiceChip selected={every} onClick={() => setEvery(true)}>
-              Every cutoff
-            </ChoiceChip>
-          </div>
-          {!every && (
-            <>
-              <label htmlFor="pay-from" className="sr-only">
-                The pay starts on
+      {computed && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="pay-started" className="text-sm font-bold">
+                Started working on <span className="font-semibold text-muted">(optional)</span>
               </label>
               <input
-                id="pay-from"
+                id="pay-started"
                 type="date"
-                value={fromDate}
-                required
-                onChange={(e) => setFromDate(e.target.value)}
-                className={`${FIELD_CLASS} mt-1 sm:w-64`}
+                value={startedOn}
+                onChange={(e) => setStartedOn(e.target.value)}
+                className={FIELD_CLASS}
               />
+              <span className="text-xs text-muted">
+                If it was this year, tax only counts pay from then.
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="pay-base" className="text-sm font-bold">
+                Monthly pay for contributions{" "}
+                <span className="font-semibold text-muted">(optional)</span>
+              </label>
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1/2 left-4 -translate-y-1/2 font-bold text-muted"
+                >
+                  ₱
+                </span>
+                <AmountInput
+                  id="pay-base"
+                  value={base}
+                  onChange={setBase}
+                  placeholder={estimatedBase ? estimatedBase.toFixed(2) : "0.00"}
+                  className={`${FIELD_CLASS} w-full pl-8`}
+                />
+              </div>
+              <span className="text-xs text-muted">
+                {rateType === "month"
+                  ? "Blank: your monthly salary."
+                  : `Blank: daily rate × ${RATES.workDaysPerMonth} days.`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span id="pay-from-label" className="text-sm font-bold">
+              Use this pay for
+            </span>
+            <div role="group" aria-labelledby="pay-from-label" className="flex flex-wrap gap-2">
+              <ChoiceChip selected={!every} onClick={() => setEvery(false)}>
+                From a date on
+              </ChoiceChip>
+              <ChoiceChip selected={every} onClick={() => setEvery(true)}>
+                Every cutoff
+              </ChoiceChip>
+            </div>
+            {!every && (
+              <>
+                <label htmlFor="pay-from" className="sr-only">
+                  The pay starts on
+                </label>
+                <input
+                  id="pay-from"
+                  type="date"
+                  value={fromDate}
+                  required
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className={`${FIELD_CLASS} mt-1 sm:w-64`}
+                />
+              </>
+            )}
+            <span className="text-xs text-muted">
+              {from
+                ? `Starts with the ${formatCutoff(cutoffContaining(from, rule), today)} cutoff${from === cutoffContaining(today, rule).start ? " (this one)" : ""}. Cutoffs before ${formatShortDay(from, today)} keep their pay, so their paydays and tax stay the same. Your paydays, weekends and contributions change for every cutoff.`
+                : !every
+                  ? "Pick the day the new pay starts."
+                  : hasChanges
+                    ? "Replaces your pay by cutoff: every cutoff, past ones too, uses this rate."
+                    : "Every cutoff, past ones too, uses this rate. Got a raise? Pick the cutoff it starts with."}
+            </span>
+          </div>
+
+          {/* Employees' offices take theirs: nothing to pay yourself. */}
+          {!employee && (
+            <>
+              <fieldset className="flex flex-col gap-0.5">
+                <legend className="mb-1 text-sm font-bold">Contributions you pay yourself</legend>
+                <Toggle
+                  checked={pays.paySss}
+                  onChange={(v) => setPays((p) => ({ ...p, paySss: v }))}
+                >
+                  SSS (self-employed, 15%)
+                </Toggle>
+                <Toggle
+                  checked={pays.payPhilhealth}
+                  onChange={(v) => setPays((p) => ({ ...p, payPhilhealth: v }))}
+                >
+                  PhilHealth (5%)
+                </Toggle>
+                <Toggle
+                  checked={pays.payPagibig}
+                  onChange={(v) => setPays((p) => ({ ...p, payPagibig: v }))}
+                >
+                  Pag-IBIG
+                </Toggle>
+              </fieldset>
+              <fieldset className="flex flex-col gap-0.5">
+                <legend className="mb-1 text-sm font-bold">Tax</legend>
+                <Toggle
+                  checked={pays.payTax}
+                  onChange={(v) => setPays((p) => ({ ...p, payTax: v }))}
+                >
+                  Income tax, 8% option
+                </Toggle>
+              </fieldset>
             </>
           )}
-          <span className="text-xs text-muted">
-            {from
-              ? `Starts with the ${formatCutoff(cutoffContaining(from, rule), today)} cutoff${from === cutoffContaining(today, rule).start ? " (this one)" : ""}. Cutoffs before ${formatShortDay(from, today)} keep their pay, so their paydays and tax stay the same. Your paydays, weekends and contributions change for every cutoff.`
-              : !every
-                ? "Pick the day the new pay starts."
-                : hasChanges
-                  ? "Replaces your pay by cutoff: every cutoff, past ones too, uses this rate."
-                  : "Every cutoff, past ones too, uses this rate. Got a raise? Pick the cutoff it starts with."}
-          </span>
-        </div>
+        </>
       )}
-
-      <fieldset className="flex flex-col gap-0.5">
-        <legend className="mb-1 text-sm font-bold">Contributions you pay yourself</legend>
-        <Toggle checked={pays.paySss} onChange={(v) => setPays((p) => ({ ...p, paySss: v }))}>
-          SSS (self-employed, 15%)
-        </Toggle>
-        <Toggle
-          checked={pays.payPhilhealth}
-          onChange={(v) => setPays((p) => ({ ...p, payPhilhealth: v }))}
-        >
-          PhilHealth (5%)
-        </Toggle>
-        <Toggle
-          checked={pays.payPagibig}
-          onChange={(v) => setPays((p) => ({ ...p, payPagibig: v }))}
-        >
-          Pag-IBIG
-        </Toggle>
-      </fieldset>
-      <p className="-mt-1 text-xs text-muted">
-        Ones your office takes from your pay, like GSIS: add them under Contributions.
-      </p>
-      <fieldset className="flex flex-col gap-0.5">
-        <legend className="mb-1 text-sm font-bold">Tax</legend>
-        <Toggle checked={pays.payTax} onChange={(v) => setPays((p) => ({ ...p, payTax: v }))}>
-          Income tax, 8% option
-        </Toggle>
-      </fieldset>
 
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
         {error}
@@ -962,25 +1146,16 @@ function SettingsForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
-          {pending ? "Saving…" : isNew ? "Calculate my pay" : "Update pay settings"}
+          {pending ? "Saving…" : "Save"}
         </button>
-        {!isNew && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-          >
-            Cancel
-          </button>
-        )}
       </div>
     </form>
   );
 }
 
-/** Your next three paydays with the form as it is: what each pays for, and how much. */
+/** Your next three paydays with the form as it is: what each pays for, and what lands. */
 function NextPaydays({
   settings,
   records,
@@ -988,29 +1163,35 @@ function NextPaydays({
   today,
 }: {
   settings: PayrollSettings;
-  records: PayrollRecords | null;
+  records: PayrollRecords;
   schedule: Schedule | null;
   today: string;
 }) {
   if (!schedule || !(settings.dailyRate > 0)) return null;
-  const rule = cutoffRuleOf({ ...settings, cutoffChanges: records?.settings.cutoffChanges });
-  // This pay for every cutoff: a preview, not your pay by cutoff.
+  const rule = cutoffRuleOf({ ...settings, cutoffChanges: records.settings.cutoffChanges });
+  const withChanges = { ...settings, cutoffChanges: records.settings.cutoffChanges };
+  // This pay for every cutoff: a preview, not your pay by cutoff. Estimates follow it.
   const preview: PayrollRecords = {
-    settings: { ...settings, cutoffChanges: records?.settings.cutoffChanges },
-    days: records?.days ?? [],
-    overtime: records?.overtime ?? [],
+    settings: withChanges,
+    days: records.days,
+    overtime: records.overtime,
+    deductions: resolveDeductions(
+      withChanges,
+      (records.deductions ?? []).map((d) => ({ ...d, amount: d.estimated ? null : d.amount })),
+    ),
+    salaryLoans: records.salaryLoans,
   };
+  const amounts = paydayAmounts(preview, schedule, today, addDays(today, MAX_GAP_DAYS + 1), today);
   const dates = occurrences(schedule, today, addDays(today, MAX_GAP_DAYS + 1)).slice(0, 3);
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-sm font-extrabold">Your next paydays</h3>
-      <ul className="flex flex-col rounded-2xl bg-mint px-3 py-1 text-sm">
+      <ul className="flex flex-col rounded-xl bg-mint px-3 py-1 text-sm">
         {dates.map((date) => {
           const cutoffs = cutoffsPaidOn(date, schedule, rule);
           const pays = cutoffs.map((c) => payForCutoff(preview, c, today));
           const covers = { start: cutoffs[0].start, end: cutoffs.at(-1)!.end };
           const worked = pays.reduce((s, p) => s + p.workedDays, 0);
-          const total = pays.reduce((s, p) => s + p.total, 0);
           return (
             <li
               key={date}
@@ -1026,13 +1207,13 @@ function NextPaydays({
                   · {worked} {worked === 1 ? "day" : "days"}
                 </span>
               </span>
-              <span className="font-bold">{formatPeso(total)}</span>
+              <span className="font-bold">{formatPeso(amounts[date]?.amount ?? 0)}</span>
             </li>
           );
         })}
       </ul>
       <span className="text-xs text-muted">
-        Days you haven&apos;t marked count as your usual work days.
+        After what&apos;s taken. Days you haven&apos;t marked count as your usual work days.
       </span>
     </div>
   );
@@ -1090,9 +1271,52 @@ function CutoffCard({
   const [pending, startTransition] = useTransition();
 
   const pay = cutoffPay(settings, days, overtime, daily ? null : shareOf(rule));
+  const unpaidLeave = pay.sickDays + pay.personalDays - pay.paidLeaveDays;
+  // The payday (paid by the day: this week's) with the days as they are on screen.
+  const onScreen: PayrollRecords = {
+    ...records,
+    days: [...records.days.filter((d) => d.date < period.start || d.date > period.end), ...days],
+    overtime: [
+      ...records.overtime.filter((o) => o.date < period.start || o.date > period.end),
+      ...overtime,
+    ],
+  };
+  const payDate = daily
+    ? period.start
+    : (occurrences(payday, period.start, addDays(period.end, MAX_GAP_DAYS)).find((d) =>
+        cutoffsPaidOn(d, payday, rule).some((c) => c.start === period.start),
+      ) ?? paydayFor(period, payday));
+  const landing = Object.values(
+    paydayAmounts(onScreen, payday, payDate, addDays(daily ? period.end : payDate, 1), today),
+  );
+  const typed = landing.some((p) => p.edited);
+  const taken = roundCents(
+    landing.flatMap((p) => p.deductions ?? []).reduce((sum, d) => sum + d.amount, 0),
+  );
+  const allowance = landing.reduce((sum, p) => sum + (p.allowance?.amount ?? 0), 0);
+  const weekly = isWeeklySalary(records, period.start);
+  const paydaysInMonth = paydaysIn(payDate.slice(0, 7), payday).length;
+  // Before this cutoff's absences, lates and overtime.
+  const base = roundCents(
+    weekly && landing[0]
+      ? (landing[0].gross ?? landing[0].amount) +
+          pay.missedDeduction +
+          pay.lateDeduction -
+          pay.overtimePay -
+          pay.extraDays * settings.dailyRate
+      : pay.basePay - pay.extraDays * settings.dailyRate,
+  );
   const paidOn = daily ? null : paydayFor(period, payday, rule);
   // Only every other Friday pays: that payday covers this week and others.
   const paidWith = paidOn ? cutoffsPaidOn(paydayFor(period, payday), payday, rule).length - 1 : 0;
+  // One of the cutoffs a payday covers: its own pay, before what comes off the payday.
+  const partOnly = paidWith > 0 && !weekly && !typed;
+  const net =
+    partOnly || (daily && !landing.length)
+      ? pay.total
+      : daily
+        ? Math.max(0, roundCents(pay.total - taken + allowance))
+        : (landing[0]?.amount ?? pay.total);
   const changed = daily ? null : changeOf(period, rule);
   const editingDay = open ? days.find((d) => d.date === open.date) : undefined;
 
@@ -1105,6 +1329,7 @@ function CutoffCard({
     update(date, {
       status,
       leaveType: status === "leave" ? "sick" : null,
+      paid: false,
       note: null,
       timeIn: null,
     });
@@ -1136,7 +1361,7 @@ function CutoffCard({
     setOpen({ date, days, overtime });
   }
 
-  /** ✕ or Cancel: the day goes back to how it was when you tapped it. */
+  /** Cancel: the day goes back to how it was when you tapped it. */
   function cancelDay() {
     if (open) {
       setDays(open.days);
@@ -1159,21 +1384,22 @@ function CutoffCard({
         return;
       }
       onSaved?.();
-      if (daily) setNotice(`Saved. This week's pay is ${formatPeso(pay.total)}.`);
-      else if (paidWith > 0)
+      if (daily) setNotice(`Saved. This week's pay is ${formatPeso(net)}.`);
+      else if (typed) setNotice("Saved. This payday keeps the amount you typed.");
+      else if (partOnly)
         setNotice(
           `Saved. ${formatPeso(pay.total)} of your ${formatShortDay(paidOn!, today)} payday is from this cutoff.`,
         );
       else
         setNotice(
-          `Saved. Your ${formatShortDay(paidOn!, today)} payday is now ${formatPeso(pay.total)}.`,
+          `Saved. Your ${formatShortDay(paidOn!, today)} payday is now ${formatPeso(net)}.`,
         );
     });
   }
 
   return (
     <Card
-      title={daily ? "This week" : "Cutoff"}
+      title="Your days"
       aside={
         <nav aria-label={daily ? "Weeks" : "Cutoffs"} className="flex items-center gap-1">
           <Link
@@ -1181,11 +1407,11 @@ function CutoffCard({
             replace
             scroll={false}
             aria-label={daily ? "Previous week" : "Previous cutoff"}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-mint"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-mint"
           >
             <ChevronIcon direction="left" size={20} />
           </Link>
-          <span className="min-w-28 text-center text-[15px] font-extrabold">
+          <span className="min-w-28 text-center text-sm font-extrabold">
             {formatCutoff(period, today)}
           </span>
           <Link
@@ -1193,7 +1419,7 @@ function CutoffCard({
             replace
             scroll={false}
             aria-label={daily ? "Next week" : "Next cutoff"}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-mint"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-mint"
           >
             <ChevronIcon direction="right" size={20} />
           </Link>
@@ -1223,15 +1449,15 @@ function CutoffCard({
             type="button"
             aria-haspopup="dialog"
             onClick={() => setChanging(true)}
-            className="h-9 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="-ml-3 h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             Change this cutoff&apos;s dates
           </button>
         )}
       </div>
       <p className="text-sm text-muted">
-        {saved ? "Saved." : "Not saved yet: your usual work days count as worked until you save."}{" "}
-        Tap a day to mark leave or a day off, add your time in if you were late, or add overtime.
+        {saved ? "" : "Your usual work days count as worked. "}
+        Tap a day if you were absent, late, on leave, or worked overtime.
       </p>
       {changing && (
         <FormDialog title="Change this cutoff" onClose={() => setChanging(false)}>
@@ -1276,83 +1502,82 @@ function CutoffCard({
                 type="button"
                 onClick={() => save(() => setOpen(null))}
                 disabled={pending}
-                className="h-12 flex-1 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60 sm:flex-none"
+                className="min-h-14 flex-1 rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={cancelDay}
-                className="h-12 rounded-[14px] px-5 font-extrabold text-ink hover:bg-card"
-              >
-                Cancel
               </button>
             </div>
           </div>
         </FormDialog>
       )}
 
-      <dl className="flex flex-col gap-1.5 rounded-2xl bg-mint p-4 text-[15px]">
-        {pay.share !== null ? (
+      <dl className="flex flex-col gap-1.5 rounded-xl bg-mint p-4 text-sm">
+        {typed ? (
+          <Line label="The amount you typed for this payday" value={formatPeso(net)} />
+        ) : pay.share !== null ? (
+          <Line
+            label={weekly ? `Salary ÷ ${paydaysInMonth} paydays` : shareLabel(pay.share)}
+            value={formatPeso(base)}
+          />
+        ) : (
+          <Line
+            label={`${pay.workedDays + pay.paidLeaveDays} days × ${formatPeso(settings.dailyRate)}`}
+            value={formatPeso(pay.basePay)}
+          />
+        )}
+        {!typed && (
           <>
-            <Line
-              label={shareLabel(pay.share)}
-              value={formatPeso(pay.basePay - pay.extraDays * settings.dailyRate)}
-            />
             {pay.extraDays > 0 && (
               <Line
-                label={`${pay.extraDays} usual day${pay.extraDays === 1 ? "" : "s"} off worked × ${formatPeso(settings.dailyRate)}`}
-                value={`+${formatPeso(pay.extraDays * settings.dailyRate)}`}
+                label={`+ ${pay.extraDays} usual day${pay.extraDays === 1 ? "" : "s"} off worked`}
+                value={formatPeso(roundCents(pay.extraDays * settings.dailyRate))}
               />
             )}
             {pay.missedDays > 0 && (
               <Line
-                label={`${pay.missedDays} work day${pay.missedDays === 1 ? "" : "s"} missed, no pay`}
-                value={`−${formatPeso(pay.missedDeduction)}`}
+                label={`− ${pay.missedDays} day${pay.missedDays === 1 ? "" : "s"} absent`}
+                value={formatPeso(pay.missedDeduction)}
                 coral
               />
             )}
+            {pay.share === null && unpaidLeave > 0 && (
+              <Line
+                label={`${unpaidLeave} day${unpaidLeave === 1 ? "" : "s"} leave, unpaid`}
+                value="₱0"
+                muted
+              />
+            )}
+            {pay.lateMinutes > 0 && (
+              <Line
+                label={`− Late, ${formatMinutes(pay.lateMinutes)}`}
+                value={formatPeso(pay.lateDeduction)}
+                coral
+              />
+            )}
+            {pay.overtimeMinutes > 0 && (
+              <Line
+                label={`+ Overtime, ${formatMinutes(pay.overtimeMinutes)}${settings.overtimeRate === 1 ? "" : ` × ${settings.overtimeRate}`}`}
+                value={formatPeso(pay.overtimePay)}
+              />
+            )}
+            {taken > 0 && !partOnly && (
+              <Line label="− Taken from your pay" value={formatPeso(taken)} />
+            )}
+            {allowance > 0 && !partOnly && (
+              <Line
+                label={`+ ${allowanceName(settings.employment)}`}
+                value={formatPeso(allowance)}
+              />
+            )}
           </>
-        ) : (
-          <Line
-            label={`${pay.workedDays} days × ${formatPeso(settings.dailyRate)}`}
-            value={formatPeso(pay.basePay)}
-          />
-        )}
-        {pay.share === null && (pay.sickDays > 0 || pay.personalDays > 0) && (
-          <Line
-            label={
-              [
-                pay.sickDays && `${pay.sickDays} sick`,
-                pay.personalDays && `${pay.personalDays} personal`,
-              ]
-                .filter(Boolean)
-                .join(", ") + " leave (unpaid)"
-            }
-            value="₱0.00"
-            muted
-          />
-        )}
-        {pay.lateMinutes > 0 && (
-          <Line
-            label={`Late, ${formatMinutes(pay.lateMinutes)}`}
-            value={`−${formatPeso(pay.lateDeduction)}`}
-            coral
-          />
-        )}
-        {pay.overtimeMinutes > 0 && (
-          <Line
-            label={`Overtime, ${formatMinutes(pay.overtimeMinutes)} × ${settings.overtimeRate}`}
-            value={`+${formatPeso(pay.overtimePay)}`}
-          />
         )}
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t-2 border-line pt-2">
           <dt className="font-extrabold">
-            {daily
-              ? "This week"
-              : `${paidWith > 0 ? "This cutoff" : "Payday"}, ${formatShortDay(paidOn!, today)}`}
+            {partOnly
+              ? "This cutoff"
+              : `= Net pay, ${daily ? "this week" : formatShortDay(paidOn!, today)}`}
           </dt>
-          <dd className="font-display text-2xl font-semibold text-sea">{formatPeso(pay.total)}</dd>
+          <dd className="font-display text-2xl font-semibold text-sea">{formatPeso(net)}</dd>
         </div>
       </dl>
 
@@ -1362,14 +1587,16 @@ function CutoffCard({
       <p role="status" className="text-sm font-bold text-sea-dark empty:hidden">
         {notice}
       </p>
-      <button
-        type="button"
-        onClick={() => save()}
-        disabled={pending}
-        className="h-12 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60 sm:self-start"
-      >
-        {pending ? "Updating…" : daily ? "Save this week" : "Update my payday"}
-      </button>
+      {!saved && (
+        <button
+          type="button"
+          onClick={() => save()}
+          disabled={pending}
+          className="h-12 rounded-xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60 sm:self-start"
+        >
+          {pending ? "Saving…" : "My days are right"}
+        </button>
+      )}
     </Card>
   );
 }
@@ -1448,27 +1675,27 @@ function CutoffCalendar({
                 aria-haspopup="dialog"
                 aria-label={`${formatLongDay(day.date)}${day.date === today ? " (today)" : ""}: ${details}`}
                 onClick={() => onOpen(day.date)}
-                className={`flex h-full min-h-14 w-full flex-col items-start gap-0.5 rounded-xl p-1.5 text-left hover:ring-2 hover:ring-sea/40 sm:min-h-20 sm:p-2 ${tone} ${
-                  day.date === today ? "ring-2 ring-sea" : ""
+                className={`flex h-full min-h-14 w-full flex-col items-start gap-0.5 rounded-lg p-1.5 text-left hover:ring-2 hover:ring-sea-mark/40 sm:min-h-20 sm:p-2 ${tone} ${
+                  day.date === today ? "ring-2 ring-sea-mark" : ""
                 }`}
               >
-                <span className="flex items-baseline gap-1 leading-none">
-                  <span className="text-sm font-extrabold sm:text-[15px]">{dayNumber}</span>
+                <span className="flex flex-wrap items-baseline gap-1 leading-none">
+                  <span className="text-sm font-extrabold sm:text-sm">{dayNumber}</span>
                   {(i === 0 || dayNumber === 1) && (
-                    <span className="text-[10px] font-extrabold uppercase text-muted">
+                    <span className="text-2xs font-extrabold uppercase text-muted">
                       {MONTH.format(new Date(day.date))}
                     </span>
                   )}
                 </span>
                 <span className="hidden text-xs font-bold sm:block">{label}</span>
                 {late > 0 && (
-                  <span className="text-[11px] font-extrabold leading-tight text-coral-text">
+                  <span className="text-2xs font-extrabold leading-tight text-coral-text">
                     <span className="sm:hidden">Late</span>
                     <span className="hidden sm:inline">{formatMinutes(late)} late</span>
                   </span>
                 )}
                 {extra > 0 && (
-                  <span className="text-[11px] font-extrabold leading-tight text-sea-dark">
+                  <span className="text-2xs font-extrabold leading-tight text-sea-dark">
                     +<span className="sm:hidden">OT</span>
                     <span className="hidden sm:inline">{formatMinutes(extra)} OT</span>
                   </span>
@@ -1495,7 +1722,7 @@ function CutoffCalendar({
           Off
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded ring-2 ring-sea" />
+          <span className="h-3 w-3 rounded ring-2 ring-sea-mark" />
           Today
         </span>
       </div>
@@ -1532,7 +1759,7 @@ function DayEditor({
   const late = day.status === "worked" && !overtimeDay ? minutesLate(day.timeIn, settings) : 0;
   const perMinute = hourlyRate(settings) / 60;
   const segment = (selected: boolean, tone: string) =>
-    `h-11 rounded-lg px-2.5 text-[15px] ${selected ? `${tone} font-extrabold` : "font-bold text-muted hover:text-ink"}`;
+    `h-11 rounded-lg px-2.5 text-sm ${selected ? `${tone} font-extrabold` : "font-bold text-muted hover:text-ink"}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -1547,7 +1774,7 @@ function DayEditor({
         <div
           role="group"
           aria-label="Off or overtime"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-card p-1"
         >
           {[false, true].map((on) => (
             <button
@@ -1568,7 +1795,7 @@ function DayEditor({
         <div
           role="group"
           aria-label="Worked, leave or off"
-          className="grid grid-cols-3 gap-1 rounded-xl bg-card p-1"
+          className="grid grid-cols-3 gap-1 rounded-lg bg-card p-1"
         >
           {STATUSES.map((s) => (
             <button
@@ -1602,7 +1829,7 @@ function DayEditor({
               type="time"
               value={day.timeIn ?? ""}
               onChange={(e) => onChange({ timeIn: e.target.value || null })}
-              className="h-12 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+              className="h-12 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
             />
             {late > 0 ? (
               <span className="text-sm font-bold text-coral-text">
@@ -1627,7 +1854,7 @@ function DayEditor({
                 type="button"
                 aria-pressed={day.leaveType === t.value}
                 onClick={() => onChange({ leaveType: t.value })}
-                className={`h-10 shrink-0 rounded-full px-3.5 text-sm font-extrabold ${
+                className={`h-11 shrink-0 rounded-full px-3.5 text-sm font-extrabold ${
                   day.leaveType === t.value
                     ? "bg-ink text-mint"
                     : "bg-card text-ink hover:bg-sea-tint"
@@ -1637,13 +1864,23 @@ function DayEditor({
               </button>
             ))}
           </div>
+          <Segmented
+            label="Is this leave paid?"
+            value={day.paid ? "paid" : "unpaid"}
+            options={[
+              { value: "paid", label: "Paid leave" },
+              { value: "unpaid", label: "Not paid" },
+            ]}
+            onChange={(v) => onChange({ paid: v === "paid" })}
+            onSheet
+          />
           <input
             aria-label="Reason for leave"
             value={day.note ?? ""}
             maxLength={100}
             onChange={(e) => onChange({ note: e.target.value || null })}
             placeholder="Reason (optional)"
-            className="h-12 min-w-0 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+            className="h-12 min-w-0 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
           />
         </div>
       )}
@@ -1659,7 +1896,7 @@ function DayEditor({
                 value={o.start}
                 required
                 onChange={(e) => onChangeOvertime(o.key, { start: e.target.value })}
-                className="h-12 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+                className="h-12 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
               />
               <span aria-hidden="true" className="text-muted">
                 to
@@ -1670,12 +1907,12 @@ function DayEditor({
                 value={o.end}
                 required
                 onChange={(e) => onChangeOvertime(o.key, { end: e.target.value })}
-                className="h-12 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+                className="h-12 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
               />
               <button
                 type="button"
                 onClick={() => onRemoveOvertime(o.key)}
-                className="h-10 rounded-full px-2.5 text-sm font-extrabold text-coral-text hover:bg-coral-tint"
+                className="h-11 rounded-full px-2.5 text-sm font-extrabold text-coral-text hover:bg-coral-tint"
               >
                 Remove
               </button>
@@ -1767,7 +2004,7 @@ function CutoffChangeForm({
       }}
       className="flex flex-col gap-4"
     >
-      <p className="text-[15px]">
+      <p className="text-sm">
         Usually {formatCutoff(usual, today)}, paid {formatShortDay(usualPayday, today)}.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -1832,7 +2069,7 @@ function CutoffChangeForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Save for this cutoff"}
         </button>
@@ -1841,18 +2078,11 @@ function CutoffChangeForm({
             type="button"
             disabled={pending}
             onClick={() => run(() => removeCutoffChange(usual.start), usual.start)}
-            className="h-11 rounded-[14px] px-4 font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
+            className="h-11 rounded-xl px-4 font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
           >
             Back to usual
           </button>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
       </div>
     </form>
   );
@@ -1911,30 +2141,38 @@ function SelfPaidCard({
   // This month's salary loan payments, or the next month that has any.
   const loanMonth = loans.map((l) => l.month).sort()[0];
   const loansNow = loans.filter((l) => l.month === loanMonth);
-  // The next payday they come off, with its gross and what's left.
-  const next = useMemo(() => {
-    if (!taken.length && !loans.length) return null;
-    const date = occurrences(payday, today, addDays(today, 62)).find(
-      (d) => deductionsOn(d, payday, taken, loans).length > 0,
-    );
-    if (!date) return null;
-    return { date, ...paydayAmounts(records, payday, date, addDays(date, 1), today)[date] };
-  }, [records, payday, today, taken, loans]);
-
+  // Nobody takes anything from the self-employed, unless they added one.
+  const showTaken = settings.employment !== "self" || taken.length > 0 || loansNow.length > 0;
+  const addTaken = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label="Add a contribution taken from your pay"
+      onClick={() => setDeduction(null)}
+      className="flex h-11 items-center gap-1 rounded-full bg-mint px-3 text-sm font-extrabold text-ink hover:bg-sea-tint"
+    >
+      <span aria-hidden="true" className="text-lg leading-none">
+        +
+      </span>
+      Add
+    </button>
+  );
   return (
     <Card
-      title="Contributions"
+      title={employee ? "Taken from your pay" : "Contributions"}
       aside={
-        monthly.length > 0 && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setEditing(true)}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
-          >
-            Edit amounts
-          </button>
-        )
+        employee
+          ? addTaken
+          : monthly.length > 0 && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setEditing(true)}
+                className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+              >
+                Edit amounts
+              </button>
+            )
       }
     >
       {editing && (
@@ -1947,7 +2185,12 @@ function SelfPaidCard({
           title={deduction ? `Change ${deduction.name}` : "Taken from your pay"}
           onClose={() => setDeduction(undefined)}
         >
-          <DeductionForm deduction={deduction} onClose={() => setDeduction(undefined)} />
+          <DeductionForm
+            deduction={deduction}
+            settings={settings}
+            onlyPayday={payday.frequency === "monthly"}
+            onClose={() => setDeduction(undefined)}
+          />
         </FormDialog>
       )}
 
@@ -1960,7 +2203,7 @@ function SelfPaidCard({
                 ? " · the amounts you entered"
                 : ` · based on ${formatPeso(monthlyBase(settings))} a month`)}
           </h3>
-          <p className="text-[13px] text-muted">
+          <p className="text-footnote text-muted">
             In{" "}
             <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
               Money going out
@@ -1968,7 +2211,7 @@ function SelfPaidCard({
             , so your forecast sets the money aside. They update when you save your pay or a cutoff.
           </p>
           {monthly.length > 0 ? (
-            <dl className="flex flex-col gap-2.5 text-[15px]">
+            <dl className="flex flex-col gap-2.5 text-sm">
               {monthly.map((c) => (
                 <div
                   key={c.key}
@@ -2001,93 +2244,85 @@ function SelfPaidCard({
               </div>
             </dl>
           ) : (
-            <p className="text-[15px] text-muted">
+            <p className="text-sm text-muted">
               None. Edit your pay to pick SSS, PhilHealth or Pag-IBIG.
             </p>
           )}
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-extrabold">Taken from your pay</h3>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-label="Add a contribution taken from your pay"
-            onClick={() => setDeduction(null)}
-            className="flex h-10 items-center gap-1 rounded-full bg-mint px-3 text-sm font-extrabold text-ink hover:bg-sea-tint"
-          >
-            <span aria-hidden="true" className="text-lg leading-none">
-              +
-            </span>
-            Add
-          </button>
-        </div>
-        <p className="text-[13px] text-muted">
-          Before your pay lands · not bills
-          {taken.some((d) => d.estimated) && " · estimates until you type your payslip's"}
-        </p>
-        {taken.length > 0 && (
-          <dl className="flex flex-col gap-1 text-[15px]">
-            {taken.map((d) => (
-              <div key={d.id} className="flex items-center justify-between gap-3">
-                <dt className="flex min-w-0 flex-1 flex-col">
-                  <span className="break-words">{d.name}</span>
-                  <span className="text-xs text-muted">
-                    {d.estimated ? "Estimate · " : ""}
-                    {d.taken === "each" ? "each payday" : "last payday of the month"}
-                  </span>
-                </dt>
-                <dd className="flex items-center gap-1">
-                  <DeductionQuickActions deduction={d} />
-                  <span className="w-20 text-right font-bold">{formatPeso(d.amount)}</span>
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-label={`Change ${d.name}`}
-                    onClick={() => setDeduction(d)}
-                    className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
-                  >
-                    Edit
-                  </button>
-                </dd>
-              </div>
-            ))}
-            <div className="flex items-baseline justify-between gap-3 border-t-2 border-line-soft pt-1.5">
-              <dt className="font-extrabold">Each month</dt>
-              <dd className="pr-[60px] font-extrabold">{formatPeso(takenTotal)}</dd>
+      {showTaken && (
+        <div className="flex flex-col gap-1.5">
+          {!employee && (
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-extrabold">Taken from your pay</h3>
+              {addTaken}
             </div>
-          </dl>
-        )}
-        {loansNow.length > 0 && (
-          <dl className="flex flex-col gap-1 text-[15px]">
-            {loansNow.map((l) => (
-              <div key={l.paymentId} className="flex items-center justify-between gap-3">
-                <dt className="flex min-w-0 flex-1 flex-col">
-                  <span className="break-words">{l.name}</span>
-                  <span className="text-xs text-muted">Salary loan · last payday of the month</span>
-                </dt>
-                <dd className="pr-[60px] text-right font-bold">{formatPeso(l.amount)}</dd>
+          )}
+          {taken.some((d) => d.estimated) && (
+            <p className="text-footnote text-muted">
+              Estimates until you copy the amounts from your payslip.
+            </p>
+          )}
+          {taken.length > 0 && (
+            <dl className="flex flex-col gap-1 text-sm">
+              {taken.map((d) => (
+                <div key={d.id} className="flex items-center justify-between gap-3">
+                  <dt className="flex min-w-0 flex-1 flex-col">
+                    <span className="break-words">{d.name}</span>
+                    <span className="text-xs text-muted">
+                      {d.estimated ? "Estimate · " : ""}
+                      {payday.frequency === "monthly"
+                        ? "each month"
+                        : d.taken === "each"
+                          ? "split over every payday"
+                          : "last payday of the month"}
+                    </span>
+                  </dt>
+                  <dd className="flex items-center gap-1">
+                    <span className="w-20 text-right font-bold">{formatPeso(d.amount)}</span>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-label={`Change ${d.name}`}
+                      onClick={() => setDeduction(d)}
+                      className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+                    >
+                      Edit
+                    </button>
+                  </dd>
+                </div>
+              ))}
+              <div className="flex items-baseline justify-between gap-3 border-t-2 border-line-soft pt-1.5">
+                <dt className="font-extrabold">Each month</dt>
+                <dd className="pr-14 font-extrabold">{formatPeso(takenTotal)}</dd>
               </div>
-            ))}
-          </dl>
-        )}
-        {next?.gross !== undefined && (
-          <p className="rounded-[14px] bg-sea-tint px-3 py-2 text-[15px]">
-            <strong>{formatShortDay(next.date, today)} payday</strong>
-            {next.estimate ? ", about" : ""}: {formatPeso(next.gross)} −{" "}
-            {formatPeso(next.gross - next.amount)} = <strong>{formatPeso(next.amount)}</strong>
-          </p>
-        )}
-      </div>
+            </dl>
+          )}
+          {loansNow.length > 0 && (
+            <dl className="flex flex-col gap-1 text-sm">
+              {loansNow.map((l) => (
+                <div key={l.paymentId} className="flex items-center justify-between gap-3">
+                  <dt className="flex min-w-0 flex-1 flex-col">
+                    <span className="break-words">{l.name}</span>
+                    <span className="text-xs text-muted">
+                      Salary loan · last payday of the month
+                    </span>
+                  </dt>
+                  <dd className="pr-14 text-right font-bold">{formatPeso(l.amount)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
 
       {settings.payTax && (
         <div className="flex flex-col gap-1.5">
           <h3 className="text-sm font-extrabold">
             Income tax, 8% of yearly pay above {formatPeso(RATES.tax.exempt)}
           </h3>
-          <dl className="flex flex-col gap-1.5 text-[15px]">
+          <dl className="flex flex-col gap-1.5 text-sm">
             {taxes.map((t) => (
               <div key={t.key} className="flex items-baseline justify-between gap-3">
                 <dt>
@@ -2155,7 +2390,7 @@ function ContributionDay({
                 }
               });
             }}
-            className={`h-8 rounded-full px-3 text-xs font-extrabold disabled:opacity-60 ${
+            className={`h-11 rounded-full px-3 text-xs font-extrabold disabled:opacity-60 ${
               current === p ? "bg-sea text-white" : "text-muted hover:text-ink"
             }`}
           >
@@ -2170,54 +2405,38 @@ function ContributionDay({
   );
 }
 
-/** Add or change a contribution your office takes from your pay. */
-
-/** Back to Pong's estimate, or switch which payday it comes off. */
-function DeductionQuickActions({ deduction }: { deduction: Deduction }) {
-  const [pending, startTransition] = useTransition();
-  const estimable = deduction.kind !== undefined && deduction.kind !== "other";
-  const run = (action: () => Promise<{ error?: string }>) =>
-    startTransition(async () => {
-      await action();
-    });
-  return (
-    <span className="flex items-center">
-      {estimable && !deduction.estimated && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => run(() => estimateDeduction(deduction.id))}
-          className="h-10 rounded-full px-2 text-xs font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
-        >
-          Use estimate
-        </button>
-      )}
-      <button
-        type="button"
-        disabled={pending}
-        aria-label={`${deduction.name}: take it ${deduction.taken === "each" ? "on the last payday" : "each payday"}`}
-        onClick={() =>
-          run(() => setDeductionTaken(deduction.id, deduction.taken === "each" ? "last" : "each"))
-        }
-        className="h-10 rounded-full px-2 text-xs font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
-      >
-        {deduction.taken === "each" ? "Last only" : "Split"}
-      </button>
-    </span>
-  );
-}
-
+/** Add or change something your office takes from your pay. */
 function DeductionForm({
   deduction,
+  settings,
+  onlyPayday,
   onClose,
 }: {
   /** Null: a new one. */
   deduction: Deduction | null;
+  /** For Pong's estimate, used while the amount is blank. */
+  settings: PayrollSettings;
+  /** Paid once a month: nothing to split over. */
+  onlyPayday: boolean;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<DeductionKind>(deduction?.kind ?? "other");
   const [name, setName] = useState(deduction?.name ?? "");
-  const [amount, setAmount] = useState(deduction ? String(deduction.amount) : "");
+  const [amount, setAmount] = useState(
+    deduction && !deduction.estimated ? String(deduction.amount) : "",
+  );
+  const [taken, setTaken] = useState<DeductionTaken>(
+    deduction ? (deduction.taken ?? "last") : "each",
+  );
+  // What Pong works out for contributions and tax, when you leave it blank.
+  const estimate =
+    kind === "other"
+      ? null
+      : kind === "tax" && deduction?.estimated
+        ? deduction.amount
+        : kind === "tax"
+          ? undefined
+          : resolveDeductions(settings, [{ id: "new", name, amount: null, kind }])[0].amount;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -2231,13 +2450,14 @@ function DeductionForm({
   function save(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const value = parseAmount(amount);
+    const value = amount.trim() ? parseAmount(amount) : null;
     if (!name.trim()) return setError("Give it a name, like GSIS.");
-    if (!(value > 0)) return setError("Enter how much your office takes each month.");
+    if (value === null ? kind === "other" : !(value > 0))
+      return setError("Enter how much your office takes each month.");
     startTransition(async () => {
       const result = deduction
-        ? await updateDeduction(deduction.id, name, value, kind)
-        : await addDeduction(name, value, kind);
+        ? await updateDeduction(deduction.id, name, value, kind, taken)
+        : await addDeduction(name, value, kind, taken);
       if (result.error) setError(result.error);
       else onClose();
     });
@@ -2255,10 +2475,7 @@ function DeductionForm({
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
-      <p className="text-[15px]">
-        What your office takes from your pay each month. It comes off your last payday of the month.
-        On payday you can correct it if your payslip says otherwise.
-      </p>
+      <p className="text-sm">What your office takes from your pay each month, from your payslip.</p>
       <div className="flex flex-col gap-1">
         <span id="deduction-kind" className="text-sm font-bold">
           Which one
@@ -2305,40 +2522,66 @@ function DeductionForm({
               id="deduction-amount"
               value={amount}
               onChange={setAmount}
-              placeholder="0.00"
+              placeholder={estimate ? estimate.toFixed(2) : "0.00"}
               className={`${FIELD_CLASS} w-full pl-8`}
             />
           </div>
+          {kind !== "other" && (
+            <span className="text-xs text-muted">
+              {estimate
+                ? `Blank: ${formatPeso(estimate)}, Pong's estimate.`
+                : "Blank: Pong's estimate."}
+            </span>
+          )}
         </div>
       </div>
+      {!onlyPayday && (
+        <div className="flex flex-col gap-1">
+          <span id="deduction-taken" className="text-sm font-bold">
+            Taken from
+          </span>
+          <div role="group" aria-labelledby="deduction-taken" className="flex flex-wrap gap-2">
+            {(
+              [
+                ["each", "Every payday, split"],
+                ["last", "Last payday of the month"],
+              ] as const
+            ).map(([value, label]) => (
+              <ChoiceChip
+                key={value}
+                selected={taken === value}
+                onClick={() => setTaken(value)}
+                className={taken === value ? "" : "bg-mint"}
+              >
+                {label}
+              </ChoiceChip>
+            ))}
+          </div>
+        </div>
+      )}
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
         {error}
       </p>
       <div className="flex flex-wrap gap-2">
+        {deduction && (
+          <ConfirmButton
+            title={`Remove ${deduction.name}?`}
+            message="It stops coming off your pay. Paydays you already logged stay."
+            confirmLabel="Remove"
+            onConfirm={remove}
+            disabled={pending}
+            className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+          >
+            Remove
+          </ConfirmButton>
+        )}
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : deduction ? "Save" : "Add"}
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
-        {deduction && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending}
-            className="ml-auto h-11 rounded-[14px] px-4 font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
-          >
-            Remove
-          </button>
-        )}
       </div>
     </form>
   );
@@ -2392,7 +2635,7 @@ function AmountsForm({ settings, onClose }: { settings: PayrollSettings; onClose
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
-      <p className="text-[15px]">
+      <p className="text-sm">
         Enter what your company actually takes each month. Leave one blank to use the standard rate,
         based on {formatPeso(monthlyBase(settings))} a month.
       </p>
@@ -2430,16 +2673,9 @@ function AmountsForm({ settings, onClose }: { settings: PayrollSettings; onClose
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Use these amounts"}
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
         </button>
       </div>
     </form>

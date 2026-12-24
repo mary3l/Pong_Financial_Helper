@@ -279,7 +279,7 @@ export function PaydayForm({
               </h2>
               {fromPayroll ? (
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-[15px] font-bold">
+                  <p className="text-sm font-bold">
                     {describeSchedule(payday!)} · {payroll!.cutoffs}
                   </p>
                   <p className="text-sm text-muted">
@@ -314,7 +314,7 @@ export function PaydayForm({
                         <div
                           role="group"
                           aria-label="Pay per payday"
-                          className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1"
+                          className="grid grid-cols-2 gap-1 rounded-lg bg-mint p-1"
                         >
                           {[false, true].map((own) => (
                             <button
@@ -322,7 +322,7 @@ export function PaydayForm({
                               type="button"
                               aria-pressed={perPayday === own}
                               onClick={() => setPerPayday(own)}
-                              className={`h-9 rounded-lg text-sm ${perPayday === own ? "bg-card font-extrabold" : "font-bold text-muted"}`}
+                              className={`h-11 rounded-lg text-sm ${perPayday === own ? "bg-card font-extrabold" : "font-bold text-muted"}`}
                             >
                               {own
                                 ? kind === "weekly"
@@ -431,7 +431,7 @@ export function PaydayForm({
                 type="button"
                 onClick={save}
                 disabled={pending}
-                className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60 @3xl:flex-1"
+                className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60 @3xl:flex-1"
               >
                 {pending ? "Saving…" : editing ? "Update payday" : "Finish setup"}
               </button>
@@ -439,7 +439,7 @@ export function PaydayForm({
                 type="button"
                 onClick={editing ? () => router.push("/settings") : skip}
                 disabled={pending}
-                className="flex h-11 items-center justify-center font-extrabold text-sea-dark @3xl:h-14 @3xl:rounded-[20px] @3xl:px-6 @3xl:hover:bg-card"
+                className="flex h-11 items-center justify-center font-extrabold text-sea-dark @3xl:h-14 @3xl:rounded-2xl @3xl:px-6 @3xl:hover:bg-card"
               >
                 {editing ? "Cancel" : "Skip for now"}
               </button>
@@ -456,7 +456,7 @@ export function PaydayForm({
           </div>
 
           {rows.map((row) => (
-            <div key={row.key} className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+            <div key={row.key} className="flex flex-col gap-3 rounded-2xl bg-card p-4">
               <div className="flex gap-3">
                 <div className="flex flex-1 flex-col gap-1">
                   <label htmlFor={`bill-name-${row.key}`} className="text-sm font-bold">
@@ -538,7 +538,7 @@ export function PaydayForm({
                   key={idea}
                   type="button"
                   onClick={() => addBill(idea)}
-                  className="h-10 rounded-full bg-card px-4 text-sm font-extrabold text-ink hover:bg-sea-tint"
+                  className="h-11 rounded-full bg-card px-4 text-sm font-extrabold text-ink hover:bg-sea-tint"
                 >
                   + {idea}
                 </button>
@@ -548,7 +548,7 @@ export function PaydayForm({
           <button
             type="button"
             onClick={() => addBill()}
-            className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+            className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
           >
             + Add a bill
           </button>

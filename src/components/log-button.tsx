@@ -9,9 +9,9 @@ import { deleteTransaction } from "@/app/transaction-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { CloseIcon } from "@/components/icons";
+import { AddPaySheet } from "@/components/pay-sheet";
 import type { Account } from "@/lib/data";
-import type { ForecastItem, PayBreakdown } from "@/lib/forecast";
-import { isContribution } from "@/lib/payroll";
+import type { ForecastItem } from "@/lib/forecast";
 import {
   accountTypeLabel,
   formatPeso,
@@ -21,13 +21,13 @@ import {
   roundCents,
 } from "@/lib/money";
 
-/** Opens Add prefilled for an item, linked so saving logs that occurrence. */
 /** A payday's salary loan payments: logging it pays them from the pay. */
 function salaryLoanIds(item: ForecastItem): string[] {
   if (item.kind !== "payday") return [];
   return (item.pay?.deductions ?? []).flatMap((d) => (d.loanPaymentId ? [d.loanPaymentId] : []));
 }
 
+/** Opens Add prefilled for an item, linked so saving logs that occurrence. */
 export function prefillHref(item: ForecastItem): string {
   const query = new URLSearchParams({
     type: item.flow === "in" ? "income" : "expense",
@@ -42,10 +42,10 @@ export function prefillHref(item: ForecastItem): string {
   return `/add?${query}`;
 }
 
-// "Mark paid" for money going out, "Add income" for money coming in. Either
-// first asks which wallet (showing each one's balance before and after), then
-// logs the real transaction at the scheduled amount; undo deletes it, which
-// un-marks the item. An installment logs a transfer plus its fee; utang and
+// "Mark paid" for money going out, "Add income" for money coming in ("Add
+// pay" for a payday, which opens its own sheet). Either first asks
+// which wallet (showing each one's balance before and after), then logs the
+// real transaction; undo deletes it, which un-marks the item. An installment logs a transfer plus its fee; utang and
 // pautang settle the whole balance (a transfer, never spending).
 export function LogButton({
   item,
@@ -69,11 +69,19 @@ export function LogButton({
   const setAside = item.setAsideTo !== undefined;
   const label =
     labelAs ??
-    (incoming ? "Add income" : setAside ? "Set aside" : early ? "Pay early" : "Mark paid");
+    (item.kind === "payday"
+      ? "Add pay"
+      : incoming
+        ? "Add income"
+        : setAside
+          ? "Set aside"
+          : early
+            ? "Pay early"
+            : "Mark paid");
   // Scheduled items are in pesos, so dollar wallets aren't offered.
   const wallets = accounts.filter((a) => paysInPesos(a) && !a.archived && a.id !== item.setAsideTo);
 
-  function run(walletId?: string, amount?: number, loanIds?: string[]) {
+  function run(walletId?: string, amount?: number) {
     setError(null);
     startTransition(async () => {
       const result = await (item.kind === "utang" || item.kind === "pautang"
@@ -90,11 +98,11 @@ export function LogButton({
               ? logPlanned(item.id, walletId)
               : logRecurring(
                   item.id,
-                  item.dueOn,
+                  // A payday moved to another day is logged under its usual date.
+                  item.scheduledOn ?? item.dueOn,
                   walletId,
                   amount ?? item.amount ?? undefined,
-                  // Unticked in the payday checklist: not taken this time, so not paid.
-                  loanIds ?? salaryLoanIds(item),
+                  salaryLoanIds(item),
                 ));
       if (result.error) setError(result.error);
       else setPicking(false);
@@ -110,7 +118,7 @@ export function LogButton({
     }
   }
 
-  const buttonClass = `flex h-10 min-w-[100px] items-center justify-center rounded-full px-3 text-[13px] font-extrabold disabled:opacity-60 ${
+  const buttonClass = `flex h-11 min-w-[100px] items-center justify-center rounded-full px-3 text-footnote font-extrabold disabled:opacity-60 ${
     paid
       ? "border-2 border-line bg-card text-ink"
       : incoming
@@ -120,8 +128,8 @@ export function LogButton({
 
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
-      {item.amount === null && !paid ? (
-        // No amount saved (a payday without net pay): type it in Add.
+      {item.amount === null && item.kind !== "payday" && !paid ? (
+        // No amount saved: type it in Add.
         <Link href={prefillHref(item)} className={buttonClass}>
           {label}
         </Link>
@@ -156,7 +164,10 @@ export function LogButton({
           {error}
         </p>
       )}
-      {picking && item.amount !== null && (
+      {picking && item.kind === "payday" && (
+        <AddPaySheet item={item} accounts={accounts} onClose={() => setPicking(false)} />
+      )}
+      {picking && item.kind !== "payday" && item.amount !== null && (
         <WalletPicker
           item={item}
           amount={item.amount}
@@ -191,40 +202,23 @@ function WalletPicker({
   label: string;
   pending: boolean;
   error: string | null;
-  onConfirm: (walletId: string, amount: number, loanIds?: string[]) => void;
+  onConfirm: (walletId: string, amount: number) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const incoming = item.flow === "in";
-  // A payday your office takes contributions from: a checklist of gross pay
-  // and each deduction, ticked and editable, and what lands is the rest.
-  const breakdown = item.kind === "payday" ? (item.pay ?? null) : null;
-  const [pay, setPay] = useState(() => payTexts(breakdown));
-  // Every deduction starts ticked: taken this payday.
-  const [taken, setTaken] = useState(() => breakdown?.deductions.map(() => true) ?? []);
-  // Any other estimate (a payday without a breakdown, a bill that varies):
-  // first asks whether it's right; "No" opens the amount. Installments,
-  // utang and planned items log their own amounts.
-  const editable =
-    !breakdown &&
-    item.estimate &&
-    (item.kind === "payday" || item.kind === "income" || item.kind === "bill");
+  // An estimate (a bill that varies): first asks whether it's right;
+  // "No" opens the amount. Installments, utang and planned items log their
+  // own amounts.
+  const editable = item.estimate && (item.kind === "income" || item.kind === "bill");
   const [changing, setChanging] = useState(false);
-  const [typed, setTyped] = useState(() => String(estimate));
-  const parsed = breakdown
-    ? netOf(pay, taken)
-    : editable && changing
-      ? parseAmount(typed)
-      : estimate;
+  const [typed, setTyped] = useState(() => (estimate > 0 ? String(estimate) : ""));
+  const parsed = editable && changing ? parseAmount(typed) : estimate;
   const valid = Number.isFinite(parsed) && parsed > 0;
   const amount = valid ? parsed : estimate;
-  // The salary loans ticked: paid from the pay as it lands.
-  const loanIds = breakdown?.deductions.flatMap((d, i) =>
-    taken[i] && d.loanPaymentId ? [d.loanPaymentId] : [],
-  );
   const [problem, setProblem] = useState<string | null>(null);
   const [chosen, setChosen] = useState(
-    () => wallets.find((w) => w.id === item.accountId)?.id ?? wallets[0].id,
+    () => (wallets.find((w) => w.id === item.accountId) ?? wallets[0])?.id ?? "",
   );
 
   useEffect(() => {
@@ -255,22 +249,21 @@ function WalletPicker({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-[28px] bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
+      className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-3xl lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
     >
       <form
-        className="flex max-h-[85dvh] flex-col gap-3 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!valid)
-            return setProblem(breakdown ? "Check the amounts." : "Enter how much came in.");
+          if (!valid) return setProblem("Enter an amount.");
           setProblem(null);
-          onConfirm(chosen, amount, loanIds);
+          onConfirm(chosen, amount);
         }}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
             <h2 className="font-display text-xl font-semibold">{heading}</h2>
-            <p className="truncate text-[15px] text-muted">
+            <p className="truncate text-sm text-muted">
               {item.name} ·{" "}
               <strong className={incoming ? "text-sea" : "text-ink"}>
                 {incoming ? "+" : ""}
@@ -283,7 +276,7 @@ function WalletPicker({
             onClick={onClose}
             disabled={pending}
             aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card"
           >
             <CloseIcon size={16} />
           </button>
@@ -293,13 +286,12 @@ function WalletPicker({
           <div
             role="group"
             aria-labelledby={`log-estimate-${item.key}`}
-            className="flex flex-col gap-2 rounded-[20px] border-2 border-line px-4 py-3"
+            className="flex flex-col gap-2 rounded-2xl border-2 border-line px-4 py-3"
           >
             <p id={`log-estimate-${item.key}`} className="flex flex-col">
               <span className="font-bold">Is the estimate right?</span>
-              <span className="text-[13px] text-muted">
-                {formatPeso(estimate)} is{" "}
-                {item.kind === "payday" ? "what the payroll calculator expects" : "an estimate"}.
+              <span className="text-footnote text-muted">
+                {formatPeso(estimate)} is an estimate.
               </span>
             </p>
             <div className="flex gap-2">
@@ -351,26 +343,7 @@ function WalletPicker({
           </div>
         )}
 
-        {breakdown && (
-          <div className="shrink-0 rounded-[20px] border-2 border-line px-4 py-3">
-            <PayLines
-              id={item.key}
-              breakdown={breakdown}
-              texts={pay}
-              taken={taken}
-              onChange={(next) => {
-                setProblem(null);
-                setPay(next);
-              }}
-              onTake={(i, on) => {
-                setProblem(null);
-                setTaken((t) => t.map((x, j) => (j === i ? on : x)));
-              }}
-            />
-          </div>
-        )}
-
-        <fieldset className="flex min-h-0 flex-col overflow-y-auto rounded-[20px] bg-card px-1.5 py-1.5">
+        <fieldset className="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-card px-1.5 py-1.5">
           <legend className="sr-only">{heading}</legend>
           {wallets.map((w) => {
             const after = roundCents(incoming ? w.balance + amount : w.balance - amount);
@@ -379,7 +352,7 @@ function WalletPicker({
             return (
               <label
                 key={w.id}
-                className={`flex cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2.5 ${
+                className={`flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 ${
                   selected ? "bg-sea-tint" : "hover:bg-line-soft"
                 }`}
               >
@@ -389,23 +362,23 @@ function WalletPicker({
                   value={w.id}
                   checked={selected}
                   onChange={() => setChosen(w.id)}
-                  className="h-5 w-5 shrink-0 accent-sea"
+                  className="h-5 w-5 shrink-0 accent-sea-mark"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-bold">{w.name}</span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-footnote text-muted">
                     {accountTypeLabel(w.type)}
                     {w.purpose !== "spending" && ` · ${purposeLabel(w.purpose)}`}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end">
                   <span
-                    className={`font-display text-[17px] font-semibold ${w.balance < 0 ? "text-coral-text" : ""}`}
+                    className={`font-display text-lg font-semibold ${w.balance < 0 ? "text-coral-text" : ""}`}
                   >
                     {formatPeso(w.balance)}
                   </span>
                   <span
-                    className={`text-[13px] ${short ? "font-bold text-coral-text" : "text-muted"}`}
+                    className={`text-footnote ${short ? "font-bold text-coral-text" : "text-muted"}`}
                   >
                     {short ? "Not enough · " : "After: "}
                     {formatPeso(after)}
@@ -422,138 +395,14 @@ function WalletPicker({
 
         <button
           type="submit"
-          disabled={pending || (breakdown !== null && !valid)}
-          className={`h-14 shrink-0 rounded-[18px] text-[17px] font-extrabold disabled:opacity-60 ${
+          disabled={pending}
+          className={`h-14 shrink-0 rounded-2xl text-lg font-extrabold disabled:opacity-60 ${
             incoming ? "bg-sun text-ink" : "bg-sea text-white"
           }`}
         >
-          {pending
-            ? "Saving…"
-            : breakdown && !valid
-              ? "Check the amounts"
-              : `${label} · ${formatPeso(amount)}`}
+          {pending ? "Saving…" : `${label} · ${formatPeso(amount)}`}
         </button>
       </form>
     </dialog>
-  );
-}
-
-type PayTexts = { gross: string; deductions: string[] };
-
-function payTexts(breakdown: PayBreakdown | null): PayTexts {
-  return {
-    gross: breakdown ? String(breakdown.gross) : "",
-    deductions: breakdown ? breakdown.deductions.map((d) => String(d.amount)) : [],
-  };
-}
-
-/**
- * Gross minus each deduction that's ticked (all of them without `taken`), or
- * NaN while an amount doesn't parse. An unticked one isn't checked at all.
- */
-export function netOf(texts: PayTexts, taken?: boolean[]): number {
-  const gross = parseAmount(texts.gross);
-  const counted = texts.deductions.filter((_, i) => taken?.[i] ?? true);
-  const amounts = counted.map((t) => (t.trim() ? parseAmount(t) : 0));
-  if (!(gross > 0) || amounts.some((t) => !(t >= 0))) return NaN;
-  return roundCents(gross - amounts.reduce((sum, t) => sum + t, 0));
-}
-
-/**
- * A payday as a checklist: gross pay, then each deduction with a tick (taken
- * this payday) and its amount, and what lands in the bank. Gross, contributions
- * and tax can be changed; a salary loan pays its scheduled payment, so only
- * its tick can.
- */
-function PayLines({
-  id,
-  breakdown,
-  texts,
-  taken,
-  onChange,
-  onTake,
-}: {
-  id: string;
-  breakdown: PayBreakdown;
-  texts: PayTexts;
-  taken: boolean[];
-  onChange: (texts: PayTexts) => void;
-  onTake: (index: number, taken: boolean) => void;
-}) {
-  const net = netOf(texts, taken);
-  const amountField = (key: string, label: string, value: string, set: (v: string) => void) => (
-    <div className="relative w-32 shrink-0">
-      <span
-        aria-hidden="true"
-        className="absolute top-1/2 left-3 -translate-y-1/2 font-bold text-muted"
-      >
-        ₱
-      </span>
-      <AmountInput
-        id={`pay-${id}-${key}`}
-        aria-label={label}
-        value={value}
-        onChange={set}
-        placeholder="0.00"
-        className={`${FIELD_CLASS} h-10 w-full pl-7 text-right`}
-      />
-    </div>
-  );
-  // Contributions, then tax and the rest, then salary loans: a heading over each.
-  const groupOf = (d: PayBreakdown["deductions"][number]) =>
-    d.loanPaymentId ? "Salary loans" : isContribution(d.kind) ? "Contributions" : "Taken too";
-  return (
-    <div className="flex flex-col gap-1.5 text-[15px]">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={`pay-${id}-gross`} className="min-w-0 flex-1 truncate font-bold">
-          Gross pay
-        </label>
-        {amountField("gross", "Gross pay", texts.gross, (v) => onChange({ ...texts, gross: v }))}
-      </div>
-      {breakdown.deductions.map((d, i) => {
-        const on = taken[i];
-        const group = groupOf(d);
-        return (
-          <div key={`d${i}`} className="flex flex-col gap-1.5">
-            {(i === 0 || groupOf(breakdown.deductions[i - 1]) !== group) && (
-              <span className="mt-1 text-[13px] font-extrabold text-muted uppercase">{group}</span>
-            )}
-            <div className="flex min-h-10 items-center justify-between gap-3">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={(e) => onTake(i, e.target.checked)}
-                  className="h-5 w-5 shrink-0 accent-sea"
-                />
-                <span className={`truncate ${on ? "" : "text-muted line-through"}`}>
-                  − {d.name}
-                </span>
-              </label>
-              {d.loanPaymentId ? (
-                <span className={`shrink-0 font-bold ${on ? "" : "text-muted line-through"}`}>
-                  {formatPeso(d.amount)}
-                </span>
-              ) : (
-                <div className={on ? "" : "opacity-50"}>
-                  {amountField(`d${i}`, d.name, texts.deductions[i], (v) =>
-                    onChange({
-                      ...texts,
-                      deductions: texts.deductions.map((t, j) => (j === i ? v : t)),
-                    }),
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      <div className="flex items-baseline justify-between gap-3 border-t-2 border-line-soft pt-1.5">
-        <span className="font-extrabold">= Lands in the bank</span>
-        <span className={`font-extrabold ${net > 0 ? "" : "text-coral-text"}`}>
-          {Number.isFinite(net) && net > 0 ? formatPeso(net) : "Check the amounts"}
-        </span>
-      </div>
-    </div>
   );
 }

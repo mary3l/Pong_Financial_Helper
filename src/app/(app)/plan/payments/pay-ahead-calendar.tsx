@@ -122,9 +122,7 @@ export function PayAheadCalendar({
 
   if (!candidates.length) {
     return (
-      <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
-        Nothing to pay ahead.
-      </p>
+      <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">Nothing to pay ahead.</p>
     );
   }
 
@@ -172,20 +170,20 @@ export function PayAheadCalendar({
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="flex items-center justify-between gap-3 rounded-[20px] bg-sea px-4 py-3 text-white">
+      <section className="flex items-center justify-between gap-3 rounded-2xl bg-sea px-4 py-3 text-white">
         <span className="flex min-w-0 flex-col">
-          <span className={`font-display text-[22px] font-semibold ${tight ? "text-sun" : ""}`}>
+          <span className={`font-display text-2xl font-semibold ${tight ? "text-sun" : ""}`}>
             {tight ? "✗ Too tight" : "✓ Still safe"}
           </span>
           {low && (
-            <span className="text-[13px] text-sea-text">
+            <span className="text-footnote text-sea-text">
               Lowest {formatPeso(low.balance)} · {day(low.date)}
             </span>
           )}
         </span>
         <span className="flex shrink-0 flex-col items-end">
-          <span className="font-display text-[22px] font-semibold">{formatPeso(plan.perDay)}</span>
-          <span className="text-[13px] text-sea-text">
+          <span className="font-display text-2xl font-semibold">{formatPeso(plan.perDay)}</span>
+          <span className="text-footnote text-sea-text">
             a day
             {planned.length
               ? change === 0
@@ -205,7 +203,7 @@ export function PayAheadCalendar({
       />
 
       {days.length > 0 && (
-        <section aria-label="Planned" className="flex flex-col rounded-[20px] bg-card px-4 py-1">
+        <section aria-label="Planned" className="flex flex-col rounded-2xl bg-card px-4 py-1">
           {days.map((date) => {
             const list = byDay.get(date)!;
             return (
@@ -220,8 +218,8 @@ export function PayAheadCalendar({
                   <ul className="flex flex-col">
                     {list.map((c) => (
                       <li key={c.key} className="flex items-center gap-3 py-1.5">
-                        <span className="min-w-0 flex-1 truncate text-[15px]">{c.name}</span>
-                        <span className="font-display text-[15px] font-semibold">
+                        <span className="min-w-0 flex-1 truncate text-sm">{c.name}</span>
+                        <span className="font-display text-sm font-semibold">
                           {formatPeso(c.amount!)}
                           {c.estimate && (
                             <span className="font-sans text-xs font-bold text-muted"> est.</span>
@@ -232,7 +230,7 @@ export function PayAheadCalendar({
                     ))}
                   </ul>
                 ) : (
-                  <span className="truncate text-[13px] text-muted">
+                  <span className="truncate text-footnote text-muted">
                     {list.map((c) => c.name).join(", ")}
                   </span>
                 )}
@@ -244,7 +242,7 @@ export function PayAheadCalendar({
 
       <ul
         aria-label="Payments you can pay ahead"
-        className="flex flex-col rounded-[20px] bg-card px-2 py-1"
+        className="flex flex-col rounded-2xl bg-card px-2 py-1"
       >
         {candidates.map((c) => {
           const status = statusOf(c);
@@ -258,7 +256,7 @@ export function PayAheadCalendar({
                 aria-haspopup="dialog"
                 aria-label={`Pick a day to pay ${c.name}`}
                 onClick={() => setOpenKey(c.key)}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-[14px] px-2 py-2.5 text-left hover:bg-line-soft"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-line-soft"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex flex-wrap items-baseline gap-x-2">
@@ -269,13 +267,13 @@ export function PayAheadCalendar({
                       </span>
                     )}
                   </span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-footnote text-muted">
                     Due {day(c.dueOn)}
                     {walletName(c.accountId) ? ` · ${walletName(c.accountId)}` : ""}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-0.5">
-                  <span className="font-display text-[17px] font-semibold">
+                  <span className="font-display text-lg font-semibold">
                     {formatPeso(c.amount!)}
                     {c.estimate && (
                       <span className="font-sans text-xs font-bold text-muted"> est.</span>
@@ -291,7 +289,7 @@ export function PayAheadCalendar({
                   type="button"
                   onClick={() => setLock(c.key, null)}
                   aria-label={`Remove the plan for ${c.name}`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-key text-muted hover:text-ink"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-key text-muted hover:text-ink"
                 >
                   <CloseIcon size={14} />
                 </button>
@@ -374,13 +372,13 @@ function DaySheet({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-[28px] bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
+      className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-3xl lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
     >
       <div className="flex max-h-[85dvh] flex-col gap-3 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
             <h2 className="truncate font-display text-xl font-semibold">{item.name}</h2>
-            <p className="text-[15px] text-muted">
+            <p className="text-sm text-muted">
               <strong className="text-ink">
                 {formatPeso(item.amount!)}
                 {item.estimate && " est."}
@@ -392,13 +390,13 @@ function DaySheet({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card"
           >
             <CloseIcon size={16} />
           </button>
         </div>
 
-        <div className="flex flex-col gap-1 rounded-[20px] bg-card p-3">
+        <div className="flex flex-col gap-1 rounded-2xl bg-card p-3">
           <div className="grid grid-cols-7 gap-1" aria-hidden="true">
             {WEEKDAYS.map((w, i) => (
               <span key={i} className="text-center text-xs font-bold text-muted">
@@ -426,7 +424,7 @@ function DaySheet({
                   }}
                   aria-label={`${formatLongDay(date)}${due ? ", due" : ""}${payday ? ", payday" : ""}${mine ? ", planned" : check.safe ? "" : ", not safe"}`}
                   aria-pressed={mine}
-                  className={`relative flex h-11 flex-col items-center justify-center rounded-[10px] border-2 text-[13px] ${
+                  className={`relative flex h-11 flex-col items-center justify-center rounded-lg border-2 text-footnote ${
                     mine
                       ? "bg-sea font-extrabold text-white"
                       : check.safe
@@ -438,7 +436,7 @@ function DaySheet({
                 >
                   {showMonth && (
                     <span
-                      className={`text-[10px] leading-none ${mine ? "text-sea-text" : "text-muted"}`}
+                      className={`text-2xs leading-none ${mine ? "text-sea-text" : "text-muted"}`}
                     >
                       {MONTH.format(Date.parse(`${date}T00:00:00Z`))}
                     </span>
@@ -456,7 +454,7 @@ function DaySheet({
           </div>
         </div>
 
-        <p aria-live="polite" className="min-h-5 text-[13px] font-bold text-coral-text">
+        <p aria-live="polite" className="min-h-5 text-footnote font-bold text-coral-text">
           {pickedCheck &&
             picked &&
             pickedCheck.low !== null &&
@@ -472,7 +470,7 @@ function DaySheet({
             Due
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-3.5 w-3.5 rounded bg-sea" />
+            <span aria-hidden="true" className="h-3.5 w-3.5 rounded bg-sea-mark" />
             Planned
           </span>
           <span className="flex items-center gap-1.5">
@@ -532,22 +530,22 @@ function MonthView({
   const monthTotal = roundCents(inMonth.reduce((sum, c) => sum + c.amount!, 0));
 
   return (
-    <section aria-label="Month" className="flex flex-col gap-2 rounded-[20px] bg-card p-3">
+    <section aria-label="Month" className="flex flex-col gap-2 rounded-2xl bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setMonth(shiftMonth(month, -1))}
           disabled={month <= first}
           aria-label="Previous month"
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-line-soft disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-line-soft disabled:opacity-30"
         >
           <ChevronIcon direction="left" size={18} />
         </button>
         <span className="flex flex-col items-center">
-          <h2 className="font-display text-[17px] font-semibold">
+          <h2 className="font-display text-lg font-semibold">
             {MONTH_YEAR.format(Date.parse(`${month}-01T00:00:00Z`))}
           </h2>
-          <span className="text-[13px] font-bold text-muted">
+          <span className="text-footnote font-bold text-muted">
             {inMonth.length
               ? `${inMonth.length} to pay · ${formatPeso(monthTotal)}`
               : "Nothing to pay"}
@@ -558,7 +556,7 @@ function MonthView({
           onClick={() => setMonth(shiftMonth(month, 1))}
           disabled={month >= last.slice(0, 7)}
           aria-label="Next month"
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-line-soft disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-line-soft disabled:opacity-30"
         >
           <ChevronIcon size={18} />
         </button>
@@ -586,7 +584,7 @@ function MonthView({
               onClick={() => setTapped(date)}
               aria-pressed={selected === date}
               aria-label={`${formatLongDay(date)}${that.pays.length ? ", payday" : ""}${owing.length ? `, ${owing.length} to pay, ${formatPeso(sum)}` : ""}${that.due.length ? `, ${that.due.length} due` : ""}`}
-              className={`relative flex h-12 flex-col items-center justify-center rounded-[10px] border-2 pb-1 text-[13px] leading-tight ${
+              className={`relative flex h-12 flex-col items-center justify-center rounded-lg border-2 pb-1 text-footnote leading-tight ${
                 that.planned.length
                   ? "bg-sea font-extrabold text-white"
                   : past
@@ -598,14 +596,12 @@ function MonthView({
             >
               {Number(date.slice(8))}
               {owing.length > 0 && (
-                <span className="text-[10px] font-extrabold no-underline">
-                  {formatPesoShort(sum)}
-                </span>
+                <span className="text-2xs font-extrabold no-underline">{formatPesoShort(sum)}</span>
               )}
               {owing.length > 0 && (
                 <span
                   aria-hidden="true"
-                  className={`absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
+                  className={`absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-2xs font-extrabold ${
                     that.planned.length ? "bg-ink text-card" : "bg-coral text-white"
                   }`}
                 >
@@ -628,7 +624,7 @@ function MonthView({
           Payday
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-3.5 w-3.5 rounded bg-sea" />
+          <span aria-hidden="true" className="h-3.5 w-3.5 rounded bg-sea-mark" />
           Planned
         </span>
         <span className="flex items-center gap-1.5">
@@ -643,11 +639,11 @@ function MonthView({
           {out > 0 && ` · pay ${formatPeso(out)}`}
         </span>
         {nothing ? (
-          <span className="text-[13px] text-muted">Nothing</span>
+          <span className="text-footnote text-muted">Nothing</span>
         ) : (
           <ul className="flex flex-col">
             {picked.pays.map((p) => (
-              <li key={p.key} className="flex items-center justify-between gap-3 py-1 text-[15px]">
+              <li key={p.key} className="flex items-center justify-between gap-3 py-1 text-sm">
                 <span>{p.name}</span>
                 <span className="font-display font-semibold text-sea">
                   {p.amount === null ? "amount not set" : `+${formatPeso(p.amount)}`}
@@ -658,7 +654,7 @@ function MonthView({
               </li>
             ))}
             {[...picked.planned, ...picked.due].map((c) => (
-              <li key={c.key} className="flex items-center gap-3 py-1 text-[15px]">
+              <li key={c.key} className="flex items-center gap-3 py-1 text-sm">
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
                 <span
                   className={`rounded-full px-2 text-xs font-extrabold ${locks[c.key] ? "bg-sea text-white" : "bg-coral-tint text-coral-text"}`}

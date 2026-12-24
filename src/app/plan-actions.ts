@@ -85,7 +85,7 @@ export async function logRecurring(
    * pay as it lands, so the wallet ends at the take-home and each loan moves on.
    */
   salaryLoanPaymentIds: string[] = [],
-): Promise<PlanResult> {
+): Promise<PlanResult & { transactionId?: string }> {
   if (!isValidDate(dueOn)) return FAILED;
   if (amount !== undefined && !(Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT)) {
     return { error: "Enter an amount." };
@@ -148,10 +148,35 @@ export async function logRecurring(
     // Already logged (another tab?): don't leave a second transaction behind.
     await supabase.from("transactions").delete().eq("id", txnId);
     if (error.code !== "23505") return FAILED;
+    refresh();
+    return {};
+  }
+  if (item.kind === "payday" && item.amount_varies && amount !== undefined) {
+    await rememberLastPay(supabase, recurringItemId, amount);
   }
 
   refresh();
-  return {};
+  // A payday's message has an Undo.
+  return item.kind === "payday" ? { transactionId: txnId } : {};
+}
+
+/**
+ * Pay that changes each time: what just came in is the guess for the next
+ * payday. Pay that Pong works out, and amounts set per payday, stay.
+ */
+async function rememberLastPay(supabase: Client, id: string, amount: number): Promise<void> {
+  const { data: item } = await supabase
+    .from("recurring_items")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (!item || item.pay_amounts?.some((a: unknown) => a !== null)) return;
+  const { data: pay } = await supabase.from("payroll_settings").select("*").maybeSingle();
+  if (pay && !pay.varies) return;
+  await supabase
+    .from("recurring_items")
+    .update({ amount: roundCents(amount) })
+    .eq("id", id);
 }
 
 /** The unpaid payments among `ids` on loans your office takes from your pay. */

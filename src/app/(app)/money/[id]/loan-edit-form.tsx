@@ -191,29 +191,29 @@ export function LoanEditForm({
                 <div
                   role="group"
                   aria-labelledby="edit-loan-before-label"
-                  className="flex h-12 items-center justify-between rounded-[14px] border-2 border-line px-1"
+                  className="flex h-12 items-center justify-between rounded-xl border-2 border-line px-1"
                 >
                   <button
                     type="button"
                     aria-label="One fewer payment made before"
                     disabled={paidBefore <= 0}
                     onClick={() => setPaidBefore(Math.max(0, paidBefore - 1))}
-                    className="h-9 w-9 rounded-[10px] text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
+                    className="h-11 w-11 rounded-lg text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
                   >
                     &minus;
                   </button>
-                  <span aria-live="polite" className="font-extrabold">
+                  <output className="font-extrabold">
                     {paidBefore}
                     {terms.months > 0 && (
                       <span className="font-bold text-muted"> of {terms.months}</span>
                     )}
-                  </span>
+                  </output>
                   <button
                     type="button"
                     aria-label="One more payment made before"
                     disabled={paidBefore >= maxBefore}
                     onClick={() => setPaidBefore(paidBefore + 1)}
-                    className="h-9 w-9 rounded-[10px] text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
+                    className="h-11 w-11 rounded-lg text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
                   >
                     +
                   </button>
@@ -246,7 +246,7 @@ export function LoanEditForm({
             <p className="text-sm font-bold text-coral-text">{preview.error}</p>
           )}
           {preview && !("error" in preview) && (
-            <p className="rounded-2xl bg-card px-3.5 py-2.5 text-[13px] leading-snug">
+            <p className="rounded-xl bg-card px-3.5 py-2.5 text-footnote leading-snug">
               {preview.rows.length ? (
                 <>
                   {preview.rows.length} payment{preview.rows.length === 1 ? "" : "s"} left
@@ -272,7 +272,7 @@ export function LoanEditForm({
             </p>
           )}
           {plan.sourceTxnId && !theirs && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-sun-tint px-3.5 py-3 text-sm leading-snug">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-sun-tint px-3.5 py-3 text-sm leading-snug">
               <input
                 type="checkbox"
                 checked={alreadyHad}
@@ -280,7 +280,7 @@ export function LoanEditForm({
                   setAlreadyHad(e.target.checked);
                   if (!e.target.checked) setPaidBefore(savedFirstSeq - 1);
                 }}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-sea"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-sea-mark"
               />
               <span>
                 <strong>Don&apos;t add this money to a wallet.</strong> For money already spent
@@ -299,16 +299,9 @@ export function LoanEditForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Updating…" : "Update loan"}
-        </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
         </button>
       </div>
     </form>

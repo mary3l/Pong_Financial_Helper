@@ -30,14 +30,14 @@ export function WidgetSetup({ keyMadeOn }: { keyMadeOn: string | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[15px] text-muted">
+      <p className="text-sm text-muted">
         See what&apos;s left of today&apos;s Safe to spend on your iPhone home screen. It uses
         Scriptable, a free app from the App Store. The widget can only read today&apos;s spending
         and the daily amount Home last worked out; it can&apos;t see balances or change anything.
         Already set it up? Copy the script again to get the new look.
       </p>
 
-      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[15px]">
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
         <li>
           Install Scriptable, open it and tap <strong>+</strong> to make a new script.
         </li>
@@ -57,21 +57,21 @@ export function WidgetSetup({ keyMadeOn }: { keyMadeOn: string | null }) {
           type="button"
           disabled={!script}
           onClick={() => script && copy("script", script)}
-          className="h-12 rounded-[18px] border-2 border-line px-5 font-bold text-ink hover:bg-mint disabled:opacity-60"
+          className="h-12 rounded-2xl border-2 border-line px-5 font-bold text-ink hover:bg-mint disabled:opacity-60"
         >
           {copied === "script" ? "Script copied" : "Copy widget script"}
         </button>
         <a
           href="/pong-widget.js"
           target="_blank"
-          className="flex h-12 items-center rounded-[18px] px-3 font-bold text-sea-dark underline"
+          className="flex h-12 items-center rounded-2xl px-3 font-bold text-sea-dark underline"
         >
           View script
         </a>
       </div>
 
       {made.setupCode && (
-        <div className="flex flex-col gap-2 rounded-[18px] bg-sun-tint p-4">
+        <div className="flex flex-col gap-2 rounded-2xl bg-sun-tint p-4">
           <label htmlFor="setup_code" className="text-sm font-bold">
             Setup code
           </label>
@@ -84,12 +84,12 @@ export function WidgetSetup({ keyMadeOn }: { keyMadeOn: string | null }) {
             rows={3}
             value={made.setupCode}
             onFocus={(e) => e.currentTarget.select()}
-            className="rounded-[14px] border-2 border-line bg-card p-3 font-mono text-xs break-all"
+            className="rounded-xl border-2 border-line bg-card p-3 font-mono text-xs break-all"
           />
           <button
             type="button"
             onClick={() => copy("code", made.setupCode!)}
-            className="h-12 w-fit rounded-[18px] bg-sun px-5 font-extrabold text-ink"
+            className="h-12 w-fit rounded-2xl bg-sun px-5 font-extrabold text-ink"
           >
             {copied === "code" ? "Setup code copied" : "Copy setup code"}
           </button>
@@ -101,7 +101,7 @@ export function WidgetSetup({ keyMadeOn }: { keyMadeOn: string | null }) {
           <button
             type="submit"
             disabled={making}
-            className="h-12 rounded-[18px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+            className="h-12 rounded-2xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
           >
             {making ? "Making…" : keyMadeOn ? "Make a new widget key" : "Make widget key"}
           </button>
@@ -111,7 +111,7 @@ export function WidgetSetup({ keyMadeOn }: { keyMadeOn: string | null }) {
             <button
               type="submit"
               disabled={turningOff}
-              className="h-12 rounded-[18px] border-2 border-line px-5 font-bold text-ink hover:bg-mint disabled:opacity-60"
+              className="h-12 rounded-2xl border-2 border-line px-5 font-bold text-ink hover:bg-mint disabled:opacity-60"
             >
               {turningOff ? "Turning off…" : "Turn off widget"}
             </button>

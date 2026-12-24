@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { after, connection } from "next/server";
 import { Suspense, cache } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { ForecastChart } from "@/components/forecast-chart";
 import { ChevronIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
+import { DidPayComeIn } from "@/components/pay-prompt";
 import { Pong } from "@/components/pong";
 import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 import { TransactionList } from "@/components/transaction-list";
@@ -20,6 +22,7 @@ import {
   getUserCategories,
   getCapLines,
   getCashSpent,
+  getPayPrompt,
   getPlanInputs,
   getTransactions,
   withoutArchived,
@@ -32,7 +35,13 @@ import {
   formatShortDay,
   today as getToday,
 } from "@/lib/dates";
-import { itemLabel, lowestBetween, nextUnreceivedPayday, type ForecastItem } from "@/lib/forecast";
+import {
+  itemLabel,
+  lowestBetween,
+  nextUnreceivedPayday,
+  payText,
+  type ForecastItem,
+} from "@/lib/forecast";
 import { getUsdRate } from "@/lib/fx";
 import {
   accountTypeLabel,
@@ -48,6 +57,7 @@ import {
   purposeLabel,
   roundCents,
 } from "@/lib/money";
+import { NOT_YET_COOKIE, saidNotYet } from "@/lib/pay-prompt";
 import { PLAN_DAYS, planToday, weekStartOf } from "@/lib/payment-plan";
 import { isContribution } from "@/lib/payroll";
 import { dueDate, isOverdue } from "@/lib/people";
@@ -65,6 +75,10 @@ import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 export default function HomePage() {
   return (
     <div className="flex flex-col gap-5">
+      {/* A sheet over the page: it takes no room, so nothing waits for it. */}
+      <Suspense fallback={null}>
+        <PayQuestion />
+      </Suspense>
       <Suspense fallback={<HeaderSkeleton />}>
         <Header />
       </Suspense>
@@ -90,13 +104,13 @@ export default function HomePage() {
             {/* Opens as a dialog over Home: see @modal/(.)afford. */}
             <Link
               href="/afford"
-              className="relative flex min-h-[76px] items-center gap-3 rounded-[22px] bg-sun-tint py-3.5 pr-3.5 pl-5 text-ink transition-transform active:scale-[0.99]"
+              className="relative flex min-h-[76px] items-center gap-3 rounded-2xl bg-sun-tint py-3.5 pr-3.5 pl-5 text-ink transition-transform active:scale-[0.99]"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-display text-lg leading-tight font-semibold">
                   Can I afford this?
                 </span>
-                <span className="text-[13px] leading-snug text-muted">
+                <span className="text-footnote leading-snug text-muted">
                   Check a purchase before you buy it
                 </span>
               </span>
@@ -115,7 +129,7 @@ export default function HomePage() {
               <h2 id="due-heading" className="font-display text-xl font-semibold">
                 Coming up
               </h2>
-              <Link href="/plan/scheduled" className="text-sm font-extrabold text-sea">
+              <Link href="/plan/scheduled" className="tap text-sm font-extrabold text-sea">
                 Scheduled ›
               </Link>
             </div>
@@ -129,7 +143,7 @@ export default function HomePage() {
               <h2 id="wallets-heading" className="font-display text-xl font-semibold">
                 Wallets
               </h2>
-              <Link href="/money" className="text-sm font-extrabold text-sea">
+              <Link href="/money" className="tap text-sm font-extrabold text-sea">
                 Money ›
               </Link>
             </div>
@@ -155,7 +169,7 @@ export default function HomePage() {
               <h2 id="today-heading" className="font-display text-xl font-semibold">
                 Today
               </h2>
-              <Link href="/activity" className="text-sm font-extrabold text-sea">
+              <Link href="/activity" className="tap text-sm font-extrabold text-sea">
                 See all ›
               </Link>
             </div>
@@ -179,7 +193,7 @@ async function Header() {
     <>
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-semibold text-muted">{formatLongDay(getToday())}</span>
-        <h1 className="font-display text-2xl font-semibold lg:text-3xl">
+        <h1 className="font-display text-3xl font-semibold">
           {user.name ? `Kumusta, ${user.name}!` : "Kumusta!"}
         </h1>
       </div>
@@ -263,6 +277,20 @@ async function SafeToSpend() {
   );
 }
 
+const loadWaitingPay = cache(async () => getPayPrompt(await loadToday()));
+
+/** Opens over Home on a payday: did your pay come in? Not after you said "Not yet" today. */
+async function PayQuestion() {
+  const [today, waiting, jar, { accounts }] = await Promise.all([
+    loadToday(),
+    loadWaitingPay(),
+    cookies(),
+    loadPlan(),
+  ]);
+  if (!waiting || saidNotYet(jar.get(NOT_YET_COOKIE)?.value, waiting.item.key, today)) return null;
+  return <DidPayComeIn key={waiting.item.key} {...waiting} accounts={accounts} today={today} />;
+}
+
 async function Overdue() {
   const [today, { people }] = await Promise.all([loadToday(), loadPlan()]);
   const overdue = people.filter((p) => isOverdue(p, today));
@@ -270,10 +298,10 @@ async function Overdue() {
   return (
     <section
       aria-label="Overdue pautang"
-      className="flex flex-col gap-1 rounded-[20px] bg-coral-tint px-4 py-3"
+      className="flex flex-col gap-1 rounded-2xl bg-coral-tint px-4 py-3"
     >
       {overdue.map((p) => (
-        <p key={p.id} className="text-[15px]">
+        <p key={p.id} className="text-sm">
           <strong>{p.name}</strong>&apos;s {formatPeso(p.balance)} was due{" "}
           {formatShortDay(dueDate(p)!, today)}.{" "}
           <Link href={`/money/people/${p.id}`} className="font-extrabold text-coral-text underline">
@@ -286,14 +314,21 @@ async function Overdue() {
 }
 
 async function ComingUp() {
-  const [today, { items, accounts }] = await Promise.all([loadToday(), loadPlan()]);
+  const [today, { items, accounts }, waiting] = await Promise.all([
+    loadToday(),
+    loadPlan(),
+    loadWaitingPay(),
+  ]);
   // Everything still to come in the next 7 days, plus late planned items.
   // Once received or paid it's done and drops off (Plan still has its undo).
   const weekOut = addDays(today, 7);
-  const dueSoon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
+  const soon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
+  // A payday from a few days ago you haven't added yet stays, first.
+  const dueSoon =
+    waiting && !soon.some((i) => i.key === waiting.item.key) ? [waiting.item, ...soon] : soon;
   const hasScheduled = items.some((i) => i.kind !== "planned");
   return (
-    <div className="rounded-[20px] bg-card px-4 py-1.5">
+    <div className="rounded-2xl bg-card px-4 py-1.5">
       {dueSoon.length ? (
         <ul className="flex flex-col">
           {dueSoon.map((item) => (
@@ -301,7 +336,7 @@ async function ComingUp() {
           ))}
         </ul>
       ) : (
-        <p className="py-3 text-[15px] text-muted">
+        <p className="py-3 text-sm text-muted">
           {hasScheduled ? (
             "Nothing coming in or going out in the next 7 days."
           ) : (
@@ -325,7 +360,7 @@ async function Wallets() {
     accounts.filter((a) => isDebt(a.type)).reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
   );
   return (
-    <div className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+    <div className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
       {wallets.length ? (
         wallets.map((a) => (
           <div
@@ -334,20 +369,20 @@ async function Wallets() {
           >
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-bold">{a.name}</span>
-              <span className="text-[13px] text-muted">
+              <span className="text-footnote text-muted">
                 {accountTypeLabel(a.type)}
                 {a.purpose !== "spending" && ` · ${purposeLabel(a.purpose)}`}
               </span>
             </span>
             <span
-              className={`font-display text-[17px] font-semibold ${a.balance < 0 ? "text-coral-text" : ""}`}
+              className={`font-display text-lg font-semibold ${a.balance < 0 ? "text-coral-text" : ""}`}
             >
               {formatBalance(a)}
             </span>
           </div>
         ))
       ) : (
-        <p className="py-3 text-[15px] text-muted">
+        <p className="py-3 text-sm text-muted">
           No wallets yet.{" "}
           <Link href="/money" className="font-extrabold text-sea-dark underline">
             Add one
@@ -358,9 +393,9 @@ async function Wallets() {
         <Link href="/money" className="flex items-center justify-between gap-3 py-2.5 text-ink">
           <span className="flex flex-col">
             <span className="font-bold">You owe</span>
-            <span className="text-[13px] text-muted">BNPL and loans</span>
+            <span className="text-footnote text-muted">BNPL and loans</span>
           </span>
-          <span className="font-display text-[17px] font-semibold text-coral-text">
+          <span className="font-display text-lg font-semibold text-coral-text">
             {formatPeso(owed)}
           </span>
         </Link>
@@ -390,7 +425,7 @@ async function Forecast() {
   return (
     <Link
       href="/plan"
-      className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5 text-ink hover:ring-2 hover:ring-sea-tint"
+      className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5 text-ink hover:ring-2 hover:ring-sea-tint"
     >
       <span className="flex items-baseline justify-between">
         <span className="font-display text-xl font-semibold">Next 30 days</span>
@@ -404,7 +439,7 @@ async function Forecast() {
         height={64}
         label={`Projected balance for the next 30 days. Lowest ${formatPeso(forecastLow.balance)} on ${formatShortDay(forecastLow.date, today)}.`}
       />
-      <span className="text-[15px]">
+      <span className="text-sm">
         Lowest:{" "}
         <strong className={forecastLow.balance < day.plan.floor ? "text-coral-text" : ""}>
           {formatPeso(forecastLow.balance)} on {formatShortDay(forecastLow.date, today)}
@@ -422,7 +457,7 @@ async function TodayList() {
   const activity = await withoutArchived(todays);
   const billTags = await getBillTags(activity, accounts, today);
   return (
-    <div className="rounded-[20px] bg-card px-4 py-1.5">
+    <div className="rounded-2xl bg-card px-4 py-1.5">
       {activity.length ? (
         <TransactionList
           transactions={activity}
@@ -432,7 +467,7 @@ async function TodayList() {
           billTags={billTags}
         />
       ) : (
-        <p className="py-3 text-[15px] text-muted">
+        <p className="py-3 text-sm text-muted">
           Nothing logged today. Tap <strong className="text-ink">+</strong> to add an expense.
         </p>
       )}
@@ -475,11 +510,11 @@ async function GoalsBudgetsCard() {
     kinsenasTxns: thisKinsenas,
     today,
   });
-  const BAR = { sea: "bg-sea", sun: "bg-sun", coral: "bg-coral" } as const;
+  const BAR = { sea: "bg-sea-mark", sun: "bg-sun", coral: "bg-coral-mark" } as const;
   return (
     <section
       aria-labelledby="goals-budgets-heading"
-      className="flex flex-col gap-3 rounded-[20px] bg-card px-4 py-3.5 text-ink"
+      className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5 text-ink"
     >
       <span className="flex items-baseline justify-between">
         <h2 id="goals-budgets-heading" className="font-display text-xl font-semibold">
@@ -487,7 +522,7 @@ async function GoalsBudgetsCard() {
         </h2>
         <Link
           href={goals.length ? "/insights#goals" : "/plan/budgets"}
-          className="text-sm font-extrabold text-sea"
+          className="tap text-sm font-extrabold text-sea"
         >
           {goals.length ? "Insights ›" : `This ${span} ›`}
         </Link>
@@ -505,7 +540,7 @@ async function GoalsBudgetsCard() {
           <Link
             key={`${r.kind}-${r.id}`}
             href={r.kind === "goal" ? "/insights#goals" : "/plan/budgets"}
-            className="-mx-2 flex flex-col gap-1 rounded-[14px] px-2 py-1 hover:bg-sea-tint"
+            className="-mx-2 flex flex-col gap-1 rounded-xl px-2 py-1 hover:bg-sea-tint"
           >
             <span className="flex justify-between gap-3 text-sm">
               <span className="truncate font-bold">{name}</span>
@@ -525,7 +560,7 @@ async function GoalsBudgetsCard() {
                 style={{ width: `${Math.min(100, (r.spent / r.limit) * 100)}%` }}
               />
             </span>
-            <span className="text-[13px] text-muted">{when}</span>
+            <span className="text-footnote text-muted">{when}</span>
           </Link>
         );
       })}
@@ -560,15 +595,20 @@ function DueRow({
         <span className={`truncate font-bold ${paid ? "text-muted line-through" : ""}`}>
           {item.name}
         </span>
-        <span className={`text-[13px] ${late ? "font-bold text-coral-text" : "text-muted"}`}>
+        <span className={`text-footnote ${late ? "font-bold text-coral-text" : "text-muted"}`}>
           {meta}
         </span>
         {item.pay && !paid && (
-          <details className="text-[13px] text-muted">
+          <details className="text-footnote text-muted">
             <summary className="w-fit cursor-pointer font-bold text-sea-dark">
-              {formatPeso(item.pay.gross)} −{" "}
-              {formatPeso(roundCents(item.pay.gross - (item.amount ?? 0)))} taken
+              {payText(item.pay)}
             </summary>
+            {item.pay.allowance && (
+              <p className="mt-1 flex justify-between gap-3">
+                <span>+ {item.pay.allowance.name}</span>
+                <span>{formatPeso(item.pay.allowance.amount)}</span>
+              </p>
+            )}
             {/* Contributions first, right after gross pay; then tax, the rest and salary loans. */}
             {[
               item.pay.deductions.filter((d) => isContribution(d.kind)),
@@ -596,7 +636,7 @@ function DueRow({
         )}
       </span>
       <span
-        className={`font-display text-[17px] font-semibold ${paid ? "text-muted line-through" : incoming ? "text-sea" : ""}`}
+        className={`font-display text-lg font-semibold ${paid ? "text-muted line-through" : incoming ? "text-sea" : ""}`}
       >
         {item.estimate && !paid && (
           <>
@@ -632,17 +672,17 @@ async function DollarsCard() {
         </h2>
         <Link
           href={one ? `/money/${one.id}` : "/money"}
-          className="text-sm font-extrabold text-sea"
+          className="tap text-sm font-extrabold text-sea"
         >
           {one ? `${one.name} ›` : "Money ›"}
         </Link>
       </div>
-      <div className="flex flex-col gap-2 rounded-[20px] bg-card px-4 py-3.5">
+      <div className="flex flex-col gap-2 rounded-2xl bg-card px-4 py-3.5">
         {rate ? (
           <p className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span>
               US$1 ={" "}
-              <strong className="font-display text-[22px] font-semibold">
+              <strong className="font-display text-2xl font-semibold">
                 {formatPeso(rate.rate)}
               </strong>
             </span>
@@ -662,18 +702,18 @@ async function DollarsCard() {
             </span>
           </p>
         ) : (
-          <p className="text-[13px] text-muted">
+          <p className="text-footnote text-muted">
             Couldn&apos;t get today&apos;s rate, so this uses the rate you set on your dollar
             wallet. It tries again in a few minutes.
           </p>
         )}
-        <p className="text-[15px]">
+        <p className="text-sm">
           Your <strong>{formatMoney(total, "USD")}</strong> is worth ≈{" "}
-          <strong className="font-display text-[17px] font-semibold">{formatPeso(worth)}</strong>
+          <strong className="font-display text-lg font-semibold">{formatPeso(worth)}</strong>
         </p>
         {rate && (
           <p
-            className={`text-[15px] font-extrabold ${gain > 0 ? "text-sea-dark" : gain < 0 ? "text-coral-text" : "text-muted"}`}
+            className={`text-sm font-extrabold ${gain > 0 ? "text-sea-dark" : gain < 0 ? "text-coral-text" : "text-muted"}`}
           >
             {gain > 0 ? "▲ " : gain < 0 ? "▼ " : ""}
             {gain === 0 ? "No change" : `${gain > 0 ? "+" : "−"}${formatPeso(Math.abs(gain))}`}
@@ -685,7 +725,7 @@ async function DollarsCard() {
           </p>
         )}
         {wallets.length > 1 && (
-          <ul className="flex flex-col border-t border-line-soft pt-1.5 text-[13px]">
+          <ul className="flex flex-col border-t border-line-soft pt-1.5 text-footnote">
             {wallets.map((a) => (
               <li key={a.id} className="flex justify-between gap-3 py-1">
                 <span className="truncate">{a.name}</span>
@@ -717,7 +757,7 @@ function SafeToSpendSkeleton() {
   return (
     <section
       role="status"
-      className="relative flex flex-col gap-1.5 overflow-hidden rounded-[28px] bg-sea p-6 text-white lg:p-7"
+      className="relative flex flex-col gap-1.5 overflow-hidden rounded-3xl bg-sea p-6 text-white lg:p-7"
     >
       <span className="sr-only">Loading safe to spend</span>
       <div
@@ -740,12 +780,12 @@ function SafeToSpendSkeleton() {
 /** Shaped like the Next 30 days card. */
 function ForecastSkeleton() {
   return (
-    <div aria-hidden="true" className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5">
+    <div aria-hidden="true" className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5">
       <span className="flex items-baseline justify-between">
         <span className="font-display text-xl font-semibold">Next 30 days</span>
         <span className="text-sm font-extrabold text-sea">Forecast ›</span>
       </span>
-      <Bone className="h-16 w-full rounded-xl" />
+      <Bone className="h-16 w-full rounded-lg" />
       <Bone className="h-4 w-56 max-w-full" />
     </div>
   );

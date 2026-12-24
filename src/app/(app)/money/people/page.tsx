@@ -77,7 +77,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-0.5 rounded-2xl bg-card px-4 py-3">
+        <div className="flex flex-col gap-0.5 rounded-xl bg-card px-4 py-3">
           <span className="text-xs font-bold text-muted">Owed to you</span>
           <span className="font-display text-2xl font-semibold">{formatPeso(owedTotal)}</span>
           <span className="text-xs text-muted">
@@ -86,7 +86,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
             {overdue > 0 && <strong className="text-coral-text"> · {overdue} overdue</strong>}
           </span>
         </div>
-        <div className="flex flex-col gap-0.5 rounded-2xl bg-card px-4 py-3">
+        <div className="flex flex-col gap-0.5 rounded-xl bg-card px-4 py-3">
           <span className="text-xs font-bold text-muted">You owe</span>
           <span className="font-display text-2xl font-semibold">{formatPeso(oweTotal)}</span>
           <span className="text-xs text-muted">
@@ -98,20 +98,20 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
       <div className="grid grid-cols-2 gap-2">
         <Link
           href="/money/people/new"
-          className="flex h-12 items-center justify-center rounded-[18px] bg-sun font-extrabold text-ink"
+          className="flex h-12 items-center justify-center rounded-2xl bg-sun font-extrabold text-ink"
         >
           + Lend / borrow
         </Link>
         <Link
           href="/add?split=1"
-          className="flex h-12 items-center justify-center rounded-[18px] border-2 border-sea font-extrabold text-sea-dark"
+          className="flex h-12 items-center justify-center rounded-2xl border-2 border-sea-mark font-extrabold text-sea-dark"
         >
           + Split a bill
         </Link>
       </div>
 
       {people.length > 0 && (
-        <nav aria-label="View" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
+        <nav aria-label="View" className="grid grid-cols-2 gap-1 rounded-lg bg-card p-1">
           {[
             { label: "By person", href: "/money/people", on: !byBill },
             { label: "By bill", href: "/money/people?view=bills", on: byBill },
@@ -120,7 +120,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
               key={v.label}
               href={v.href}
               aria-current={v.on ? "page" : undefined}
-              className={`flex h-9 items-center justify-center rounded-lg text-sm ${
+              className={`flex h-11 items-center justify-center rounded-lg text-sm ${
                 v.on ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"
               }`}
             >
@@ -134,7 +134,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
         splitsReady ? (
           <Bills people={people} recent={recent} names={names} today={today} />
         ) : (
-          <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
+          <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
             To see split bills here, run <strong className="text-ink">Step 12</strong> in
             supabase/SQL_GUIDE.md (migrations/0012_split_groups.sql) in your Supabase project, then
             reload.
@@ -143,7 +143,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
       ) : people.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
           <Pong mood="listen" size={100} decorative />
-          <p className="max-w-xs text-[15px] text-muted">
+          <p className="max-w-xs text-sm text-muted">
             Lent someone money, or split dinner? I&apos;ll keep track of who owes whom, and I
             won&apos;t count pautang as yours to spend until it&apos;s paid back.
           </p>
@@ -151,10 +151,10 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
       ) : (
         <>
           <section aria-labelledby="owe-you-heading" className="flex flex-col gap-2">
-            <h2 id="owe-you-heading" className="text-[13px] font-extrabold text-muted">
+            <h2 id="owe-you-heading" className="text-footnote font-extrabold text-muted">
               OWE YOU · OLDEST FIRST
             </h2>
-            <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+            <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
               {[...oweYou]
                 .sort((a, b) => sinceOldest(a).localeCompare(sinceOldest(b)))
                 .map((p) => {
@@ -171,7 +171,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-bold">{p.name}</span>
                           <span
-                            className={`truncate text-[13px] ${late ? "font-bold text-coral-text" : "text-muted"}`}
+                            className={`truncate text-footnote ${late ? "font-bold text-coral-text" : "text-muted"}`}
                           >
                             {next
                               ? `${next.dueOn < today ? "Late · was due" : "Next"} ${formatPeso(next.amount)}${next.dueOn < today ? "" : " due"} ${formatShortDay(next.dueOn, today)}`
@@ -184,7 +184,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
                         </span>
                         {/* The amount wraps before the name gets squeezed out. */}
                         <span className="flex max-w-[48%] min-w-0 flex-col items-end text-right">
-                          <span className="font-display text-[17px] font-semibold whitespace-nowrap">
+                          <span className="font-display text-lg font-semibold whitespace-nowrap">
                             {formatPeso(roundCents(p.balance + interest))}
                           </span>
                           {interest > 0 && (
@@ -199,16 +199,16 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
                   );
                 })}
               {!oweYou.length && (
-                <li className="py-3 text-[15px] text-muted">Nobody owes you right now.</li>
+                <li className="py-3 text-sm text-muted">Nobody owes you right now.</li>
               )}
             </ul>
           </section>
 
           <section aria-labelledby="you-owe-heading" className="flex flex-col gap-2">
-            <h2 id="you-owe-heading" className="text-[13px] font-extrabold text-muted">
+            <h2 id="you-owe-heading" className="text-footnote font-extrabold text-muted">
               YOU OWE
             </h2>
-            <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+            <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
               {youOwe.map((p) => (
                 <li
                   key={p.id}
@@ -221,7 +221,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
                     <Avatar name={p.name} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate font-bold">{p.name}</span>
-                      <span className="truncate text-[13px] text-muted">
+                      <span className="truncate text-footnote text-muted">
                         {dueDate(p) ? `Due ${formatShortDay(dueDate(p)!, today)}` : lastNote(p)}
                       </span>
                     </span>
@@ -230,7 +230,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
                 </li>
               ))}
               {!youOwe.length && (
-                <li className="py-3 text-[15px] text-muted">You don&apos;t owe anyone. Nice!</li>
+                <li className="py-3 text-sm text-muted">You don&apos;t owe anyone. Nice!</li>
               )}
             </ul>
           </section>
@@ -256,10 +256,10 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
 
           {archivedPeople.length > 0 && (
             <section aria-labelledby="archived-people-heading" className="flex flex-col gap-2">
-              <h2 id="archived-people-heading" className="text-[13px] font-extrabold text-muted">
+              <h2 id="archived-people-heading" className="text-footnote font-extrabold text-muted">
                 ARCHIVED
               </h2>
-              <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+              <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
                 {archivedPeople.map((a) => (
                   <li
                     key={a.id}
@@ -273,7 +273,7 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate font-bold">{a.name}</span>
                         {a.balance !== 0 && (
-                          <span className="text-[13px]">
+                          <span className="text-footnote">
                             {a.balance > 0 ? "Owed you" : "You owed"}{" "}
                             {formatPeso(Math.abs(a.balance))}
                           </span>
@@ -322,7 +322,7 @@ function Bills({
   const done = bills.filter((b) => b.owed === 0).slice(0, 10);
 
   const list = (rows: typeof bills) => (
-    <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+    <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
       {rows.map((b) => (
         <li key={b.split.splitId} className="border-b border-line-soft last:border-0">
           <BillRow {...b} wallet={names.get(b.split.accountId) ?? "Removed wallet"} today={today} />
@@ -334,13 +334,13 @@ function Bills({
   return (
     <>
       <section aria-labelledby="bills-open-heading" className="flex flex-col gap-2">
-        <h2 id="bills-open-heading" className="text-[13px] font-extrabold text-muted">
+        <h2 id="bills-open-heading" className="text-footnote font-extrabold text-muted">
           STILL OWED · NEWEST FIRST
         </h2>
         {open.length ? (
           list(open)
         ) : (
-          <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
+          <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
             {bills.length
               ? "Everyone has paid back their share. Nice!"
               : "No split bills yet. Tap + Split a bill when you pay for a group."}
@@ -349,7 +349,7 @@ function Bills({
       </section>
       {done.length > 0 && (
         <section aria-labelledby="bills-done-heading" className="flex flex-col gap-2">
-          <h2 id="bills-done-heading" className="text-[13px] font-extrabold text-muted">
+          <h2 id="bills-done-heading" className="text-footnote font-extrabold text-muted">
             PAID BACK
           </h2>
           {list(done)}
@@ -383,13 +383,13 @@ function BillRow({
       className="flex min-h-14 items-center gap-3 py-2.5 text-ink"
     >
       <span
-        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] ${info.tint}`}
+        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl ${info.tint}`}
       >
         <PathIcon d={info.icon} size={21} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-bold">{split.title}</span>
-        <span className="truncate text-[13px] text-muted">
+        <span className="truncate text-footnote text-muted">
           {formatShortDay(split.occurredOn, today)} · {wallet} ·{" "}
           {owed > 0
             ? `${stillOwe} of ${people} still owe`
@@ -397,7 +397,7 @@ function BillRow({
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
-        <span className="font-display text-[17px] font-semibold">
+        <span className="font-display text-lg font-semibold">
           {formatPeso(owed > 0 ? owed : split.total)}
         </span>
         <span className="text-xs text-muted">

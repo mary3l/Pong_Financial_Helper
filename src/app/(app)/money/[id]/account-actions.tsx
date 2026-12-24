@@ -14,6 +14,7 @@ import { assignPlanToPerson, theyPaidInstallments } from "@/app/people-actions";
 import { removeWallet, restoreWallet } from "@/app/wallet-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { showToast } from "@/components/toast";
 import type { Account, InstallmentPlan } from "@/lib/data";
@@ -38,7 +39,7 @@ export function PayBillButton({ ids, total }: { ids: string[]; total: number }) 
             setError(result.error ?? null);
           })
         }
-        className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+        className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Paying…" : `Pay bill · ${formatPeso(total)}`}
       </button>
@@ -67,7 +68,7 @@ export function TheyPaidButton({ ids, label }: { ids: string[]; label: string })
             setError(result.error ?? null);
           })
         }
-        className="h-10 shrink-0 rounded-full border-2 border-sea px-3.5 text-[13px] font-extrabold whitespace-nowrap text-sea-dark disabled:opacity-60"
+        className="h-11 shrink-0 rounded-full border-2 border-sea-mark px-3.5 text-footnote font-extrabold whitespace-nowrap text-sea-dark disabled:opacity-60"
       >
         {pending ? "Saving…" : label}
       </button>
@@ -118,7 +119,7 @@ export function AssignPlanButton({
       type="button"
       aria-haspopup="dialog"
       onClick={() => setOpen(true)}
-      className="w-fit text-[13px] font-extrabold text-sea-dark underline"
+      className="w-fit text-footnote font-extrabold text-sea-dark underline"
     >
       Assign to someone
     </button>
@@ -201,16 +202,9 @@ export function AssignPlanButton({
               <button
                 type="submit"
                 disabled={pending}
-                className="h-11 rounded-[14px] bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Saving…" : `${who || "They"} pays it`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-              >
-                Cancel
               </button>
             </div>
           </form>
@@ -291,7 +285,7 @@ export function EditPlanButton({
         aria-haspopup="dialog"
         aria-label={`Edit ${savedName}`}
         onClick={start}
-        className="h-9 rounded-full px-3 text-xs font-extrabold text-sea-dark hover:bg-sea-tint"
+        className="h-11 rounded-full px-3 text-xs font-extrabold text-sea-dark hover:bg-sea-tint"
       >
         Edit
       </button>
@@ -350,14 +344,14 @@ export function EditPlanButton({
               </div>
             )}
             {diff !== 0 && (
-              <label className="flex items-start gap-3 rounded-[14px] bg-card px-3 py-2.5">
+              <label className="flex items-start gap-3 rounded-xl bg-card px-3 py-2.5">
                 <input
                   type="checkbox"
                   checked={adjustOwed}
                   onChange={(e) => setAdjustOwed(e.target.checked)}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-sea"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-sea-mark"
                 />
-                <span className="text-[13px] font-bold">
+                <span className="text-footnote font-bold">
                   {diff > 0 ? "Add" : "Take"} {formatPeso(Math.abs(diff))} {diff > 0 ? "to" : "off"}{" "}
                   what I owe on {lineName}
                 </span>
@@ -370,16 +364,9 @@ export function EditPlanButton({
               <button
                 type="submit"
                 disabled={pending}
-                className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-              >
-                Cancel
               </button>
             </div>
           </form>
@@ -400,41 +387,31 @@ export function RemovePlanButton({
   /** Remove deletes the purchase too (see removePlan), so the confirm says so. */
   deletesPurchase?: boolean;
 }) {
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
     <span className="flex flex-col items-end">
-      <button
-        type="button"
-        disabled={pending}
-        aria-label={
-          confirm ? `Confirm ${deletesPurchase ? "delete" : "remove"} ${name}` : `Remove ${name}`
+      <ConfirmButton
+        title={`${deletesPurchase ? "Delete" : "Remove"} ${name}?`}
+        message={
+          deletesPurchase
+            ? "Nothing on it is paid yet, so the purchase is deleted too. This can't be undone."
+            : "Its unpaid payments go. Payments you already made stay in Activity."
         }
-        onClick={() => {
-          if (!confirm) {
-            setConfirm(true);
-            return;
-          }
+        confirmLabel={deletesPurchase ? "Delete purchase" : "Remove plan"}
+        onConfirm={() =>
           startTransition(async () => {
             const result = await removePlan(id);
             if (result.error) setError(result.error);
             else showToast(`${deletesPurchase ? "Deleted" : "Removed"} · ${name}`);
-          });
-        }}
-        onBlur={() => setConfirm(false)}
-        className={`h-9 rounded-full px-3 text-xs font-extrabold disabled:opacity-60 ${
-          confirm ? "bg-coral text-white" : "text-coral-text hover:bg-coral-tint"
-        }`}
+          })
+        }
+        disabled={pending}
+        aria-label={`Remove ${name}`}
+        className="h-11 rounded-full px-3 text-xs font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
       >
-        {pending
-          ? "Removing…"
-          : confirm
-            ? deletesPurchase
-              ? "Tap to delete purchase"
-              : "Tap to remove"
-            : "Remove"}
-      </button>
+        {pending ? "Removing…" : "Remove"}
+      </ConfirmButton>
       <span role="alert" className="text-xs font-bold text-coral-text empty:hidden">
         {error}
       </span>
@@ -460,7 +437,6 @@ export function AccountActions({
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(startEditing);
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const editable = account.type === "credit_line" || (account.type === "loan" && loan);
@@ -469,6 +445,16 @@ export function AccountActions({
     setEditing(false);
     // Opened from a link (?edit=1#edit): drop it, so a reload doesn't open it again.
     clearQuery("edit");
+  }
+
+  function archiveOrRestore() {
+    startTransition(async () => {
+      const result = account.archived
+        ? await restoreWallet(account.id)
+        : await removeWallet(account.id);
+      if (result.error) setError(result.error);
+      else if (!account.archived && !result.archived) router.push("/money");
+    });
   }
 
   return (
@@ -480,7 +466,7 @@ export function AccountActions({
             <LoanEditForm account={account} {...loan} onDone={stopEditing} />
           ) : (
             // Its chips are mint, made for a card: keep it on one.
-            <div className="rounded-[20px] bg-card p-4">
+            <div className="rounded-2xl bg-card p-4">
               <CreditLineForm account={account} onDone={stopEditing} />
             </div>
           )}
@@ -493,44 +479,33 @@ export function AccountActions({
             aria-haspopup="dialog"
             aria-label={`Edit ${account.name}`}
             onClick={() => setEditing(true)}
-            className="h-10 rounded-[14px] bg-card px-4 text-sm font-extrabold text-ink hover:bg-sea-tint"
+            className="h-11 rounded-xl bg-card px-4 text-sm font-extrabold text-ink hover:bg-sea-tint"
           >
             Edit
           </button>
         )}
-        <button
-          type="button"
-          disabled={pending}
-          onBlur={() => setConfirm(false)}
-          onClick={() => {
-            if (!account.archived && !confirm) {
-              setConfirm(true);
-              return;
-            }
-            startTransition(async () => {
-              const result = account.archived
-                ? await restoreWallet(account.id)
-                : await removeWallet(account.id);
-              if (result.error) setError(result.error);
-              else if (!account.archived && !result.archived) router.push("/money");
-            });
-          }}
-          className={`h-10 rounded-[14px] px-4 text-sm font-extrabold disabled:opacity-60 ${
-            account.archived
-              ? "bg-card text-ink"
-              : confirm
-                ? "bg-coral text-white"
-                : "text-coral-text hover:bg-coral-tint"
-          }`}
-        >
-          {account.archived ? "Restore" : confirm ? "Tap again to remove" : "Remove"}
-        </button>
+        {account.archived ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={archiveOrRestore}
+            className="h-11 rounded-xl bg-card px-4 text-sm font-extrabold text-ink disabled:opacity-60"
+          >
+            Restore
+          </button>
+        ) : (
+          <ConfirmButton
+            title={`Remove ${account.name}?`}
+            message="If it has history, it's archived instead, so your past transactions stay right."
+            confirmLabel="Remove"
+            onConfirm={archiveOrRestore}
+            disabled={pending}
+            className="h-11 rounded-xl px-4 text-sm font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
+          >
+            {pending ? "Removing…" : "Remove"}
+          </ConfirmButton>
+        )}
       </div>
-      {confirm && (
-        <p className="max-w-60 text-right text-xs text-muted">
-          With history, it&apos;s archived instead, so your past transactions stay right.
-        </p>
-      )}
       <p
         role="alert"
         className="max-w-60 text-right text-sm font-bold text-coral-text empty:hidden"
@@ -544,43 +519,33 @@ export function AccountActions({
 /** A loan added by mistake or twice: removes it and everything it logged. At the bottom of its page. */
 export function DeleteLoanForGood({ account }: { account: Account }) {
   const router = useRouter();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
     <div className="flex flex-col gap-2">
       {account.type === "loan" && (
-        <div className="mt-2 flex flex-col gap-2 rounded-[20px] bg-coral-tint p-4">
+        <div className="mt-2 flex flex-col gap-2 rounded-2xl bg-coral-tint p-4">
           <p className="text-sm leading-snug">
             <strong>Added by mistake, or twice?</strong> Delete for good removes {account.name} and
             everything it logged: the money it put into a wallet, its payments and their interest.
             Wallet balances go back to what they&apos;d be without it. This can&apos;t be undone.
           </p>
-          <button
-            type="button"
-            disabled={pending}
-            onBlur={() => setConfirmDelete(false)}
-            onClick={() => {
-              if (!confirmDelete) {
-                setConfirmDelete(true);
-                return;
-              }
+          <ConfirmButton
+            title={`Delete ${account.name} for good?`}
+            message="Everything it logged goes too, and wallet balances change to match. This can't be undone."
+            confirmLabel="Delete for good"
+            onConfirm={() =>
               startTransition(async () => {
                 const result = await deleteLoanForGood(account.id);
                 if (result.error) setError(result.error);
                 else router.push("/money");
-              });
-            }}
-            className={`h-11 w-fit rounded-[14px] px-4 font-extrabold disabled:opacity-60 ${
-              confirmDelete ? "bg-coral text-white" : "bg-card text-coral-text"
-            }`}
+              })
+            }
+            disabled={pending}
+            className="h-11 w-fit rounded-xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
           >
-            {pending && confirmDelete
-              ? "Deleting…"
-              : confirmDelete
-                ? "Tap again to delete for good"
-                : "Delete for good"}
-          </button>
+            {pending ? "Deleting…" : "Delete for good"}
+          </ConfirmButton>
         </div>
       )}
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
@@ -606,7 +571,7 @@ export function FixBillDatesButton({ lineId, count }: { lineId: string; count: n
             if (result.error) setError(result.error);
           });
         }}
-        className="h-11 self-start rounded-[14px] bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
+        className="h-11 self-start rounded-xl bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
       >
         {pending
           ? "Moving…"
@@ -722,7 +687,7 @@ export function UpcomingPayments({
       type="button"
       aria-haspopup="dialog"
       onClick={() => setOpen(true)}
-      className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+      className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
     >
       + Upcoming payment or installment
     </button>
@@ -733,7 +698,7 @@ export function UpcomingPayments({
       {open && (
         <FormDialog title="Upcoming payment" onClose={close}>
           <form onSubmit={save} className="flex flex-col gap-3">
-            <p className="text-[13px] text-muted">
+            <p className="text-footnote text-muted">
               A bill or an installment on {account.name}, like one its app already shows. It goes
               into Coming up, your forecast and Safe to spend.
             </p>
@@ -867,7 +832,7 @@ export function UpcomingPayments({
               </div>
             </div>
             {valid && dates.length > 0 && (
-              <p className="text-[13px] text-muted">
+              <p className="text-footnote text-muted">
                 {formatPeso(each)} on{" "}
                 {dates
                   .slice(0, 3)
@@ -879,14 +844,14 @@ export function UpcomingPayments({
                 {interest > 0 && `, ${formatPeso(interest)} of it interest or fees`}
               </p>
             )}
-            <label className="flex items-start gap-3 rounded-[14px] bg-card px-3 py-2.5">
+            <label className="flex items-start gap-3 rounded-xl bg-card px-3 py-2.5">
               <input
                 type="checkbox"
                 checked={addToOwed}
                 onChange={(e) => setOwedChoice(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-sea"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-sea-mark"
               />
-              <span className="flex flex-col text-[13px]">
+              <span className="flex flex-col text-footnote">
                 <span className="font-bold">
                   Add {owedLeft > 0 ? formatPeso(owedLeft) : "it"} to what I owe on {account.name}
                 </span>
@@ -906,16 +871,9 @@ export function UpcomingPayments({
               <button
                 type="submit"
                 disabled={pending}
-                className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Saving…" : left > 1 ? `Add ${left} payments` : "Add payment"}
-              </button>
-              <button
-                type="button"
-                onClick={close}
-                className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-              >
-                Cancel
               </button>
             </div>
           </form>

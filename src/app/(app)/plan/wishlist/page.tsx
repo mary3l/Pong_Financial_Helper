@@ -47,7 +47,7 @@ async function Wishlist() {
   ]);
   if (wishes === "missing") {
     return (
-      <p className="rounded-[20px] bg-card p-5 text-muted">
+      <p className="rounded-2xl bg-card p-5 text-muted">
         To use your wishlist, run step 29 in <code>supabase/SQL_GUIDE.md</code> first.
       </p>
     );
@@ -101,7 +101,7 @@ async function Wishlist() {
 function WishlistSkeleton() {
   return (
     <PageLoading>
-      <Bone className="h-12 w-full rounded-2xl" />
+      <Bone className="h-12 w-full rounded-xl" />
       <CardSkeleton />
       <CardSkeleton />
     </PageLoading>

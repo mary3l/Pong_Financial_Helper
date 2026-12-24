@@ -14,7 +14,7 @@ export const metadata = { title: "Add loan · Pong Money" };
 export default function NewLoanPage() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
-      <Link href="/money" className="flex h-10 w-fit items-center font-extrabold text-sea-dark">
+      <Link href="/money" className="flex h-11 w-fit items-center font-extrabold text-sea-dark">
         ‹ Money
       </Link>
       <h1 className="font-display text-3xl font-semibold">Add loan</h1>

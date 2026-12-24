@@ -2,6 +2,7 @@ import { addDays, dateInMonth, formatShortDay, weekdayOf, type Period } from "@/
 import { roundCents } from "@/lib/money";
 import {
   MAX_GAP_DAYS,
+  SHORT_WEEKDAYS,
   WEEKDAYS,
   nextOccurrence,
   occurrences,
@@ -13,9 +14,12 @@ import {
 // Payroll calculator (see 0013_payroll.sql). Pay per day: your daily rate
 // times the days you worked in a cutoff (no work, no pay). Pay per month
 // (0023): the cutoff's share of your monthly pay, minus each work day you
-// missed. Either way minus late minutes, plus overtime. Nobody deducts
-// anything from it: SSS, PhilHealth, Pag-IBIG and the 8% income tax are
-// bills you pay yourself, so they live in Money going out.
+// missed. Either way minus late minutes, plus overtime. Paid by the week
+// from a monthly salary, each payday is the salary ÷ the month's 4 or 5
+// paydays. An employee's office then takes contributions, tax and loans, and
+// adds PERA to the month's first payday (paydayAmounts). The self-employed
+// pay SSS, PhilHealth, Pag-IBIG and the 8% income tax themselves, so those
+// live in Money going out.
 //
 // Cutoffs follow how often you're paid (your payday):
 //
@@ -149,7 +153,16 @@ export type PayrollSettings = {
   cutoffChanges?: readonly CutoffChange[];
   /** How you earn (migration 0025). Missing: self-employed, as before. */
   employment?: Employment;
+  /** PERA or another allowance: a month's worth, added to the month's first payday (migration 0035). */
+  allowance?: number;
+  /** Your pay changes each time (migration 0035): nothing to work out, you type what came in. */
+  varies?: boolean;
 };
+
+/** What the allowance is called: PERA for government, an allowance for anyone else. */
+export function allowanceName(employment: Employment | undefined): string {
+  return employment === "government" ? "PERA" : "Allowance";
+}
 
 /**
  * A weekend day: off, a regular work day (a day's pay, late counts), or
@@ -440,6 +453,8 @@ export type PayrollDay = {
   note: string | null;
   /** Worked only: "08:12". Null means on time. */
   timeIn: string | null;
+  /** Leave only: you still get the day's pay (migration 0035). Missing: unpaid. */
+  paid?: boolean;
 };
 
 export type OvertimeEntry = {
@@ -548,6 +563,8 @@ export type CutoffPay = {
   workedDays: number;
   sickDays: number;
   personalDays: number;
+  /** Leave on a regular work day that still gets its pay. */
+  paidLeaveDays: number;
   /**
    * Pay per month: the share of it this cutoff gets (0.5 twice a month).
    * Null: pay per day, so the base is days worked × your daily rate.
@@ -587,8 +604,9 @@ export function shareOf(cutoffs: Cutoffs): number | null {
  * Pay for one cutoff. Per day: days worked × daily rate (no work, no pay).
  * Per month (`share` given and a monthly pay set): that share of it, minus
  * each regular day you didn't work, plus a day's rate for each day you came
- * in that's usually off. Then minus late, plus overtime. Leave is unpaid. A
- * weekend set as overtime only pays its overtime hours.
+ * in that's usually off. Then minus late, plus overtime. Leave is unpaid
+ * unless it's marked paid. A weekend set as overtime only pays its overtime
+ * hours. Per month, days before you started are missed too.
  */
 export function cutoffPay(
   s: PayrollSettings,
@@ -605,13 +623,23 @@ export function cutoffPay(
   const otMinutes = overtime.reduce((sum, o) => sum + overtimeMinutes(o), 0);
   const perMinute = hourlyRate(s) / 60;
   const monthly = s.monthlyPay && share !== null ? share : null;
-  const missedDays = monthly !== null ? regular.filter((d) => d.status !== "worked").length : 0;
-  const extraDays = monthly !== null ? worked.length - (regular.length - missedDays) : 0;
-  const basePay = roundCents(
-    monthly !== null
-      ? s.monthlyPay! * monthly + extraDays * s.dailyRate
-      : worked.length * s.dailyRate,
+  const paidLeaveDays = regular.filter((d) => d.status === "leave" && d.paid).length;
+  const unpaid = regular.filter((d) => d.status !== "worked" && !(d.status === "leave" && d.paid));
+  const beforeStart = days.filter(
+    (d) => s.startedOn !== null && d.date < s.startedOn && dayKind(d.date, s) === "regular",
   );
+  const missedDays = monthly !== null ? unpaid.length + beforeStart.length : 0;
+  const extraDays =
+    monthly !== null ? worked.filter((d) => dayKind(d.date, s) === "off").length : 0;
+  // A cutoff that was over before you started pays nothing.
+  const notYet = monthly !== null && days.length > 0 && counted.length === 0;
+  const basePay = notYet
+    ? 0
+    : roundCents(
+        monthly !== null
+          ? s.monthlyPay! * monthly + extraDays * s.dailyRate
+          : (worked.length + paidLeaveDays) * s.dailyRate,
+      );
   const missedDeduction = roundCents(missedDays * s.dailyRate);
   const lateDeduction = roundCents(lateMinutes * perMinute);
   const overtimePay = roundCents(otMinutes * perMinute * s.overtimeRate);
@@ -619,6 +647,7 @@ export function cutoffPay(
     workedDays: worked.length,
     sickDays: days.filter((d) => d.status === "leave" && d.leaveType === "sick").length,
     personalDays: days.filter((d) => d.status === "leave" && d.leaveType === "personal").length,
+    paidLeaveDays,
     share: monthly,
     basePay,
     missedDays,
@@ -659,7 +688,15 @@ export type PayrollRecords = {
   deductions?: Deduction[];
   /** Payments on loans your office takes from your pay (migration 0025). Missing: none. */
   salaryLoans?: SalaryLoan[];
+  /** Months you checked (migration 0035), by "2027-01". Missing until it's run. */
+  months?: PayMonths;
 };
+
+/**
+ * What each payday of a month brings, after deductions, as you typed it from
+ * your payslip: one per payday, in order. Null: you said Pong's are right.
+ */
+export type PayMonths = Record<string, readonly number[] | null>;
 
 /** Which contribution a deduction is (migration 0025); "other" for a union fee and the like. */
 export type DeductionKind = "gsis" | "sss" | "philhealth" | "pagibig" | "tax" | "other";
@@ -683,7 +720,7 @@ export function isContribution(kind: DeductionKind | undefined): boolean {
   return kind === "gsis" || kind === "sss" || kind === "philhealth" || kind === "pagibig";
 }
 
-/** The month's last payday, or split evenly over each payday of the month. */
+/** The month's last payday, or split evenly over each payday of the month (how new ones start). */
 export type DeductionTaken = "last" | "each";
 
 /**
@@ -750,6 +787,24 @@ export function salaryLoansOf(
     );
 }
 
+/** The paydays in a month ("2027-01"), in order. */
+export function paydaysIn(month: string, schedule: Schedule): string[] {
+  const start = `${month}-01`;
+  return occurrences(schedule, start, addDays(start, 32)).filter((d) => d.slice(0, 7) === month);
+}
+
+/** What a payday is called: "Week 2", "1st payday", "Payday" (once a month) or "Mon" (paid by the day). */
+export function paydayLabel(date: string, schedule: Schedule): string {
+  if (schedule.frequency === "daily") return SHORT_WEEKDAYS[weekdayOf(date)];
+  if (schedule.frequency === "monthly") return "Payday";
+  const place = paydaysIn(date.slice(0, 7), schedule).indexOf(date) + 1;
+  return schedule.frequency === "weekly"
+    ? `Week ${place}`
+    : place === 1
+      ? "1st payday"
+      : "2nd payday";
+}
+
 /** What comes off one payday: monthly deductions on the month's last payday, "each" ones split. */
 export function deductionsOn(
   payday: string,
@@ -764,12 +819,7 @@ export function deductionsOn(
   const out: Deduction[] = [];
   const split = deductions.filter((d) => d.taken === "each");
   if (split.length) {
-    const start = `${month}-01`;
-    const count = Math.max(
-      1,
-      occurrences(schedule, start, addDays(start, 32)).filter((d) => d.slice(0, 7) === month)
-        .length,
-    );
+    const count = Math.max(1, paydaysIn(month, schedule).length);
     for (const d of split) {
       const share = roundCents(d.amount / count);
       // The last payday takes what rounding left, so the month adds up.
@@ -832,7 +882,7 @@ export function defaultDeductions(employment: Employment): Omit<SavedDeduction, 
     kind,
     name,
     amount: null,
-    taken: "last" as const,
+    taken: "each" as const,
   });
   const tax = {
     kind: "tax" as const,
@@ -1029,19 +1079,61 @@ export function paydayFor(cutoff: Period, schedule: Schedule, cutoffs?: Cutoffs)
 }
 
 export type PaydayAmount = {
-  /** What lands in your wallet: gross pay minus what your office takes. */
+  /** What lands in your wallet: gross pay minus what your office takes, plus your allowance. */
   amount: number;
   estimate: boolean;
   /** The day it's actually paid, when a cutoff's payday moved. */
   paidOn?: string;
-  /** When your office takes contributions from this payday: pay before them, and each one. */
+  /** When your office takes something, or adds an allowance: pay before them, and each one. */
   gross?: number;
   deductions?: Deduction[];
+  /** PERA or another allowance that comes with this payday. */
+  allowance?: { name: string; amount: number };
+  /** You typed this payday's amount yourself. */
+  edited?: boolean;
+  /** A share of a monthly salary paid by the week: known in full, so only the amount matters. */
+  share?: boolean;
 };
+
+/** Paid by the week from a fixed monthly salary: the salary ÷ the month's paydays. */
+export function isWeeklySalary(
+  records: Pick<PayrollRecords, "settings" | "changes">,
+  date: string,
+): boolean {
+  return (
+    records.settings.frequency === "weekly" &&
+    !records.settings.varies &&
+    Boolean(settingsFor(records, date).monthlyPay)
+  );
+}
+
+/**
+ * One week's pay before deductions, out of a monthly salary: what's left of
+ * it after what's split over every payday, ÷ the month's paydays, in whole
+ * pesos. The pesos and centavos left over go with the 2nd payday, so the
+ * month adds up to the salary.
+ */
+function weekOfSalary(
+  salary: number,
+  splitDeductions: number,
+  splitHere: number,
+  paydays: number,
+  index: number,
+): number {
+  const net = roundCents(salary - splitDeductions);
+  if (net <= 0) return roundCents(salary / paydays);
+  const each = Math.floor(net / paydays);
+  const leftover = index === Math.min(1, paydays - 1) ? roundCents(net - each * paydays) : 0;
+  return roundCents(each + leftover + splitHere);
+}
+
+const sumOf = (list: readonly { amount: number }[]) =>
+  roundCents(list.reduce((sum, d) => sum + d.amount, 0));
 
 /**
  * Payday amounts by their usual date, for the forecast, from `from` up to
- * but not including `until`.
+ * but not including `until`: gross pay − what your office takes + your
+ * allowance (with the month's first payday). Amounts you typed for a month win.
  */
 export function paydayAmounts(
   records: PayrollRecords,
@@ -1052,22 +1144,139 @@ export function paydayAmounts(
 ): Record<string, PaydayAmount> {
   const index = indexRecords(records);
   const rule = cutoffRuleOf(records.settings);
+  const { allowance: monthlyAllowance = 0, employment } = records.settings;
+  const splitDeductions = sumOf((records.deductions ?? []).filter((d) => d.taken === "each"));
   const out: Record<string, PaydayAmount> = {};
   for (const date of occurrences(schedule, from, until)) {
     const cutoffs = cutoffsPaidOn(date, schedule, rule);
     const pays = cutoffs.map((c) => payForCutoff(records, c, today, index));
     const moved = cutoffs.map((c) => changeOf(c, rule)?.paidOn).find(Boolean);
-    const gross = roundCents(pays.reduce((sum, p) => sum + p.total, 0));
     const taken = deductionsOn(date, schedule, records.deductions, records.salaryLoans);
-    const off = roundCents(taken.reduce((sum, d) => sum + d.amount, 0));
+    const paydays = paydaysIn(date.slice(0, 7), schedule);
+    const place = paydays.indexOf(date);
+    const salary =
+      rule.every === "week" ? settingsFor(records, cutoffs.at(-1)!.start).monthlyPay : null;
+    const paid = moved && moved !== date ? { paidOn: moved } : {};
+
+    const typed = records.months?.[date.slice(0, 7)];
+    if (typed && typed.length === paydays.length) {
+      // From your payslip, so after everything. A salary loan is still paid from it.
+      const loans = typed[place] > 0 ? taken.filter((d) => d.loanPaymentId) : [];
+      out[date] = {
+        amount: typed[place],
+        estimate: false,
+        edited: true,
+        ...paid,
+        ...(salary ? { share: true } : {}),
+        ...(loans.length
+          ? { gross: roundCents(typed[place] + sumOf(loans)), deductions: loans }
+          : {}),
+      };
+      continue;
+    }
+
+    const gross = salary
+      ? Math.max(
+          0,
+          roundCents(
+            weekOfSalary(
+              salary,
+              splitDeductions,
+              sumOf(taken.filter((d) => d.taken === "each")),
+              paydays.length,
+              place,
+            ) +
+              pays.reduce(
+                (sum, p, i) =>
+                  sum +
+                  p.extraDays * settingsFor(records, cutoffs[i].start).dailyRate -
+                  p.missedDeduction -
+                  p.lateDeduction +
+                  p.overtimePay,
+                0,
+              ),
+          ),
+        )
+      : roundCents(pays.reduce((sum, p) => sum + p.total, 0));
+    const allowance = place === 0 ? monthlyAllowance : 0;
     out[date] = {
-      amount: Math.max(0, roundCents(gross - off)),
+      amount: Math.max(0, roundCents(gross - sumOf(taken) + allowance)),
       estimate: pays.some((p) => p.estimate),
-      ...(moved && moved !== date ? { paidOn: moved } : {}),
-      ...(taken.length ? { gross, deductions: taken } : {}),
+      ...paid,
+      ...(salary ? { share: true } : {}),
+      ...(taken.length || allowance ? { gross, deductions: taken } : {}),
+      ...(allowance ? { allowance: { name: allowanceName(employment), amount: allowance } } : {}),
     };
   }
   return out;
+}
+
+/** Several paydays added up, for "how Pong gets this": a month of them, or a week paid by the day. */
+export type PaySummary = {
+  /** Your monthly salary. Null: paid per day. */
+  salary: number | null;
+  /** Paid per day: how many days, and the rate when it's the same for all of them. */
+  days: number;
+  dailyRate: number | null;
+  /** Paid per day: those days' pay. */
+  base: number;
+  /** Days missed and late minutes, in pesos. */
+  missed: number;
+  /** Overtime and days off worked, in pesos. */
+  extra: number;
+  /** Contributions, tax, salary loans. */
+  taken: number;
+  allowance: number;
+  paydays: number;
+  /** Paid by the week from a salary: a usual week's pay. Null when something comes off one payday only. */
+  each: number | null;
+};
+
+/** Adds up the paydays on `dates`. Amounts typed for a month aren't Pong's to explain: null. */
+export function paySummary(
+  records: PayrollRecords,
+  schedule: Schedule,
+  dates: readonly string[],
+  today: string,
+): PaySummary | null {
+  if (!dates.length) return null;
+  const amounts = paydayAmounts(records, schedule, dates[0], addDays(dates.at(-1)!, 1), today);
+  const paid = dates.map((d) => amounts[d]).filter(Boolean);
+  if (!paid.length || paid.some((p) => p.edited)) return null;
+  const index = indexRecords(records);
+  const rule = cutoffRuleOf(records.settings);
+  const parts = dates
+    .flatMap((d) => cutoffsPaidOn(d, schedule, rule))
+    .map((c) => ({
+      pay: payForCutoff(records, c, today, index),
+      settings: settingsFor(records, c.start),
+    }));
+  const total = (of: (p: (typeof parts)[number]) => number) =>
+    roundCents(parts.reduce((sum, p) => sum + of(p), 0));
+  const last = parts.at(-1)!.settings;
+  const off = total((p) => p.pay.extraDays * p.settings.dailyRate);
+  const base = total((p) => p.pay.basePay);
+  const weekly = isWeeklySalary(records, dates.at(-1)!);
+  const rates = new Set(parts.map((p) => p.settings.dailyRate));
+  const taken = sumOf(paid.flatMap((p) => p.deductions ?? []));
+  const split = sumOf((records.deductions ?? []).filter((d) => d.taken === "each"));
+  return {
+    // Monthly from halves can be a centavo over: the salary itself is what you know.
+    salary: !last.monthlyPay
+      ? null
+      : weekly || Math.abs(base - off - last.monthlyPay) < 0.05
+        ? last.monthlyPay
+        : roundCents(base - off),
+    days: parts.reduce((sum, p) => sum + p.pay.workedDays + p.pay.paidLeaveDays, 0),
+    dailyRate: rates.size === 1 ? last.dailyRate : null,
+    base,
+    missed: total((p) => p.pay.missedDeduction + p.pay.lateDeduction),
+    extra: roundCents(total((p) => p.pay.overtimePay) + off),
+    taken,
+    allowance: roundCents(paid.reduce((sum, p) => sum + (p.allowance?.amount ?? 0), 0)),
+    paydays: dates.length,
+    each: weekly && taken === split ? Math.floor((last.monthlyPay! - taken) / dates.length) : null,
+  };
 }
 
 /**

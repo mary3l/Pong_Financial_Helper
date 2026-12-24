@@ -10,6 +10,7 @@ import {
 } from "@/app/grocery-list-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { Pong } from "@/components/pong";
 import type { PriceMemory } from "@/lib/grocery";
@@ -52,7 +53,7 @@ export function ListView({
     return (
       <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
         <Pong mood="ask" size={100} decorative />
-        <p className="max-w-xs text-[15px] text-muted">
+        <p className="max-w-xs text-sm text-muted">
           Run Step 34 in SQL_GUIDE.md to turn on grocery lists. Shop still works as before.
         </p>
       </div>
@@ -99,7 +100,7 @@ export function ListView({
 
       <section
         aria-live="polite"
-        className={`flex items-center gap-3 rounded-[22px] p-4 ${estimate.over > 0 ? "bg-sun-tint" : "bg-card"}`}
+        className={`flex items-center gap-3 rounded-2xl p-4 ${estimate.over > 0 ? "bg-sun-tint" : "bg-card"}`}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-xs font-bold text-muted uppercase">
@@ -108,14 +109,14 @@ export function ListView({
           <span className="font-display text-3xl font-semibold">
             {formatPeso(estimate.total)}
             {groceriesLeft !== null && (
-              <span className="text-[15px] font-bold text-muted">
+              <span className="text-sm font-bold text-muted">
                 {" "}
                 of {formatPeso(groceriesLeft)} left
               </span>
             )}
           </span>
           {estimate.unpriced > 0 && (
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               + {estimate.unpriced} {estimate.unpriced === 1 ? "item" : "items"} with no price yet
             </span>
           )}
@@ -134,8 +135,8 @@ export function ListView({
       </section>
 
       {estimate.drop.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-[20px] bg-card p-4">
-          <p className="text-[15px]">
+        <div className="flex flex-col gap-2 rounded-2xl bg-card p-4">
+          <p className="text-sm">
             Drop <strong>{estimate.drop.map((i) => i.name).join(", ")}</strong> →{" "}
             {formatPeso(estimate.afterDrop)}
             {groceriesLeft !== null && estimate.afterDrop <= groceriesLeft
@@ -151,21 +152,21 @@ export function ListView({
             type="button"
             onClick={dropSuggested}
             disabled={pending}
-            className="h-11 self-start rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+            className="h-11 self-start rounded-xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
           >
             {estimate.drop.length === 1 ? "Drop it" : "Drop them"}
           </button>
         </div>
       )}
       {estimate.drop.length === 0 && estimate.mustOver > 0 && (
-        <p className="rounded-[20px] bg-card p-4 text-sm font-bold text-coral-text">
+        <p className="rounded-2xl bg-card p-4 text-sm font-bold text-coral-text">
           Must-haves alone are {formatPeso(estimate.mustOver)} over. Mark some Nice to have, or
           lower the quantities.
         </p>
       )}
 
       {list.length ? (
-        <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+        <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
           {list.map((item) => {
             const cost = lineCost(item, memory, store);
             return (
@@ -179,7 +180,7 @@ export function ListView({
                   aria-label={`${item.name} done`}
                   disabled={pending}
                   onChange={(e) => run(() => tickListItem(item.id, e.target.checked))}
-                  className="h-6 w-6 shrink-0 accent-sea"
+                  className="h-6 w-6 shrink-0 accent-sea-mark"
                 />
                 <button
                   type="button"
@@ -192,11 +193,11 @@ export function ListView({
                     {item.name}
                     {item.qty !== 1 && ` × ${item.qty}`}
                   </span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-footnote text-muted">
                     {item.mustHave ? "Must-have" : "Nice to have"}
                   </span>
                 </button>
-                <span className="text-right text-[15px] font-bold">
+                <span className="text-right text-sm font-bold">
                   {cost === null ? <span className="text-muted">no price</span> : formatPeso(cost)}
                 </span>
               </li>
@@ -206,7 +207,7 @@ export function ListView({
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-8 text-center">
           <Pong mood="listen" size={90} decorative />
-          <p className="max-w-xs text-[15px] text-muted">
+          <p className="max-w-xs text-sm text-muted">
             Write what you need before you go. I&apos;ll price it from what you&apos;ve scanned and
             tell you if it fits your Groceries budget.
           </p>
@@ -222,7 +223,7 @@ export function ListView({
           type="button"
           aria-haspopup="dialog"
           onClick={() => setEditing("new")}
-          className="h-[52px] flex-1 rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+          className="h-[52px] flex-1 rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
         >
           + Add item
         </button>
@@ -243,7 +244,7 @@ export function ListView({
                 ),
               )
             }
-            className="h-[52px] rounded-[20px] bg-card px-4 font-extrabold text-sea-dark disabled:opacity-60"
+            className="h-[52px] rounded-2xl bg-card px-4 font-extrabold text-sea-dark disabled:opacity-60"
           >
             Add usual buys ({usual.length})
           </button>
@@ -253,7 +254,7 @@ export function ListView({
             type="button"
             disabled={pending}
             onClick={() => run(clearTickedItems)}
-            className="h-[52px] rounded-[20px] px-4 font-extrabold text-muted hover:bg-card disabled:opacity-60"
+            className="h-[52px] rounded-2xl px-4 font-extrabold text-muted hover:bg-card disabled:opacity-60"
           >
             Clear ticked ({ticked})
           </button>
@@ -264,7 +265,7 @@ export function ListView({
         <button
           type="button"
           onClick={() => onStartTrip(toBuy)}
-          className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink"
+          className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink"
         >
           Start trip with this list
         </button>
@@ -288,7 +289,6 @@ function ItemForm({
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
   const [mustHave, setMustHave] = useState(item?.mustHave ?? true);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const remembered = item && item.price === null ? itemPrice(item, memory, store) : null;
@@ -316,7 +316,6 @@ function ItemForm({
 
   function remove() {
     if (!item) return;
-    if (!confirmRemove) return setConfirmRemove(true);
     startTransition(async () => {
       const result = await removeListItem(item.id);
       if (result.error) setError(result.error);
@@ -388,30 +387,25 @@ function ItemForm({
         {error}
       </p>
       <div className="flex flex-wrap gap-2">
+        {item && (
+          <ConfirmButton
+            title={`Remove ${item.name}?`}
+            message="It comes off your grocery list."
+            confirmLabel="Remove item"
+            onConfirm={remove}
+            disabled={pending}
+            className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+          >
+            Remove
+          </ConfirmButton>
+        )}
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : item ? "Update" : "Add"}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
-        {item && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending}
-            className={`ml-auto h-11 rounded-[14px] px-4 font-extrabold ${confirmRemove ? "bg-coral text-white" : "text-coral-text hover:bg-coral-tint"}`}
-          >
-            {confirmRemove ? "Tap again to remove" : "Remove"}
-          </button>
-        )}
       </div>
     </form>
   );

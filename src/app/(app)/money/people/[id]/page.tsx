@@ -50,7 +50,7 @@ export default function PersonPage({ params }: PageProps<"/money/people/[id]">) 
     <div className="flex flex-col gap-4 lg:max-w-2xl">
       <Link
         href="/money/people"
-        className="flex h-10 w-fit items-center font-extrabold text-sea-dark"
+        className="flex h-11 w-fit items-center font-extrabold text-sea-dark"
       >
         ‹ Utang &amp; pautang
       </Link>
@@ -186,7 +186,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
       </div>
 
       <section
-        className={`flex flex-col gap-1 rounded-[28px] p-6 ${late ? "bg-coral text-white" : "bg-sea text-white"}`}
+        className={`flex flex-col gap-1 rounded-3xl p-6 ${late ? "bg-coral text-white" : "bg-sea text-white"}`}
       >
         <h2 className="text-sm font-bold uppercase opacity-90">
           {person.balance === 0
@@ -199,19 +199,19 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
           {formatPeso(Math.abs(person.balance))}
         </span>
         {owesYou && interestLeft > 0 && (
-          <span className="text-[15px] opacity-90">
+          <span className="text-sm opacity-90">
             + {formatPeso(interestLeft)} interest &amp; fees they pay the lender directly ·{" "}
             <strong>{formatPeso(roundCents(person.balance + interestLeft))} in all</strong>
           </span>
         )}
         {owesYou && theirs.next ? (
-          <span className="text-[15px] font-bold opacity-90">
+          <span className="text-sm font-bold opacity-90">
             {theirs.next.dueOn < today
               ? `Payment late · ${formatPeso(theirs.next.amount)} was due ${formatShortDay(theirs.next.dueOn, today)}`
               : `Next payment ${formatPeso(theirs.next.amount)} due ${formatShortDay(theirs.next.dueOn, today)}`}
           </span>
         ) : due && person.balance !== 0 ? (
-          <span className="text-[15px] font-bold opacity-90">
+          <span className="text-sm font-bold opacity-90">
             {late
               ? `Overdue · was due ${formatShortDay(due, today)}`
               : `Due ${formatShortDay(due, today)}`}
@@ -219,7 +219,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
         ) : (
           onCard && (
             // Just for you: the breakdown asks for it a couple of days early and never says the due date.
-            <span className="text-[15px] font-bold opacity-90">
+            <span className="text-sm font-bold opacity-90">
               On your {onCard.line} bill due {formatShortDay(onCard.dueOn, today)} · the breakdown
               asks for it by {formatShortDay(onCard.expectedOn, today)}
             </span>
@@ -251,7 +251,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
           <h2 id="lines-heading" className="font-display text-xl font-semibold">
             In your name
           </h2>
-          <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+          <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
             {onYourLines.map(({ plan, next, unpaid, left, interest }) => (
               <li
                 key={plan.id}
@@ -264,7 +264,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
                       : `${plan.name} · ${names.get(plan.accountId) ?? "Credit line"}`}
                   </Link>
                   <span
-                    className={`text-[13px] ${next!.dueOn < today ? "font-bold text-coral-text" : "text-muted"}`}
+                    className={`text-footnote ${next!.dueOn < today ? "font-bold text-coral-text" : "text-muted"}`}
                   >
                     {formatPeso(next!.amount)} {dueText(next!.dueOn, today).toLowerCase()}
                     {plan.months > 1 && ` · ${next!.seq} of ${plan.months}`} · {formatPeso(left)}{" "}
@@ -285,7 +285,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
                         ? `/money/${plan.accountId}?edit=1#edit`
                         : `/money/${plan.accountId}`
                     }
-                    className="flex h-9 items-center rounded-full px-3 text-[13px] font-extrabold text-sea-dark hover:bg-mint"
+                    className="flex h-11 items-center rounded-full px-3 text-footnote font-extrabold text-sea-dark hover:bg-mint"
                   >
                     {plan.kind === "loan" ? "Edit loan" : "See bill"}
                   </Link>
@@ -304,7 +304,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
         <h2 id="history-heading" className="font-display text-xl font-semibold">
           History
         </h2>
-        <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+        <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
           {history.map((t) => {
             const entry = person.entries.find((e) => e.transactionId === t.id);
             const change = balanceEffect(t, person.id);
@@ -337,9 +337,9 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-bold">{title}</span>
-                    <span className="truncate text-[13px] text-muted">{detail}</span>
+                    <span className="truncate text-footnote text-muted">{detail}</span>
                   </span>
-                  <span className="shrink-0 font-display text-[17px] font-semibold">
+                  <span className="shrink-0 font-display text-lg font-semibold">
                     {change >= 0 ? "+" : "−"}
                     {formatPeso(Math.abs(change))}
                   </span>
@@ -365,7 +365,7 @@ async function PersonDetail({ params }: Pick<PageProps<"/money/people/[id]">, "p
               </li>
             );
           })}
-          {!history.length && <li className="py-3 text-[15px] text-muted">Nothing yet.</li>}
+          {!history.length && <li className="py-3 text-sm text-muted">Nothing yet.</li>}
         </ul>
         <p className="text-xs text-muted">
           + means they owe you more, − means less (or you owe them). Deleting a split share takes

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 /** One shimmering block; className sets its size and shape. */
 export function Bone({ className = "" }: { className?: string }) {
-  return <span aria-hidden="true" className={`bone block rounded-md ${className}`} />;
+  return <span aria-hidden="true" className={`bone block rounded-lg ${className}`} />;
 }
 
 /**
@@ -33,7 +33,7 @@ export function RowsSkeleton({ rows = 3, className = "" }: { rows?: number; clas
   return (
     <div
       aria-hidden="true"
-      className={`flex flex-col rounded-[20px] bg-card px-4 py-1.5 ${className}`}
+      className={`flex flex-col rounded-2xl bg-card px-4 py-1.5 ${className}`}
     >
       {Array.from({ length: rows }, (_, i) => (
         <div
@@ -88,14 +88,11 @@ export function FormSkeleton({
   className?: string;
 }) {
   return (
-    <div
-      aria-hidden="true"
-      className={`flex flex-col gap-4 rounded-[20px] bg-card p-5 ${className}`}
-    >
+    <div aria-hidden="true" className={`flex flex-col gap-4 rounded-2xl bg-card p-5 ${className}`}>
       {Array.from({ length: fields }, (_, i) => (
         <div key={i} className="flex flex-col gap-2">
           <Bone className={`h-3.5 ${i % 2 ? "w-20" : "w-32"}`} />
-          <Bone className="h-12 w-full rounded-2xl" />
+          <Bone className="h-12 w-full rounded-xl" />
         </div>
       ))}
       <Bone className="mt-1 h-12 w-full rounded-full" />
@@ -106,10 +103,7 @@ export function FormSkeleton({
 /** A plain card with bones inside: a title, a big figure and a line. */
 export function CardSkeleton({ className = "" }: { className?: string }) {
   return (
-    <div
-      aria-hidden="true"
-      className={`flex flex-col gap-3 rounded-[20px] bg-card p-5 ${className}`}
-    >
+    <div aria-hidden="true" className={`flex flex-col gap-3 rounded-2xl bg-card p-5 ${className}`}>
       <Bone className="h-4 w-32" />
       <Bone className="h-9 w-44" />
       <Bone className="h-3.5 w-56 max-w-full" />
@@ -128,7 +122,7 @@ export function TilesSkeleton({
   return (
     <div aria-hidden="true" className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${className}`}>
       {Array.from({ length: tiles }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-[18px] bg-card p-3.5">
+        <div key={i} className="flex flex-col gap-2 rounded-2xl bg-card p-3.5">
           <Bone className="h-3 w-16" />
           <Bone className="h-6 w-24" />
         </div>
@@ -156,7 +150,7 @@ export function GrocerySkeleton() {
     <PageLoading>
       <Bone className="h-9 w-48 rounded-lg" />
       <CardSkeleton />
-      <Bone className="h-12 w-full rounded-2xl" />
+      <Bone className="h-12 w-full rounded-xl" />
       <RowsSkeleton rows={5} />
     </PageLoading>
   );

@@ -12,7 +12,7 @@ export const metadata = { title: "Categories · Pong Money" };
 export default function CategoriesPage() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-2xl">
-      <Link href="/settings" className="flex h-10 w-fit items-center font-extrabold text-sea-dark">
+      <Link href="/settings" className="flex h-11 w-fit items-center font-extrabold text-sea-dark">
         ‹ Settings
       </Link>
       <h1 className="font-display text-3xl font-semibold">Categories</h1>

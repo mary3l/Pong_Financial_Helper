@@ -5,6 +5,7 @@ import { SIGNED_OUT_ERROR, signedInClient } from "@/lib/auth";
 import { readPayroll } from "@/lib/data";
 import { isValidDate, today as getToday } from "@/lib/dates";
 import { MAX_AMOUNT, roundCents } from "@/lib/money";
+import { pickWallet } from "@/lib/server-writes";
 import { isValidSchedule, type Frequency, type Schedule } from "@/lib/schedule";
 import {
   DEFAULT_CUTOFF_WEEKDAY,
@@ -20,13 +21,13 @@ import {
   defaultDeductions,
   isCutoffDays,
   isDeductionKind,
-  isEmployee,
   isEmployment,
   isCutoffMonthDay,
   isCutoffWeekday,
   isTime,
   isWeekendMode,
   pageRule,
+  paydaysIn,
   rateOf,
   sameRate,
   settingsFor,
@@ -55,6 +56,9 @@ type Client = NonNullable<Awaited<ReturnType<typeof signedInClient>>>;
 
 const FAILED = { error: "Couldn't save that. Please try again." };
 const MISSING = { error: "Run step 13 in supabase/SQL_GUIDE.md first, then try again." };
+const STEP_35 = (what: string) => ({
+  error: `To ${what}, run step 35 in supabase/SQL_GUIDE.md first.`,
+});
 const STEP_23 = (what: string) => ({
   error: `To ${what}, run step 23 in supabase/SQL_GUIDE.md first.`,
 });
@@ -298,9 +302,18 @@ export async function savePayrollSettings(
     pay_tax: Boolean(input.payTax),
     updated_at: new Date().toISOString(),
   };
-  const existing = await supabase.from("payroll_settings").select("user_id").maybeSingle();
+  // "*": varies is there once migration 0035 is run.
+  const existing = await supabase.from("payroll_settings").select("*").maybeSingle();
   if (existing.error?.code === "PGRST205") return MISSING;
   if (existing.error) return FAILED;
+  // Pay Pong works out again, after pay that changed each time.
+  if (existing.data?.varies) {
+    const { error } = await supabase
+      .from("payroll_settings")
+      .update({ varies: false })
+      .eq("user_id", existing.data.user_id);
+    if (error) return FAILED;
+  }
 
   if (schedule) {
     const failed = await savePaydaySchedule(supabase, schedule);
@@ -509,12 +522,20 @@ export async function saveCutoff(input: CutoffInput): Promise<PayrollResult> {
       leave_type: leave ? d.leaveType : null,
       note,
       time_in: d.status === "worked" ? d.timeIn : null,
+      paid: leave && Boolean(d.paid),
     };
   });
 
-  const savedDays = await supabase
-    .from("payroll_days")
-    .upsert(days, { onConflict: "user_id,work_date" });
+  const upsertDays = (rows: Record<string, unknown>[]) =>
+    supabase.from("payroll_days").upsert(rows, { onConflict: "user_id,work_date" });
+  let savedDays = await upsertDays(days);
+  // Before migration 0035 every leave is unpaid.
+  if (missingColumn(savedDays.error)) {
+    if (days.some((d) => d.paid)) return STEP_35("mark a leave as paid");
+    savedDays = await upsertDays(
+      days.map((d) => Object.fromEntries(Object.entries(d).filter(([key]) => key !== "paid"))),
+    );
+  }
   if (savedDays.error?.code === "PGRST205") return MISSING;
   if (savedDays.error) return FAILED;
 
@@ -536,40 +557,66 @@ export async function saveCutoff(input: CutoffInput): Promise<PayrollResult> {
   return sync(supabase);
 }
 
+const STEP_25 = {
+  error: "To pick how you earn, run step 25 in supabase/SQL_GUIDE.md first.",
+};
+
+/** Deductions an employer takes by law (and withholding tax): Pong can estimate these. */
+const ESTIMATED_KINDS: string[] = ["gsis", "sss", "philhealth", "pagibig", "tax"];
+
 const DEDUCTIONS_MISSING = {
   error: "To add contributions taken from your pay, run step 24 in supabase/SQL_GUIDE.md first.",
 };
 
-/** A contribution's name, amount and kind (when given), or what's wrong with them. */
+/**
+ * A contribution's name, amount and kind (when given), or what's wrong with
+ * them. No amount is Pong's estimate, for the ones Pong can work out.
+ */
 function checkDeduction(
   name: string,
-  amount: number,
+  amount: number | null,
   kind: DeductionKind | undefined,
-): { name: string; amount: number; kind?: DeductionKind } | string {
+): { name: string; amount: number | null; kind?: DeductionKind } | string {
   const trimmed = typeof name === "string" ? name.trim() : "";
   if (!trimmed) return "Give it a name, like GSIS.";
   if (trimmed.length > 40) return "Keep the name under 40 characters.";
-  if (!(typeof amount === "number" && amount > 0 && amount <= MAX_AMOUNT))
-    return "Enter how much your office takes each month.";
   if (kind !== undefined && !isDeductionKind(kind)) return "Pick which one it is.";
-  return { name: trimmed, amount: roundCents(amount), ...(kind ? { kind } : {}) };
+  const estimated = amount === null && kind !== undefined && ESTIMATED_KINDS.includes(kind);
+  if (!estimated && !(typeof amount === "number" && amount > 0 && amount <= MAX_AMOUNT))
+    return "Enter how much your office takes each month.";
+  return {
+    name: trimmed,
+    amount: amount === null ? null : roundCents(amount),
+    ...(kind ? { kind } : {}),
+  };
 }
 
+type DeductionRow = {
+  name: string;
+  /** Null: Pong's estimate (migration 0025). */
+  amount: number | null;
+  kind?: DeductionKind;
+  taken?: DeductionTaken;
+};
+
 /**
- * Writes a deduction, without its kind before migration 0025. Then the SSS,
+ * Writes a deduction, without its kind or payday before migration 0025. Then the SSS,
  * PhilHealth and Pag-IBIG you pay yourself follow it: one taken from your
  * pay stops being a bill, and comes back when it isn't.
  */
 async function writeDeduction(
   supabase: Client,
-  row: { name: string; amount: number; kind?: DeductionKind },
-  write: (row: { name: string; amount: number; kind?: DeductionKind }) => PromiseLike<{
+  row: DeductionRow,
+  write: (row: DeductionRow) => PromiseLike<{
     error: { code?: string } | null;
     found?: boolean;
   }>,
 ): Promise<PayrollResult> {
   let result = await write(row);
-  if (missingColumn(result.error)) result = await write({ name: row.name, amount: row.amount });
+  if (missingColumn(result.error)) {
+    if (row.amount === null) return STEP_25;
+    result = await write({ name: row.name, amount: row.amount });
+  }
   if (result.error?.code === "PGRST205") return DEDUCTIONS_MISSING;
   if (result.error) return FAILED;
   if (result.found === false) return { error: "Couldn't find that contribution." };
@@ -589,35 +636,43 @@ async function billsFollowDeductions(supabase: Client): Promise<PayrollResult> {
 
 /**
  * A contribution your office takes from your pay, like GSIS: a monthly
- * amount, taken from the month's last payday. The forecast shows that
- * payday as gross pay minus it. Not a bill, so not in Money going out.
+ * amount, split over the month's paydays or all from the last. The forecast
+ * shows paydays after it. Not a bill, so not in Money going out.
  */
 export async function addDeduction(
   name: string,
-  amount: number,
+  amount: number | null,
   kind: DeductionKind = "other",
+  taken: DeductionTaken = "each",
 ): Promise<PayrollResult> {
   const checked = checkDeduction(name, amount, kind);
   if (typeof checked === "string") return { error: checked };
+  if (taken !== "last" && taken !== "each") return { error: "Pick which payday." };
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
-  return writeDeduction(supabase, checked, (row) =>
+  return writeDeduction(supabase, { ...checked, taken }, (row) =>
     supabase.from("payroll_deductions").insert(row),
   );
 }
 
-/** Changes a deduction. Without `kind` it keeps the one it has (GSIS stays GSIS). */
+/**
+ * Changes a deduction. Without `kind` it keeps the one it has (GSIS stays
+ * GSIS), and without `taken` the payday it comes off.
+ */
 export async function updateDeduction(
   id: string,
   name: string,
-  amount: number,
+  amount: number | null,
   kind?: DeductionKind,
+  taken?: DeductionTaken,
 ): Promise<PayrollResult> {
   const checked = checkDeduction(name, amount, kind);
   if (typeof checked === "string") return { error: checked };
+  if (taken !== undefined && taken !== "last" && taken !== "each")
+    return { error: "Pick which payday." };
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
-  return writeDeduction(supabase, checked, async (row) => {
+  return writeDeduction(supabase, { ...checked, ...(taken ? { taken } : {}) }, async (row) => {
     const { data, error } = await supabase
       .from("payroll_deductions")
       .update(row)
@@ -636,33 +691,31 @@ export async function deleteDeduction(id: string): Promise<PayrollResult> {
   return billsFollowDeductions(supabase);
 }
 
-const STEP_25 = {
-  error: "To pick how you earn, run step 25 in supabase/SQL_GUIDE.md first.",
-};
-
-/** Deductions an employer takes by law (and withholding tax): Pong can estimate these. */
-const ESTIMATED_KINDS = ["gsis", "sss", "philhealth", "pagibig", "tax"];
-
 /**
  * How you earn. Employees get what their office usually takes (GSIS or SSS,
- * PhilHealth, Pag-IBIG, withholding tax) as Pong's estimates, unless they
- * already have them, and stop paying those themselves. Self-employed and
- * daily-paid lose the estimated ones: nobody takes them from their pay.
+ * PhilHealth, Pag-IBIG, withholding tax) as Pong's estimates, keeping any
+ * they already have with the amounts they typed, and stop paying those
+ * themselves. Self-employed lose them (nobody takes them from their pay) and
+ * pay SSS, PhilHealth, Pag-IBIG and tax themselves. "None" has neither.
  */
 export async function setEmployment(employment: Employment): Promise<PayrollResult> {
   if (!isEmployment(employment)) return { error: "Pick how you earn." };
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
 
-  const update = isEmployee(employment)
-    ? {
-        employment,
-        pay_sss: false,
-        pay_philhealth: false,
-        pay_pagibig: false,
-        pay_tax: false,
-      }
-    : { employment };
+  const { data: before } = await supabase.from("payroll_settings").select("*").maybeSingle();
+  // Self-employed already picked which ones they pay: only turn them on when it's new.
+  const paysOwn = employment === "self" && before?.employment !== "self";
+  const update =
+    employment === "self" && !paysOwn
+      ? { employment }
+      : {
+          employment,
+          pay_sss: paysOwn,
+          pay_philhealth: paysOwn,
+          pay_pagibig: paysOwn,
+          pay_tax: paysOwn,
+        };
   // Supabase refuses an update with no filter: "every row" is just your own one (RLS).
   const { data, error } = await supabase
     .from("payroll_settings")
@@ -679,32 +732,152 @@ export async function setEmployment(employment: Employment): Promise<PayrollResu
     .select("id, kind");
   if (missingColumn(readError)) return STEP_25;
   if (readError) return FAILED;
-  const estimated = (saved ?? []).filter((d) => ESTIMATED_KINDS.includes(d.kind as string));
-  if (isEmployee(employment)) {
-    // A different office takes different ones: start again from the usual.
-    if (estimated.length) {
-      const removed = await supabase
-        .from("payroll_deductions")
-        .delete()
-        .in(
-          "id",
-          estimated.map((d) => d.id),
-        );
-      if (removed.error) return FAILED;
-    }
-    const added = await supabase.from("payroll_deductions").insert(defaultDeductions(employment));
-    if (added.error) return FAILED;
-  } else if (estimated.length) {
+  const usual = defaultDeductions(employment);
+  const byLaw = (saved ?? []).filter((d) => ESTIMATED_KINDS.includes(d.kind as string));
+  // Ones this kind of job doesn't have go. The rest stay, typed amounts and all.
+  const gone = byLaw.filter((d) => !usual.some((u) => u.kind === d.kind));
+  if (gone.length) {
     const removed = await supabase
       .from("payroll_deductions")
       .delete()
       .in(
         "id",
-        estimated.map((d) => d.id),
+        gone.map((d) => d.id),
       );
     if (removed.error) return FAILED;
   }
+  const missing = usual.filter((u) => !byLaw.some((d) => d.kind === u.kind));
+  if (missing.length) {
+    const added = await supabase.from("payroll_deductions").insert(missing);
+    if (added.error) return FAILED;
+  }
   return syncAndRefresh(supabase);
+}
+
+/**
+ * PERA or another allowance: a month's worth, added to the month's first
+ * payday. 0 is none. Contributions and tax don't count it.
+ */
+export async function saveAllowance(amount: number): Promise<PayrollResult> {
+  if (!(typeof amount === "number" && amount >= 0 && amount <= MAX_AMOUNT))
+    return { error: "Check the allowance, or leave it blank." };
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+  const { data, error } = await supabase
+    .from("payroll_settings")
+    .update({ allowance: roundCents(amount) })
+    .not("user_id", "is", null)
+    .select("user_id");
+  if (error?.code === "PGRST205") return MISSING;
+  // Before migration 0035 there's no allowance to clear.
+  if (missingColumn(error)) return amount > 0 ? STEP_35("add PERA or an allowance") : {};
+  if (error) return FAILED;
+  if (!data.length) return { error: "Set up your pay first." };
+  refresh();
+  return {};
+}
+
+/**
+ * Pay that changes each time (freelance, sales): there's nothing to work
+ * out, so only when you're paid is kept, and about how much. `guess` null
+ * keeps the last one. A salary you set up before stays saved, unused.
+ */
+export async function savePayThatVaries(
+  schedule: Schedule,
+  guess: number | null,
+): Promise<PayrollResult> {
+  if (!isValidSchedule(schedule)) return { error: "Check your paydays." };
+  if (guess !== null && !(guess > 0 && guess <= MAX_AMOUNT))
+    return { error: "Check how much you usually get, or leave it blank." };
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+
+  const settings = await supabase
+    .from("payroll_settings")
+    .update({ varies: true })
+    .not("user_id", "is", null)
+    .select("user_id");
+  // No table, or no row to change: pay was never set up, so there's nothing to switch off.
+  if (missingColumn(settings.error)) {
+    const { data } = await supabase.from("payroll_settings").select("user_id").maybeSingle();
+    if (data) return STEP_35("switch to pay that changes each time");
+  } else if (settings.error && settings.error.code !== "PGRST205") return FAILED;
+
+  const failed = await savePaydaySchedule(supabase, schedule);
+  if (failed) return failed;
+  const { error } = await supabase
+    .from("recurring_items")
+    .update({ amount_varies: true, ...(guess !== null ? { amount: roundCents(guess) } : {}) })
+    .eq("kind", "payday");
+  if (error) return FAILED;
+  if (settings.data?.length) return sync(supabase);
+  refresh();
+  return {};
+}
+
+/** The wallet your pay usually lands in. Add your pay starts with it picked. */
+export async function setPaydayWallet(accountId: string): Promise<PayrollResult> {
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+  // pickWallet only takes one of yours that's still in use, never a card or loan.
+  if ((await pickWallet(supabase, null, accountId)) !== accountId)
+    return { error: "Pick a cash, bank or e-wallet." };
+  const { data, error } = await supabase
+    .from("recurring_items")
+    .update({ account_id: accountId })
+    .eq("kind", "payday")
+    .select("id");
+  if (error) return FAILED;
+  if (!data.length) return { error: "Pick when you get paid first." };
+  refresh();
+  return {};
+}
+
+/**
+ * Your answer to "Anything different this month?", for pay by the week from
+ * a monthly salary. `amounts` null: Pong's are right. Otherwise what each of
+ * the month's paydays brings, from your payslip; 0 is no pay that week.
+ */
+export async function savePayMonth(
+  month: string,
+  amounts: number[] | null,
+): Promise<PayrollResult> {
+  if (!/^\d{4}-\d{2}$/.test(month) || !isValidDate(`${month}-01`))
+    return { error: "Pick a month." };
+  if (amounts?.some((a) => !(typeof a === "number" && a >= 0 && a <= MAX_AMOUNT)))
+    return { error: "Check the amounts. Leave a week blank if there's no pay." };
+  if (amounts && !amounts.some((a) => a > 0)) return { error: "Enter at least one week's pay." };
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+
+  if (amounts) {
+    const { data: payday } = await supabase
+      .from("recurring_items")
+      .select("*")
+      .eq("kind", "payday")
+      .maybeSingle();
+    if (!payday) return { error: "Pick when you get paid first." };
+    const paydays = paydaysIn(month, {
+      frequency: payday.frequency as Frequency,
+      day1: Number(payday.day1),
+      day2: payday.day2 === null ? null : Number(payday.day2),
+      weeks: payday.pay_weeks?.length ? payday.pay_weeks.map(Number) : null,
+    });
+    if (payday.frequency !== "weekly" || paydays.length !== amounts.length)
+      return { error: "Your paydays changed. Reload the page and try again." };
+  }
+  const { error } = await supabase.from("payroll_months").upsert(
+    {
+      month: `${month}-01`,
+      amounts: amounts?.map(roundCents) ?? null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,month" },
+  );
+  if (error?.code === "PGRST205" || error?.code === "42P01") return STEP_35("change a month's pay");
+  if (error) return FAILED;
+  refresh();
+  return {};
 }
 
 /** Back to Pong's estimate for a contribution or withholding tax, instead of the amount you typed. */
@@ -720,23 +893,6 @@ export async function estimateDeduction(id: string): Promise<PayrollResult> {
   if (missingColumn(error)) return STEP_25;
   if (error) return FAILED;
   if (!data.length) return { error: "Pong can only estimate contributions and tax." };
-  refresh();
-  return {};
-}
-
-/** Whether a deduction comes off the month's last payday or is split over each payday. */
-export async function setDeductionTaken(id: string, taken: DeductionTaken): Promise<PayrollResult> {
-  if (taken !== "last" && taken !== "each") return { error: "Pick which payday." };
-  const supabase = await signedInClient();
-  if (!supabase) return { error: SIGNED_OUT_ERROR };
-  const { data, error } = await supabase
-    .from("payroll_deductions")
-    .update({ taken })
-    .eq("id", id)
-    .select("id");
-  if (missingColumn(error)) return STEP_25;
-  if (error) return FAILED;
-  if (!data.length) return { error: "Couldn't find that contribution." };
   refresh();
   return {};
 }
@@ -792,15 +948,18 @@ async function sync(supabase: Client): Promise<PayrollResult> {
   // The payday's own amount: what Money and Settings show as a typical payday.
   // The forecast works out each payday from its cutoffs, so amounts typed
   // per week or per payday give way to the calculator's.
-  const typical = { amount: typicalCutoffPay(settings), amount_varies: true };
-  let payday = await supabase
-    .from("recurring_items")
-    .update({ ...typical, pay_amounts: null })
-    .eq("kind", "payday");
-  // Before migration 0022 there are no amounts per payday to clear.
-  if (missingColumn(payday.error))
-    payday = await supabase.from("recurring_items").update(typical).eq("kind", "payday");
-  if (payday.error) return FAILED;
+  // Pay that changes each time keeps its own: the last one you got.
+  if (!settings.varies) {
+    const typical = { amount: typicalCutoffPay(settings), amount_varies: true };
+    let payday = await supabase
+      .from("recurring_items")
+      .update({ ...typical, pay_amounts: null })
+      .eq("kind", "payday");
+    // Before migration 0022 there are no amounts per payday to clear.
+    if (missingColumn(payday.error))
+      payday = await supabase.from("recurring_items").update(typical).eq("kind", "payday");
+    if (payday.error) return FAILED;
+  }
 
   // SSS, PhilHealth and Pag-IBIG: monthly, on the 30th unless you picked the 15th (setContributionDay).
   const bills = await supabase
@@ -842,9 +1001,11 @@ async function sync(supabase: Client): Promise<PayrollResult> {
     .select("id, payroll_key, due_on, transaction_id")
     .not("payroll_key", "is", null);
   if (taxes.error) return FAILED;
-  const due = settings.payTax
-    ? upcomingTaxPayments(payroll, today).filter((t) => t.amount > 0)
-    : [];
+  // Nothing to estimate it from while your pay changes each time.
+  const due =
+    settings.payTax && !settings.varies
+      ? upcomingTaxPayments(payroll, today).filter((t) => t.amount > 0)
+      : [];
   for (const t of due) {
     const found = taxes.data.find((row) => row.payroll_key === t.key);
     if (found?.transaction_id) continue;

@@ -38,15 +38,15 @@ export function WalletPicker({
   if (picked && !open) {
     const balance = balanceOf(picked);
     return (
-      <div className="flex min-h-11 items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-3.5">
-        <span className="w-12 shrink-0 text-[13px] font-extrabold text-muted">{label}</span>
+      <div className="flex min-h-11 items-center gap-2 rounded-xl bg-card py-1.5 pr-1.5 pl-3.5">
+        <span className="w-12 shrink-0 text-footnote font-extrabold text-muted">{label}</span>
         <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{picked.name}</span>
-        {balance && <span className="shrink-0 text-[13px] font-bold text-muted">{balance}</span>}
+        {balance && <span className="shrink-0 text-footnote font-bold text-muted">{balance}</span>}
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Change ${label}: ${picked.name}`}
-          className="h-8 shrink-0 rounded-full px-3 text-[13px] font-extrabold text-sea-dark hover:bg-sea-tint"
+          className="h-11 shrink-0 rounded-full px-3 text-footnote font-extrabold text-sea-dark hover:bg-sea-tint"
         >
           Change
         </button>
@@ -65,7 +65,7 @@ export function WalletPicker({
             <div key={g.key} className="flex flex-col gap-1">
               {groups.length > 1 &&
                 (isShown ? (
-                  <span className="text-[11px] font-extrabold tracking-wide text-muted uppercase">
+                  <span className="text-2xs font-extrabold tracking-wide text-muted uppercase">
                     {g.label}
                   </span>
                 ) : (
@@ -73,7 +73,7 @@ export function WalletPicker({
                     type="button"
                     aria-expanded={false}
                     onClick={() => setShown((s) => new Set(s).add(g.key))}
-                    className="flex items-center gap-1 self-start text-[11px] font-extrabold tracking-wide text-muted uppercase hover:text-ink"
+                    className="flex items-center gap-1 self-start text-2xs font-extrabold tracking-wide text-muted uppercase hover:text-ink"
                   >
                     {g.label} · {g.accounts.length}
                     <ChevronIcon size={12} />
@@ -93,7 +93,7 @@ export function WalletPicker({
                           onPick(a.id);
                           setOpen(false);
                         }}
-                        className={`flex min-h-9 max-w-full flex-col items-start justify-center rounded-2xl px-3.5 py-1.5 text-left ${
+                        className={`flex min-h-11 max-w-full flex-col items-start justify-center rounded-xl px-3.5 py-1.5 text-left ${
                           selected === a.id
                             ? "bg-ink text-mint"
                             : "bg-card text-ink hover:bg-sea-tint"

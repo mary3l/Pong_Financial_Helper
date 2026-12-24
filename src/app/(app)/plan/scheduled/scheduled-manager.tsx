@@ -11,6 +11,7 @@ import {
 } from "@/app/schedule-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { PathIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
@@ -216,7 +217,7 @@ export function ScheduledManager({
             </span>
           )}
         </div>
-        <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+        <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
           {grouped(list).map((entry) =>
             Array.isArray(entry) ? (
               <li key={entry[0].wishId} className="border-b border-line-soft py-2.5 last:border-0">
@@ -239,7 +240,7 @@ export function ScheduledManager({
             ),
           )}
           {!list.length && (
-            <li className="py-3 text-[15px] text-muted">
+            <li className="py-3 text-sm text-muted">
               {flow === "in"
                 ? "Nothing yet. Add payroll, an allowance or any income you expect."
                 : "Nothing yet. Add rent, tuition, subscriptions or a big expense you see coming."}
@@ -253,7 +254,7 @@ export function ScheduledManager({
             setAdding(flow);
             setEditing(null);
           }}
-          className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+          className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
         >
           {flow === "in" ? "+ Add income" : "+ Add expense"}
         </button>
@@ -290,7 +291,7 @@ export function ScheduledManager({
             />
           </FormDialog>
         )}
-        <p className="text-[15px] leading-relaxed text-muted">
+        <p className="text-sm leading-relaxed text-muted">
           Everything you expect to come in or go out, once or on repeat. It all counts in your
           forecast. When the day comes, tap <strong className="text-ink">Add income</strong> or{" "}
           <strong className="text-ink">Mark paid</strong> to log it in one go.
@@ -341,7 +342,6 @@ function PlanGroup({
   onEdit: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [pending, startTransition] = useTransition();
   const custom = use(CustomCategories);
   const first = parts[0];
@@ -356,7 +356,6 @@ function PlanGroup({
   const soon = next && next.dueOn < addDays(today, 8);
 
   function removeAll() {
-    if (!confirm) return setConfirm(true);
     startTransition(async () => {
       const r = await removePlanPayments(first.wishId!);
       showToast(r.error ?? `Removed ${name}'s payments.`);
@@ -367,19 +366,19 @@ function PlanGroup({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         <span
-          className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] ${info.tint}`}
+          className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl ${info.tint}`}
         >
           <PathIcon d={info.icon} size={21} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-bold">{name}</span>
-          <span className="text-[13px] text-muted">
+          <span className="text-footnote text-muted">
             Plan ·{" "}
             {parts.length === of ? `${of} payments` : `${parts.length} of ${of} payments left`} ·{" "}
             {formatShortDay(first.input.date!, today)} → {formatShortDay(last.input.date!, today)}
           </span>
         </span>
-        <span className="font-display text-[17px] font-semibold">
+        <span className="font-display text-lg font-semibold">
           −{formatPeso(even ? first.amount! : total)}
           {even && <span className="text-xs font-bold text-muted"> each</span>}
         </span>
@@ -389,14 +388,14 @@ function PlanGroup({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             {open ? "Hide payments" : "See payments"}
           </button>
         </div>
       </div>
       {open && (
-        <div className="flex flex-col gap-1 rounded-[16px] bg-mint px-3 py-1">
+        <div className="flex flex-col gap-1 rounded-xl bg-mint px-3 py-1">
           <ul className="flex flex-col">
             {parts.map((row, i) => {
               const n = Number(row.name.match(PART)?.[1]) || i + 1;
@@ -412,19 +411,16 @@ function PlanGroup({
               );
             })}
           </ul>
-          <button
-            type="button"
-            onClick={removeAll}
-            onBlur={() => setConfirm(false)}
+          <ConfirmButton
+            title={`Remove ${parts.length === 1 ? "the last payment" : `all ${parts.length} payments`}?`}
+            message={`They come off your forecast. If none were paid, ${name} goes back to your wishlist ideas.`}
+            confirmLabel={parts.length === 1 ? "Remove payment" : `Remove all ${parts.length}`}
+            onConfirm={removeAll}
             disabled={pending}
-            className={`h-11 self-start px-1 text-sm font-extrabold disabled:opacity-60 ${confirm ? "text-coral-text" : "text-muted"}`}
+            className="h-11 self-start px-1 text-sm font-extrabold text-muted disabled:opacity-60"
           >
-            {pending
-              ? "Removing…"
-              : confirm
-                ? `Tap again to remove all ${parts.length}`
-                : "Remove all"}
-          </button>
+            {pending ? "Removing…" : "Remove all"}
+          </ConfirmButton>
         </div>
       )}
     </div>
@@ -486,22 +482,20 @@ function ItemRow({
   const estimate =
     row.payday && row.fromPayroll ? (next?.estimate ?? true) : row.input.amountVaries;
   const linkClass =
-    "flex h-10 items-center rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint";
+    "flex h-11 items-center rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint";
 
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span
-        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] ${info.tint}`}
+        className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl ${info.tint}`}
       >
         <PathIcon d={info.icon} size={21} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-bold">{row.label ?? row.name}</span>
-        <span className="text-[13px] text-muted">{detail}</span>
+        <span className="text-footnote text-muted">{detail}</span>
       </span>
-      <span
-        className={`font-display text-[17px] font-semibold ${row.flow === "in" ? "text-sea" : ""}`}
-      >
+      <span className={`font-display text-lg font-semibold ${row.flow === "in" ? "text-sea" : ""}`}>
         {row.amount === null ? "₱?" : `${row.flow === "in" ? "+" : "−"}${formatPeso(row.amount)}`}
         {estimate && <span className="text-xs font-bold text-muted"> est.</span>}
       </span>
@@ -539,7 +533,7 @@ function ItemRow({
             type="button"
             onClick={onEdit}
             aria-label={`Edit ${row.name}`}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             Edit
           </button>
@@ -582,7 +576,6 @@ function ScheduledForm({
   const [weekday, setWeekday] = useState(initial.repeat === "weekly" ? initial.day1 : 5);
   const [endsOn, setEndsOn] = useState(initial.endsOn ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const key = existing?.id ?? `new-${initial.flow}`;
@@ -637,10 +630,6 @@ function ScheduledForm({
 
   function remove() {
     if (!existing) return;
-    if (!confirmRemove) {
-      setConfirmRemove(true);
-      return;
-    }
     startTransition(async () => {
       const result = await removeScheduled(existing);
       if (result.error) setError(result.error);
@@ -673,7 +662,7 @@ function ScheduledForm({
       <div
         role="group"
         aria-label="Income or expense"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
       >
         {(["in", "out"] as const).map((f) => (
           <button
@@ -681,7 +670,7 @@ function ScheduledForm({
             type="button"
             aria-pressed={flow === f}
             onClick={() => setFlow(f)}
-            className={`h-9 rounded-xl text-sm ${flow === f ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+            className={`h-11 rounded-lg text-sm ${flow === f ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
           >
             {f === "in" ? "Income" : "Expense"}
           </button>
@@ -732,7 +721,7 @@ function ScheduledForm({
               key={idea}
               type="button"
               onClick={() => setName(idea)}
-              className="h-9 rounded-full bg-card px-3.5 text-sm font-extrabold text-ink hover:bg-sea-tint"
+              className="h-11 rounded-full bg-card px-3.5 text-sm font-extrabold text-ink hover:bg-sea-tint"
             >
               {idea}
             </button>
@@ -817,7 +806,7 @@ function ScheduledForm({
               type="checkbox"
               checked={varies}
               onChange={(e) => setVaries(e.target.checked)}
-              className="h-5 w-5 accent-sea"
+              className="h-5 w-5 accent-sea-mark"
             />
             The amount changes (it&apos;s an estimate)
           </label>
@@ -835,7 +824,7 @@ function ScheduledForm({
               type="button"
               aria-pressed={category === c.key}
               onClick={() => setCategories((cs) => ({ ...cs, [flow]: c.key }))}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-extrabold ${
+              className={`flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-extrabold ${
                 category === c.key ? "bg-ink text-mint" : "bg-card text-ink hover:bg-sea-tint"
               }`}
             >
@@ -871,10 +860,22 @@ function ScheduledForm({
         {error}
       </p>
       <div className="flex flex-wrap gap-2">
+        {existing && (
+          <ConfirmButton
+            title={`Remove ${initial.name}?`}
+            message="It comes off your forecast. Anything you already logged stays."
+            confirmLabel={`Remove ${flow === "in" ? "income" : "expense"}`}
+            onConfirm={remove}
+            disabled={pending}
+            className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+          >
+            Remove
+          </ConfirmButton>
+        )}
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending
             ? "Saving…"
@@ -884,24 +885,6 @@ function ScheduledForm({
                 ? "Add income"
                 : "Add expense"}
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
-        {existing && (
-          <button
-            type="button"
-            onClick={remove}
-            onBlur={() => setConfirmRemove(false)}
-            disabled={pending}
-            className={`ml-auto h-11 rounded-[14px] px-4 font-extrabold ${confirmRemove ? "bg-coral text-white" : "text-coral-text hover:bg-coral-tint"}`}
-          >
-            {confirmRemove ? "Tap again to remove" : "Remove"}
-          </button>
-        )}
       </div>
     </form>
   );

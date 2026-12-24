@@ -131,10 +131,10 @@ export function AddTransactionSkeleton() {
           <Bone className="h-10 w-24 rounded-full" />
           <Bone className="h-10 w-24 rounded-full" />
         </div>
-        <Bone className="mx-auto my-3 h-14 w-48 rounded-xl" />
+        <Bone className="mx-auto my-3 h-14 w-48 rounded-lg" />
         <div className="grid grid-cols-3 gap-2">
           {Array.from({ length: 12 }, (_, i) => (
-            <Bone key={i} className="h-14 rounded-2xl" />
+            <Bone key={i} className="h-14 rounded-xl" />
           ))}
         </div>
       </div>

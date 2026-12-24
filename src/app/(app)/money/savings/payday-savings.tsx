@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { removePaydaySaving, savePaydaySaving } from "@/app/saving-actions";
 import { FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
@@ -74,7 +75,7 @@ export function PaydaySavings({
   return (
     <section
       aria-labelledby="payday-savings-heading"
-      className="flex flex-col gap-2 rounded-[20px] bg-card px-4 py-3.5"
+      className="flex flex-col gap-2 rounded-2xl bg-card px-4 py-3.5"
     >
       <h3 id="payday-savings-heading" className="font-extrabold">
         Every payday
@@ -82,10 +83,10 @@ export function PaydaySavings({
       {savings.map((s) => (
         <div key={s.id} className="flex items-center gap-3">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[15px] font-bold">
+            <span className="truncate text-sm font-bold">
               {formatPeso(s.amount)} → {name(s.toAccountId) ?? "a savings wallet"}
             </span>
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               {s.accountId && name(s.accountId) ? `from ${name(s.accountId)}` : "from any wallet"}
             </span>
           </span>
@@ -93,14 +94,14 @@ export function PaydaySavings({
             type="button"
             onClick={() => setEditing(s)}
             aria-label={`Edit ${formatPeso(s.amount)} to ${name(s.toAccountId)}`}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             Edit
           </button>
         </div>
       ))}
       {perYear === null ? (
-        <Link href="/settings/payday" className="text-sm font-extrabold text-sea-dark">
+        <Link href="/settings/payday" className="tap text-sm font-extrabold text-sea-dark">
           Set your payday first ›
         </Link>
       ) : !into.length ? (
@@ -168,7 +169,6 @@ function SavingForm({
     saving ? saving.accountId : from.some((a) => a.id === payFrom) ? payFrom : null,
   );
   const [error, setError] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
   const picked = options.find((o) => o.wallet.id === toId);
 
@@ -215,7 +215,6 @@ function SavingForm({
 
   function remove() {
     if (!saving) return;
-    if (!confirmRemove) return setConfirmRemove(true);
     startTransition(async () => {
       const result = await removePaydaySaving(saving.id);
       if (result.error) setError(result.error);
@@ -246,7 +245,7 @@ function SavingForm({
                   type="button"
                   aria-pressed={amount === s.value}
                   onClick={() => setAmountText(String(s.value))}
-                  className={`h-9 rounded-full px-3 text-[13px] font-extrabold ${
+                  className={`h-11 rounded-full px-3 text-footnote font-extrabold ${
                     amount === s.value ? "bg-sea text-white" : "bg-mint text-sea-dark"
                   }`}
                 >
@@ -256,17 +255,17 @@ function SavingForm({
             </div>
           )}
           {goal && spare < goal.perPayday && (
-            <p className="text-[13px] text-muted">The goal needs more than you can spare.</p>
+            <p className="text-footnote text-muted">The goal needs more than you can spare.</p>
           )}
           {paydays.length > 0 && spare === 0 && (
-            <p className="text-[13px] font-bold text-coral-text">
+            <p className="text-footnote font-bold text-coral-text">
               {now.short
                 ? "Nothing to spare right now: your bills already take your spending money under ₱1,000."
                 : `Nothing to spare right now: after payday your daily amount (${formatPeso(now.perDay)}) is already under what you usually spend (${formatPeso(usualPerDay)}).`}
             </p>
           )}
           {daily && amount > 0 && (
-            <p className={`text-[13px] ${short ? "font-bold text-coral-text" : "text-muted"}`}>
+            <p className={`text-footnote ${short ? "font-bold text-coral-text" : "text-muted"}`}>
               {daily.perDay > 0
                 ? `Leaves ≈ ${formatPeso(daily.perDay)} a day ${period}`
                 : `Leaves nothing to spend, ${period}`}
@@ -288,21 +287,23 @@ function SavingForm({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setToId(wallet.id)}
-                  className={`flex flex-col gap-0.5 rounded-[16px] border-2 bg-card px-3.5 py-2.5 text-left ${
-                    selected ? "border-sea" : "border-line"
+                  className={`flex flex-col gap-0.5 rounded-xl border-2 bg-card px-3.5 py-2.5 text-left ${
+                    selected ? "border-sea-mark" : "border-line"
                   }`}
                 >
                   <span className="flex justify-between gap-2">
                     <span className="font-extrabold">{wallet.name}</span>
-                    <span className="text-[13px] text-muted">{accountTypeLabel(wallet.type)}</span>
+                    <span className="text-footnote text-muted">
+                      {accountTypeLabel(wallet.type)}
+                    </span>
                   </span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-footnote text-muted">
                     {wallet.interestRate
                       ? `${wallet.interestRate}% a year · ${PAYOUT[wallet.interestPayout]}`
                       : "No interest"}
                   </span>
                   {earns !== null && amount > 0 && (
-                    <span className="text-[13px] font-bold text-sea-dark">
+                    <span className="text-footnote font-bold text-sea-dark">
                       ≈ {formatPeso(earns)} a year on this saving
                     </span>
                   )}
@@ -310,7 +311,7 @@ function SavingForm({
               );
             })}
           </div>
-          {about && <p className="text-[13px] text-muted">{about}</p>}
+          {about && <p className="text-footnote text-muted">{about}</p>}
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -324,7 +325,7 @@ function SavingForm({
                 type="button"
                 aria-pressed={fromId === a.id}
                 onClick={() => setFromId(a.id)}
-                className={`h-10 rounded-full px-3.5 text-sm font-extrabold ${
+                className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${
                   fromId === a.id ? "bg-sea text-white" : "bg-card ring-2 ring-line ring-inset"
                 }`}
               >
@@ -334,41 +335,32 @@ function SavingForm({
           </div>
         </div>
 
-        <p className="text-[13px] text-muted">
+        <p className="text-footnote text-muted">
           Every payday{nextPayday ? ` · next ${formatShortDay(nextPayday, today)}` : ""}
         </p>
         <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
           {error}
         </p>
         <div className="flex flex-wrap gap-2">
+          {saving && (
+            <ConfirmButton
+              title="Remove this payday saving?"
+              message="It stops coming off your next paydays. Money you already saved stays."
+              confirmLabel="Remove saving"
+              onConfirm={remove}
+              disabled={pending}
+              className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+            >
+              Remove
+            </ConfirmButton>
+          )}
           <button
             type="submit"
             disabled={pending}
-            className="h-[52px] flex-[2] rounded-[18px] bg-sun font-extrabold text-ink disabled:opacity-60"
+            className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
           >
             {pending ? "Saving…" : "Save"}
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="h-[52px] flex-1 rounded-[18px] border-2 border-line font-extrabold"
-          >
-            Cancel
-          </button>
-          {saving && (
-            <button
-              type="button"
-              onClick={remove}
-              onBlur={() => setConfirmRemove(false)}
-              disabled={pending}
-              className={`h-[52px] flex-1 rounded-[18px] font-extrabold ${
-                confirmRemove ? "bg-coral text-white" : "text-coral-text"
-              }`}
-            >
-              {confirmRemove ? "Tap again" : "Remove"}
-            </button>
-          )}
         </div>
       </form>
     </FormDialog>

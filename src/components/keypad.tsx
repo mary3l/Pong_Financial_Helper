@@ -45,7 +45,7 @@ export function Keypad({ onPress, className }: { onPress: (key: Key) => void; cl
           type="button"
           aria-label={k.label}
           onClick={() => onPress(k.key)}
-          className={`rounded-2xl font-display text-[24px] active:scale-95 ${KEY_STYLE[k.kind]} ${k.className ?? ""}`}
+          className={`rounded-xl font-display text-2xl active:scale-95 ${KEY_STYLE[k.kind]} ${k.className ?? ""}`}
         >
           {k.key}
         </button>

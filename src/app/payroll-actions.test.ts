@@ -12,10 +12,13 @@ import {
   removeCutoffChange,
   removePayChange,
   saveContributionAmounts,
-  setDeductionTaken,
   setEmployment,
+  setPaydayWallet,
+  saveAllowance,
   saveCutoff,
   saveCutoffChange,
+  savePayMonth,
+  savePayThatVaries,
   savePayrollSettings,
   setContributionDay,
   updateDeduction,
@@ -121,6 +124,13 @@ describe("signed out", () => {
     ],
     ["saveCutoff", () => saveCutoff({ start: "2026-11-16", days, overtime: [] })],
     ["setContributionDay", () => setContributionDay("sss", 15)],
+    ["saveAllowance", () => saveAllowance(2000)],
+    [
+      "savePayThatVaries",
+      () => savePayThatVaries({ frequency: "monthly", day1: 30, day2: null }, null),
+    ],
+    ["setPaydayWallet", () => setPaydayWallet("bank")],
+    ["savePayMonth", () => savePayMonth("2027-01", null)],
   ])("%s needs a session", async (_, run) => {
     useDb({ payroll_settings: [savedRow] }, { user: null });
     expect(await run()).toEqual({ error: SIGNED_OUT_ERROR });
@@ -743,15 +753,30 @@ describe("saveCutoff", () => {
     const saved = upsert.payload as Record<string, unknown>[];
     expect(saved).toHaveLength(15);
     expect(saved.slice(0, 3)).toEqual([
-      { work_date: "2026-11-16", status: "worked", leave_type: null, note: null, time_in: "08:15" },
+      {
+        work_date: "2026-11-16",
+        status: "worked",
+        leave_type: null,
+        note: null,
+        time_in: "08:15",
+        paid: false,
+      },
       {
         work_date: "2026-11-17",
         status: "leave",
         leave_type: "sick",
         note: "flu day",
         time_in: null,
+        paid: false,
       },
-      { work_date: "2026-11-18", status: "off", leave_type: null, note: null, time_in: null },
+      {
+        work_date: "2026-11-18",
+        status: "off",
+        leave_type: null,
+        note: null,
+        time_in: null,
+        paid: false,
+      },
     ]);
     expect(saved[5]).toMatchObject({ work_date: "2026-11-21", status: "off" }); // Saturday
 
@@ -764,6 +789,43 @@ describe("saveCutoff", () => {
       [{ work_date: "2026-11-18", starts_at: "17:00", ends_at: "20:00" }],
     ]);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a paid leave, and only on a leave day", async () => {
+    const paid = days.map((d, i) =>
+      i === 0
+        ? { ...d, status: "leave" as const, leaveType: "sick" as const, paid: true }
+        : i === 1
+          ? { ...d, paid: true }
+          : d,
+    );
+    expect(await saveCutoff({ ...input, days: paid })).toEqual({});
+    expect(
+      db
+        .table("payroll_days")
+        .slice(0, 2)
+        .map((d) => d.paid),
+    ).toEqual([true, false]);
+  });
+
+  it("before step 35 every leave is unpaid, and a paid one asks for the step", async () => {
+    db.respond((q) =>
+      q.table === "payroll_days" &&
+      q.op === "upsert" &&
+      "paid" in (q.payload as Record<string, unknown>[])[0]
+        ? fail("PGRST204", "no column paid")
+        : undefined,
+    );
+    expect(await saveCutoff(input)).toEqual({});
+    expect(db.table("payroll_days")[0]).not.toHaveProperty("paid");
+    expect(
+      await saveCutoff({
+        ...input,
+        days: withDay(0, { status: "leave", leaveType: "sick", paid: true }),
+      }),
+    ).toEqual({
+      error: "To mark a leave as paid, run step 35 in supabase/SQL_GUIDE.md first.",
+    });
   });
 
   it("asks for migration 13 when there's no days table", async () => {
@@ -823,7 +885,7 @@ describe("contributions taken from your pay", () => {
   it("adds one, trimmed and to the centavo, without touching Money going out", async () => {
     expect(await addDeduction(" GSIS ", 1800.555, "gsis")).toEqual({});
     expect(db.writes("payroll_deductions", "insert")).toEqual([
-      { name: "GSIS", amount: 1800.56, kind: "gsis" },
+      { name: "GSIS", amount: 1800.56, kind: "gsis", taken: "each" },
     ]);
     expect(db.writes("recurring_items", "insert")).toEqual([]);
     expect(refresh).toHaveBeenCalled();
@@ -935,9 +997,9 @@ describe("how you earn", () => {
     });
     expect(db.table("payroll_deductions").map((d) => [d.name, d.kind, d.amount, d.taken])).toEqual([
       ["Union", "other", 100, "last"],
-      ["GSIS", "gsis", null, "last"],
-      ["PhilHealth", "philhealth", null, "last"],
-      ["Pag-IBIG", "pagibig", null, "last"],
+      ["GSIS", "gsis", null, "each"],
+      ["PhilHealth", "philhealth", null, "each"],
+      ["Pag-IBIG", "pagibig", null, "each"],
       ["Withholding tax", "tax", null, "each"],
     ]);
     expect(refresh).toHaveBeenCalled();
@@ -967,8 +1029,38 @@ describe("how you earn", () => {
       payroll_deductions: [{ id: "s", name: "SSS", amount: null, kind: "sss", taken: "last" }],
     });
     expect(await setEmployment("self")).toEqual({});
-    expect(db.writes("payroll_settings", "update")[0]).toEqual({ employment: "self" });
+    // Newly self-employed: the bills they pay themselves are on.
+    expect(db.writes("payroll_settings", "update")[0]).toEqual({
+      employment: "self",
+      pay_sss: true,
+      pay_philhealth: true,
+      pay_pagibig: true,
+      pay_tax: true,
+    });
     expect(db.table("payroll_deductions")).toEqual([]);
+  });
+
+  it("keeps the ones you turned off when you were self-employed already", async () => {
+    useDb({ payroll_settings: [{ ...savedRow, employment: "self", pay_sss: false }] });
+    expect(await setEmployment("self")).toEqual({});
+    expect(db.table("payroll_settings")[0]).toMatchObject({ pay_sss: false, pay_pagibig: true });
+  });
+
+  it("keeps the amounts you typed for what the new job still has", async () => {
+    useDb({
+      payroll_settings: [{ ...savedRow, employment: "government" }],
+      payroll_deductions: [
+        { id: "g", name: "GSIS", amount: 1882.26, kind: "gsis", taken: "each" },
+        { id: "p", name: "PhilHealth", amount: 522.85, kind: "philhealth", taken: "each" },
+      ],
+    });
+    expect(await setEmployment("private")).toEqual({});
+    expect(db.table("payroll_deductions").map((d) => [d.kind, d.amount])).toEqual([
+      ["philhealth", 522.85],
+      ["sss", null],
+      ["pagibig", null],
+      ["tax", null],
+    ]);
   });
 
   it("checks the choice, the session and that pay is set up", async () => {
@@ -1014,13 +1106,203 @@ describe("a deduction's estimate and payday", () => {
 
   it("splits it over each payday, or back to the last", async () => {
     useDb(seed());
-    expect(await setDeductionTaken("g", "each")).toEqual({});
-    expect(db.table("payroll_deductions")[0].taken).toBe("each");
-    expect(await setDeductionTaken("g", "sometimes" as never)).toEqual({
+    expect(await updateDeduction("g", "GSIS", 3000, "gsis", "each")).toEqual({});
+    expect(db.table("payroll_deductions")[0]).toMatchObject({ amount: 3000, taken: "each" });
+    expect(await updateDeduction("g", "GSIS", 3000, "gsis", "last")).toEqual({});
+    expect(db.table("payroll_deductions")[0].taken).toBe("last");
+    expect(await updateDeduction("g", "GSIS", 3000, "gsis", "sometimes" as never)).toEqual({
       error: "Pick which payday.",
     });
-    expect(await setDeductionTaken("nope", "last")).toEqual({
+    expect(await updateDeduction("nope", "GSIS", 3000, "gsis", "last")).toEqual({
       error: "Couldn't find that contribution.",
+    });
+  });
+
+  it("left blank, it's Pong's estimate, but only for contributions and tax", async () => {
+    useDb(seed());
+    expect(await updateDeduction("g", "GSIS", null, "gsis")).toEqual({});
+    expect(db.table("payroll_deductions")[0].amount).toBeNull();
+    expect(await addDeduction("PhilHealth", null, "philhealth")).toEqual({});
+    expect(db.table("payroll_deductions").at(-1)).toMatchObject({
+      kind: "philhealth",
+      amount: null,
+      taken: "each",
+    });
+    expect(await addDeduction("Union", null, "other")).toEqual({
+      error: "Enter how much your office takes each month.",
+    });
+  });
+});
+
+describe("PERA or an allowance", () => {
+  it("rejects a bad amount before signing in", async () => {
+    for (const bad of [-1, Number.NaN, 1e12])
+      expect(await saveAllowance(bad)).toEqual({
+        error: "Check the allowance, or leave it blank.",
+      });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("saves a month's worth, and 0 takes it off", async () => {
+    useDb({ payroll_settings: [savedRow] });
+    expect(await saveAllowance(2000)).toEqual({});
+    expect(db.table("payroll_settings")[0].allowance).toBe(2000);
+    expect(await saveAllowance(0)).toEqual({});
+    expect(db.table("payroll_settings")[0].allowance).toBe(0);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("needs your pay set up, and step 35 to add one", async () => {
+    expect(await saveAllowance(2000)).toEqual({ error: "Set up your pay first." });
+    useDb({ payroll_settings: [savedRow] });
+    db.respond((q) => (q.op === "update" ? fail("PGRST204", "no column") : undefined));
+    expect(await saveAllowance(2000)).toEqual({
+      error: "To add PERA or an allowance, run step 35 in supabase/SQL_GUIDE.md first.",
+    });
+    // Saying no to PERA works before it's run.
+    expect(await saveAllowance(0)).toEqual({});
+  });
+});
+
+describe("pay that changes each time", () => {
+  const every15 = { frequency: "monthly" as const, day1: 15, day2: null };
+  const step35 = {
+    error: "To switch to pay that changes each time, run step 35 in supabase/SQL_GUIDE.md first.",
+  };
+
+  it("rejects a bad payday or guess before signing in", async () => {
+    expect(await savePayThatVaries({ ...every15, day1: 40 }, null)).toEqual({
+      error: "Check your paydays.",
+    });
+    expect(await savePayThatVaries(every15, 0)).toEqual({
+      error: "Check how much you usually get, or leave it blank.",
+    });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("only keeps the payday and the guess when pay was never set up", async () => {
+    expect(await savePayThatVaries(every15, 15000)).toEqual({});
+    expect(db.table("recurring_items")).toEqual([
+      expect.objectContaining({
+        kind: "payday",
+        frequency: "monthly",
+        day1: 15,
+        amount: 15000,
+        amount_varies: true,
+      }),
+    ]);
+    expect(db.table("payroll_settings")).toEqual([]);
+  });
+
+  it("switches off the computation, keeping your salary and last pay", async () => {
+    useDb({
+      payroll_settings: [savedRow],
+      recurring_items: [{ id: "p", kind: "payday", frequency: "twice_monthly", amount: 9000 }],
+    });
+    expect(await savePayThatVaries(every15, null)).toEqual({});
+    expect(db.table("payroll_settings")[0]).toMatchObject({ varies: true, daily_rate: 1000 });
+    expect(db.table("recurring_items").find((r) => r.id === "p")).toMatchObject({
+      frequency: "monthly",
+      amount: 9000,
+      amount_varies: true,
+    });
+  });
+
+  it("turns the computation back on when you save a salary", async () => {
+    useDb({ payroll_settings: [{ ...savedRow, varies: true }] });
+    expect(await savePayrollSettings(settings)).toEqual({});
+    expect(db.table("payroll_settings")[0].varies).toBe(false);
+  });
+
+  it("asks for step 35 only when there's a computation to switch off", async () => {
+    const noColumn = (q: { table: string; op: string }) =>
+      q.table === "payroll_settings" && q.op === "update" ? fail("PGRST204") : undefined;
+    useDb({ payroll_settings: [savedRow] });
+    db.respond(noColumn);
+    expect(await savePayThatVaries(every15, null)).toEqual(step35);
+    useDb();
+    db.respond(noColumn);
+    expect(await savePayThatVaries(every15, null)).toEqual({});
+  });
+});
+
+describe("setPaydayWallet", () => {
+  const accounts = [
+    { id: "bank", type: "bank", archived: false, currency: "PHP", created_at: "1" },
+    { id: "loan", type: "loan", archived: false, currency: "PHP", created_at: "2" },
+  ];
+
+  it("remembers the account your pay goes to", async () => {
+    useDb({
+      accounts,
+      recurring_items: [
+        { id: "p", kind: "payday" },
+        { id: "b", kind: "bill" },
+      ],
+    });
+    expect(await setPaydayWallet("bank")).toEqual({});
+    expect(db.table("recurring_items").map((r) => r.account_id)).toEqual(["bank", undefined]);
+  });
+
+  it("won't take a loan, someone else's wallet, or one without a payday", async () => {
+    useDb({ accounts });
+    const error = { error: "Pick a cash, bank or e-wallet." };
+    expect(await setPaydayWallet("loan")).toEqual(error);
+    expect(await setPaydayWallet("nope")).toEqual(error);
+    expect(await setPaydayWallet("bank")).toEqual({ error: "Pick when you get paid first." });
+  });
+});
+
+describe("savePayMonth", () => {
+  // Fridays: five in January 2027, four in February.
+  const friday = { id: "p", kind: "payday", frequency: "weekly", day1: 5, day2: null };
+  beforeEach(() => {
+    useDb({ recurring_items: [friday] });
+  });
+
+  it("keeps the amounts you typed for that month only", async () => {
+    expect(await savePayMonth("2027-01", [5576, 3577.471, 3076, 0, 3576])).toEqual({});
+    const [upsert] = db.queries.filter((q) => q.op === "upsert");
+    expect(upsert.table).toBe("payroll_months");
+    expect(upsert.options).toEqual({ onConflict: "user_id,month" });
+    expect(upsert.payload).toMatchObject({
+      month: "2027-01-01",
+      amounts: [5576, 3577.47, 3076, 0, 3576],
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("saves that Pong's are right", async () => {
+    expect(await savePayMonth("2027-02", null)).toEqual({});
+    expect(db.table("payroll_months")).toEqual([
+      expect.objectContaining({ month: "2027-02-01", amounts: null }),
+    ]);
+  });
+
+  it.each<[string, string, number[], string]>([
+    ["a bad month", "2027-13", [1], "Pick a month."],
+    [
+      "a negative week",
+      "2027-02",
+      [1, -1, 1, 1],
+      "Check the amounts. Leave a week blank if there's no pay.",
+    ],
+    ["a month with no pay at all", "2027-02", [0, 0, 0, 0], "Enter at least one week's pay."],
+    [
+      "too few weeks",
+      "2027-01",
+      [1, 1, 1, 1],
+      "Your paydays changed. Reload the page and try again.",
+    ],
+  ])("rejects %s", async (_, month, amounts, error) => {
+    expect(await savePayMonth(month, amounts)).toEqual({ error });
+    expect(db.table("payroll_months")).toEqual([]);
+  });
+
+  it("asks for step 35 before the table is there", async () => {
+    db.respond((q) => (q.table === "payroll_months" ? fail("PGRST205") : undefined));
+    expect(await savePayMonth("2027-02", null)).toEqual({
+      error: "To change a month's pay, run step 35 in supabase/SQL_GUIDE.md first.",
     });
   });
 });

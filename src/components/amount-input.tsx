@@ -100,7 +100,7 @@ export function AmountInput({
         type="button"
         onClick={openCalculator}
         aria-label={named ? `Calculator for ${named}` : "Calculator"}
-        className="col-start-1 row-start-1 mr-1 flex h-8 w-8 items-center justify-center self-center justify-self-end rounded-[10px] text-sea-dark hover:bg-sea-tint"
+        className="col-start-1 row-start-1 flex h-11 w-11 items-center justify-center self-center justify-self-end rounded-lg text-sea-dark hover:bg-sea-tint"
       >
         <CalculatorIcon size={19} />
       </button>
@@ -199,7 +199,7 @@ function CalculatorSheet({
         if (e.target === e.currentTarget && downOnBackdrop.current) onClose();
         downOnBackdrop.current = false;
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-[28px] bg-mint p-0 text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[400px] lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
+      className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-mint p-0 text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[400px] lg:rounded-3xl lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
     >
       <div className="flex flex-col gap-3 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3">
@@ -208,19 +208,16 @@ function CalculatorSheet({
             type="button"
             onClick={onClose}
             aria-label="Close calculator"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card"
           >
             <CloseIcon size={16} />
           </button>
         </div>
-        <div
-          aria-live="polite"
-          className="flex flex-col items-end rounded-[20px] bg-card px-4 py-2.5"
-        >
-          <span className="min-h-6 text-[17px] font-bold text-muted">
+        <div aria-live="polite" className="flex flex-col items-end rounded-2xl bg-card px-4 py-2.5">
+          <span className="min-h-6 text-lg font-bold text-muted">
             {hasOperator(calc.expr) ? prettyExpression(calc.expr) : " "}
           </span>
-          <span className="font-display text-[40px] leading-[1.05] font-semibold">
+          <span className="font-display text-5xl leading-[1.05] font-semibold">
             {formatPeso(Math.max(0, value ?? 0))}
           </span>
           <span
@@ -233,7 +230,7 @@ function CalculatorSheet({
         <button
           type="button"
           onClick={apply}
-          className="h-14 rounded-[18px] bg-sun text-[17px] font-extrabold text-ink"
+          className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink"
         >
           {value && value > 0 ? `Use ${formatPeso(value)}` : "Use ₱0"}
         </button>

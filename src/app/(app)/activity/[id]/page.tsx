@@ -66,7 +66,7 @@ async function EditTransaction({ params }: Pick<PageProps<"/activity/[id]">, "pa
     <div className="flex flex-col gap-3">
       <Link
         href={`/activity/split/${transaction.splitId}`}
-        className="flex items-center justify-between gap-3 rounded-[18px] bg-sea-tint px-4 py-3 text-sm font-bold text-sea-dark"
+        className="flex items-center justify-between gap-3 rounded-2xl bg-sea-tint px-4 py-3 text-sm font-bold text-sea-dark"
       >
         <span>
           This is one share of a split bill. Changing it doesn&apos;t change the other shares.

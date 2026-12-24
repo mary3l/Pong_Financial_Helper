@@ -56,7 +56,7 @@ export function DayPicker({
           id={`${id}-days`}
           role="group"
           aria-labelledby={`${id}-label`}
-          className="flex flex-col gap-2 rounded-2xl bg-card p-2 ring-1 ring-line"
+          className="flex flex-col gap-2 rounded-xl bg-card p-2 ring-1 ring-line"
         >
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
@@ -66,7 +66,7 @@ export function DayPicker({
                 aria-pressed={d === day}
                 aria-label={`Every ${ordinal(d)}`}
                 onClick={() => pick(String(d))}
-                className={`h-10 rounded-xl text-sm font-extrabold ${
+                className={`h-11 rounded-lg text-sm font-extrabold ${
                   d === day ? "bg-sea text-white" : "text-ink hover:bg-mint"
                 }`}
               >
@@ -79,7 +79,7 @@ export function DayPicker({
               type="button"
               aria-pressed={day === null}
               onClick={() => pick("")}
-              className={`h-10 rounded-xl text-sm font-extrabold ${
+              className={`h-11 rounded-lg text-sm font-extrabold ${
                 day === null ? "bg-sea text-white" : "bg-mint text-ink"
               }`}
             >

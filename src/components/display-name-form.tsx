@@ -33,12 +33,12 @@ export function DisplayNameForm({
           autoComplete="nickname"
           aria-describedby="display_name_hint display_name_status"
           aria-invalid={state.error ? true : undefined}
-          className="h-12 min-w-0 flex-1 basis-48 rounded-[14px] border-2 border-line bg-card px-4 text-base outline-none focus:border-sea"
+          className="h-12 min-w-0 flex-1 basis-48 rounded-xl border-2 border-line bg-card px-4 text-base outline-none focus:border-sea-mark"
         />
         <button
           type="submit"
           disabled={pending}
-          className="h-12 rounded-[18px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="h-12 rounded-2xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Use this name"}
         </button>

@@ -7,6 +7,7 @@ import { estimateDeduction, updateDeduction } from "@/app/payroll-actions";
 import { AmountInput } from "@/components/amount-input";
 import { FIELD_CLASS } from "@/components/choice-chip";
 import { addDays, formatShortDay } from "@/lib/dates";
+import { payText } from "@/lib/forecast";
 import { formatPeso, parseAmount, roundCents } from "@/lib/money";
 import {
   paydayAmounts,
@@ -92,7 +93,7 @@ export function DeductionsStep({
     <div className="flex flex-1 flex-col gap-4">
       <section
         aria-label="Taken from your pay"
-        className="flex flex-col gap-3 rounded-[20px] bg-card p-4"
+        className="flex flex-col gap-3 rounded-2xl bg-card p-4"
       >
         {resolved.map((d, i) => (
           <div key={d.id} className="flex items-center gap-3">
@@ -104,7 +105,7 @@ export function DeductionsStep({
               </span>
             </label>
             {estimable(saved[i]) ? (
-              <div className="relative w-32 shrink-0">
+              <div className="relative w-36 shrink-0">
                 <span
                   aria-hidden="true"
                   className="absolute top-1/2 left-3 -translate-y-1/2 font-bold text-muted"
@@ -130,8 +131,8 @@ export function DeductionsStep({
             {formatPeso(roundCents(resolved.reduce((sum, d) => sum + d.amount, 0)))}
           </span>
         </div>
-        <p className="text-[13px] text-muted">
-          Estimates from your gross pay · type your payslip&apos;s to replace one
+        <p className="text-footnote text-muted">
+          Estimates from your salary · copy the amounts from your payslip
         </p>
       </section>
 
@@ -139,11 +140,15 @@ export function DeductionsStep({
         <section aria-label="Your next paydays" className="flex flex-col gap-1.5">
           {paydays.map((date) => {
             const a = amounts[date];
-            const gross = a.gross ?? a.amount;
+            // A week of a salary: only what lands matters. Others show how it comes about.
+            const how =
+              a.gross !== undefined && !a.share
+                ? `${payText({ gross: a.gross, deductions: a.deductions ?? [], allowance: a.allowance })} = `
+                : "";
             return (
-              <p key={date} className="rounded-[14px] bg-sea-tint px-3 py-2 text-[15px]">
-                <strong>{formatShortDay(date, today)} payday</strong>: {formatPeso(gross)} −{" "}
-                {formatPeso(roundCents(gross - a.amount))} = <strong>{formatPeso(a.amount)}</strong>
+              <p key={date} className="rounded-xl bg-sea-tint px-3 py-2 text-sm">
+                <strong>{formatShortDay(date, today)} payday</strong>: {how}
+                <strong>{formatPeso(a.amount)}</strong>
               </p>
             );
           })}
@@ -158,7 +163,7 @@ export function DeductionsStep({
           type="button"
           onClick={save}
           disabled={pending}
-          className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+          className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Next"}
         </button>

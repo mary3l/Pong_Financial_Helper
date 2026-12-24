@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { saveGroceryTrip } from "@/app/grocery-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { Pong } from "@/components/pong";
 import { showToast } from "@/components/toast";
 import {
@@ -97,7 +98,7 @@ export function GroceryMode({
     return (
       <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
         <Pong mood="ask" size={100} decorative />
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           Add a wallet first, so I know what you&apos;ll pay with.
         </p>
         <Link href="/money" className="font-extrabold text-sea-dark underline">
@@ -112,7 +113,7 @@ export function GroceryMode({
       <div
         role="tablist"
         aria-label="Grocery"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
       >
         {(["list", "shop"] as const).map((m) => (
           <button
@@ -121,7 +122,7 @@ export function GroceryMode({
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`flex h-10 items-center justify-center rounded-xl text-sm ${
+            className={`flex h-11 items-center justify-center rounded-lg text-sm ${
               mode === m
                 ? "bg-sea font-extrabold text-white"
                 : "font-bold text-muted hover:text-ink"
@@ -203,13 +204,13 @@ export function GroceryMode({
     <div className="flex flex-col items-center gap-4 rounded-3xl bg-card px-6 py-10 text-center">
       <Pong mood="proud" size={120} decorative />
       <h1 className="font-display text-2xl font-semibold">Groceries saved!</h1>
-      <p className="max-w-xs text-[15px] text-muted">
+      <p className="max-w-xs text-sm text-muted">
         One Groceries expense with your items attached. I remembered the prices for next time.
       </p>
       <div className="flex gap-2">
         <Link
           href="/"
-          className="flex h-12 items-center rounded-[18px] bg-sun px-5 font-extrabold text-ink"
+          className="flex h-12 items-center rounded-2xl bg-sun px-5 font-extrabold text-ink"
         >
           Home
         </Link>
@@ -219,7 +220,7 @@ export function GroceryMode({
             setTrip({ ...trip, items: [], list: undefined });
             setStep("start");
           }}
-          className="h-12 rounded-[18px] px-4 font-extrabold text-sea-dark"
+          className="h-12 rounded-2xl px-4 font-extrabold text-sea-dark"
         >
           New trip
         </button>
@@ -265,8 +266,8 @@ function StartTrip({
       }}
       className="flex flex-col gap-5"
     >
-      <div className="flex h-10 items-center justify-between">
-        <Link href="/" className="font-extrabold text-sea-dark">
+      <div className="flex h-11 items-center justify-between">
+        <Link href="/" className="tap font-extrabold text-sea-dark">
           Cancel
         </Link>
         <span className="font-extrabold">Grocery trip</span>
@@ -276,15 +277,15 @@ function StartTrip({
         <Pong mood="happy" size={80} decorative />
         <div className="flex flex-col gap-1 pb-2">
           <h1 className="font-display text-2xl font-semibold">Set your cart budget</h1>
-          <p className="text-[15px] leading-snug text-muted">
+          <p className="text-sm leading-snug text-muted">
             Scan items as they go in the cart. You&apos;ll always see what&apos;s left before the
             counter.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-1 rounded-[20px] bg-card p-4">
-        <label htmlFor="trip-budget" className="text-[13px] font-extrabold text-muted">
+      <div className="flex flex-col items-center gap-1 rounded-2xl bg-card p-4">
+        <label htmlFor="trip-budget" className="text-footnote font-extrabold text-muted">
           BUDGET FOR THIS TRIP
         </label>
         <AmountInput
@@ -355,7 +356,7 @@ function StartTrip({
         <span className="text-xs text-muted">Prices are remembered per store.</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 rounded-[20px] bg-card p-4">
+      <div className="grid grid-cols-2 gap-3 rounded-2xl bg-card p-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="trip-wallet" className="text-sm font-bold">
             Pay with
@@ -395,7 +396,7 @@ function StartTrip({
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
         {error}
       </p>
-      <button type="submit" className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink">
+      <button type="submit" className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink">
         {trip.items.length ? "Back to scanning" : "Start scanning"}
       </button>
     </form>
@@ -423,7 +424,6 @@ function Scanning({
   const [price, setPrice] = useState("");
   const [last, setLast] = useState<{ name: string; note: string } | null>(null);
   const [history, setHistory] = useState<string[]>([]);
-  const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const total = cartTotal(trip.items);
@@ -488,41 +488,38 @@ function Scanning({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex h-10 items-center justify-between">
-        <button type="button" onClick={onBack} className="font-extrabold text-sea-dark">
+      <div className="flex h-11 items-center justify-between">
+        <button type="button" onClick={onBack} className="tap font-extrabold text-sea-dark">
           ‹ Trip
         </button>
         <span className="font-extrabold">
           {trip.store} · {count} {count === 1 ? "item" : "items"}
         </span>
-        <button
-          type="button"
-          onBlur={() => setConfirmClear(false)}
-          onClick={() => {
-            if (!confirmClear) {
-              setConfirmClear(true);
-              return;
-            }
-            setConfirmClear(false);
+        <ConfirmButton
+          title="Clear the cart?"
+          message={`Takes off ${count === 1 ? "the 1 item" : `all ${count} items`} on this trip. Your budget and grocery list stay.`}
+          confirmLabel="Clear cart"
+          onConfirm={() => {
             setHistory([]);
             setLast(null);
             onChange({ ...trip, items: [] });
           }}
-          className={`h-10 rounded-full px-3 font-extrabold ${confirmClear ? "bg-coral text-white" : "text-sea-dark"}`}
+          disabled={!count}
+          className="h-11 rounded-full px-3 font-extrabold text-sea-dark disabled:opacity-50"
         >
-          {confirmClear ? "Clear all?" : "Clear"}
-        </button>
+          Clear
+        </ConfirmButton>
       </div>
 
       <section
         aria-live="polite"
-        className={`flex items-center gap-2 rounded-[22px] p-4 ${status.tone === "over" ? "bg-coral text-white" : status.tone === "careful" ? "bg-sun-tint" : "bg-card"}`}
+        className={`flex items-center gap-2 rounded-2xl p-4 ${status.tone === "over" ? "bg-coral text-white" : status.tone === "careful" ? "bg-sun-tint" : "bg-card"}`}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-display text-4xl font-semibold">{formatPeso(total)}</span>
             {trip.budget && (
-              <span className="text-[15px] font-bold opacity-80">of {formatPeso(trip.budget)}</span>
+              <span className="text-sm font-bold opacity-80">of {formatPeso(trip.budget)}</span>
             )}
           </div>
           {trip.budget && (
@@ -535,7 +532,7 @@ function Scanning({
               className={`h-3 overflow-hidden rounded-full ${status.tone === "over" ? "bg-white/40" : "bg-line"}`}
             >
               <div
-                className={`h-full rounded-full ${status.tone === "over" ? "bg-card" : status.tone === "careful" ? "bg-sun" : "bg-sea"}`}
+                className={`h-full rounded-full ${status.tone === "over" ? "bg-card" : status.tone === "careful" ? "bg-sun" : "bg-sea-mark"}`}
                 style={{ width: `${status.pct}%` }}
               />
             </div>
@@ -552,7 +549,7 @@ function Scanning({
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="h-[52px] rounded-[18px] bg-sea font-extrabold text-white"
+            className="h-[52px] rounded-2xl bg-sea font-extrabold text-white"
           >
             Scan barcode
           </button>
@@ -560,13 +557,13 @@ function Scanning({
             type="button"
             onClick={undo}
             disabled={!history.length}
-            className="h-[52px] rounded-[18px] bg-card px-5 font-extrabold text-ink disabled:opacity-50"
+            className="h-[52px] rounded-2xl bg-card px-5 font-extrabold text-ink disabled:opacity-50"
           >
             Undo
           </button>
           <Link
             href="/compare"
-            className="flex h-[52px] items-center rounded-[18px] bg-card px-5 font-extrabold text-ink"
+            className="flex h-[52px] items-center rounded-2xl bg-card px-5 font-extrabold text-ink"
           >
             Compare
           </Link>
@@ -578,7 +575,7 @@ function Scanning({
       )}
 
       {last && (
-        <p role="status" className="rounded-2xl bg-card px-4 py-2.5 text-[15px]">
+        <p role="status" className="rounded-xl bg-card px-4 py-2.5 text-sm">
           <strong>{last.name}</strong>{" "}
           {last.note === "removed" ? "removed" : `added · ${last.note}`}
         </p>
@@ -596,7 +593,7 @@ function Scanning({
             add({ barcode: unknown, name: unknownName.trim() || "Item", price: value });
             setUnknown(null);
           }}
-          className="flex flex-col gap-2 rounded-[20px] bg-card p-4"
+          className="flex flex-col gap-2 rounded-2xl bg-card p-4"
         >
           <span className="text-sm font-extrabold">New item · I&apos;ll remember it next time</span>
           <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
@@ -624,16 +621,13 @@ function Scanning({
             />
           </div>
           <div className="flex gap-2">
-            <button
-              type="submit"
-              className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink"
-            >
+            <button type="submit" className="h-11 rounded-xl bg-sun px-5 font-extrabold text-ink">
               Add
             </button>
             <button
               type="button"
               onClick={() => setUnknown(null)}
-              className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-mint"
+              className="h-11 rounded-xl px-4 font-extrabold text-ink hover:bg-mint"
             >
               Skip
             </button>
@@ -681,7 +675,7 @@ function Scanning({
             className={`${FIELD_CLASS} pl-3 text-right`}
           />
         </div>
-        <button type="submit" className="h-12 rounded-[14px] bg-card px-4 font-extrabold text-ink">
+        <button type="submit" className="h-12 rounded-xl bg-card px-4 font-extrabold text-ink">
           Add
         </button>
       </form>
@@ -689,7 +683,7 @@ function Scanning({
         {error}
       </p>
 
-      <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1">
+      <ul className="flex flex-col rounded-2xl bg-card px-4 py-1">
         {trip.items.map((item) => (
           <li
             key={item.key}
@@ -703,7 +697,7 @@ function Scanning({
               type="button"
               onClick={() => setQty(item.key, -1)}
               aria-label={`One less ${item.name}`}
-              className="h-9 w-9 rounded-full bg-mint text-lg font-extrabold"
+              className="h-11 w-11 rounded-full bg-mint text-lg font-extrabold"
             >
               −
             </button>
@@ -712,7 +706,7 @@ function Scanning({
               type="button"
               onClick={() => setQty(item.key, 1)}
               aria-label={`One more ${item.name}`}
-              className="h-9 w-9 rounded-full bg-mint text-lg font-extrabold"
+              className="h-11 w-11 rounded-full bg-mint text-lg font-extrabold"
             >
               +
             </button>
@@ -722,7 +716,7 @@ function Scanning({
           </li>
         ))}
         {!trip.items.length && (
-          <li className="py-8 text-center text-[15px] text-muted">
+          <li className="py-8 text-center text-sm text-muted">
             Cart is empty. Tap Scan barcode to add your first item.
           </li>
         )}
@@ -736,7 +730,7 @@ function Scanning({
         type="button"
         onClick={onCheckout}
         disabled={!trip.items.length}
-        className="sticky bottom-24 h-14 rounded-[20px] bg-ink text-lg font-extrabold text-mint disabled:opacity-60 lg:bottom-4"
+        className="sticky bottom-24 h-14 rounded-2xl bg-ink text-lg font-extrabold text-mint disabled:opacity-60 lg:bottom-4"
       >
         Done shopping · {formatPeso(total)}
       </button>
@@ -754,8 +748,8 @@ function TripChecklist({
 }) {
   const done = list.filter((i) => i.ticked).length;
   return (
-    <details open={done < list.length} className="rounded-[20px] bg-card px-4 py-2">
-      <summary className="flex h-10 cursor-pointer items-center font-extrabold">
+    <details open={done < list.length} className="rounded-2xl bg-card px-4 py-2">
+      <summary className="flex h-11 cursor-pointer items-center font-extrabold">
         Your list · {done} of {list.length}
       </summary>
       <ul className="flex flex-col pb-1">
@@ -766,7 +760,7 @@ function TripChecklist({
               type="checkbox"
               checked={i.ticked}
               onChange={() => onToggle(i.id)}
-              className="h-6 w-6 shrink-0 accent-sea"
+              className="h-6 w-6 shrink-0 accent-sea-mark"
             />
             <label
               htmlFor={`trip-list-${i.id}`}
@@ -814,19 +808,19 @@ function Checkout({
       <button
         type="button"
         onClick={onBack}
-        className="flex h-10 w-fit items-center font-extrabold text-sea-dark"
+        className="flex h-11 w-fit items-center font-extrabold text-sea-dark"
       >
         ‹ Back to cart
       </button>
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-semibold">Checkout</h1>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           Type the total on your receipt. That&apos;s the amount that gets saved.
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
-        <div className="flex justify-between text-[15px]">
+      <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+        <div className="flex justify-between text-sm">
           <span>Scanned total ({cartCount(trip.items)} items)</span>
           <span className="font-extrabold">{formatPeso(scanned)}</span>
         </div>
@@ -849,7 +843,7 @@ function Checkout({
             />
           </div>
         </div>
-        <div className="flex justify-between text-[15px]">
+        <div className="flex justify-between text-sm">
           <span>Difference</span>
           <span className={`font-extrabold ${diff > 0 ? "text-coral-text" : ""}`}>
             {diff > 0 ? "+" : diff < 0 ? "−" : ""}
@@ -858,16 +852,16 @@ function Checkout({
         </div>
       </div>
       {valid && (
-        <p className="rounded-2xl bg-sun-tint px-4 py-3 text-sm leading-relaxed">
+        <p className="rounded-xl bg-sun-tint px-4 py-3 text-sm leading-relaxed">
           {receiptNote(scanned, value)} Scanned prices go to price memory either way.
         </p>
       )}
 
       <section
         aria-labelledby="saved-heading"
-        className="flex flex-col gap-2 rounded-[20px] bg-card p-4 text-[15px]"
+        className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm"
       >
-        <h2 id="saved-heading" className="text-[13px] font-extrabold text-muted">
+        <h2 id="saved-heading" className="text-footnote font-extrabold text-muted">
           WHAT GETS SAVED
         </h2>
         <div className="flex justify-between">
@@ -880,7 +874,7 @@ function Checkout({
             id="checkout-wallet"
             value={trip.accountId}
             onChange={(e) => onChange({ ...trip, accountId: e.target.value })}
-            className="h-10 rounded-[12px] bg-mint px-2 font-extrabold outline-none focus:ring-2 focus:ring-sea"
+            className="h-11 rounded-lg bg-mint px-2 font-extrabold outline-none focus:ring-2 focus:ring-sea-mark"
           >
             {wallets.map((w) => (
               <option key={w.id} value={w.id}>
@@ -949,7 +943,7 @@ function Checkout({
             }
           })
         }
-        className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+        className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
       >
         {pending
           ? "Saving…"

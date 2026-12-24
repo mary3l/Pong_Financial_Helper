@@ -58,8 +58,22 @@ test("a bill added in Plan shows up on Plan › Payments", async ({ page }) => {
 
 test("saving payroll settings shows the cutoff", async ({ page }) => {
   await page.goto("/payroll");
-  await (await hydrated(page.getByLabel("Daily rate"))).fill("1000");
-  await (await hydrated(page.getByRole("button", { name: "Calculate my pay" }))).click();
+  // No pay set up yet: the same questions as setup, on the page.
+  const next = page.getByRole("button", { name: "Next" });
+  await (await hydrated(page.getByRole("button", { name: "Private employee" }))).click();
+  await next.click();
+  await page.getByRole("button", { name: /^Twice a month/ }).click();
+  await next.click();
+  await page.getByRole("button", { name: /^Per day I work/ }).click();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "When are your paydays?" })).toBeVisible();
+  await next.click();
+  await page.getByRole("textbox", { name: "Daily rate" }).fill("1000");
+  await next.click();
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Where does your pay go?" })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
 
   await expect(page.getByRole("navigation", { name: "Cutoffs" })).toBeVisible();
 });

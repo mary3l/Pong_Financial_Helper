@@ -4,6 +4,7 @@ import {
   itemEffect,
   itemLabel,
   nextUnreceivedPayday,
+  payText,
   project,
   scheduledItems,
   splitAmount,
@@ -482,5 +483,42 @@ describe("projection and can I afford this", () => {
     expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(1000, 10);
     // Whole centavos: no floating-point 1.14 + 1.16.
     expect(splitAmount(2.3, 2)).toEqual([1.15, 1.15]);
+  });
+});
+
+describe("paydays the payroll calculator works out", () => {
+  const gsis = { name: "GSIS", amount: 900, kind: "gsis" as const };
+  const loan = { name: "MPL", amount: 500, loanPaymentId: "l1" };
+  const pera = { name: "PERA", amount: 2000 };
+  const paydays = (amount: NonNullable<ScheduleInputs["paydayAmounts"]>[string]) =>
+    scheduledItems(
+      inputs({ recurring: [payday], paydayAmounts: { "2026-11-15": amount } }),
+      "2026-11-10",
+      "2026-11-20",
+    );
+
+  it("shows gross, what's taken and PERA", () => {
+    const [item] = paydays({
+      amount: 11100,
+      estimate: true,
+      gross: 10000,
+      deductions: [gsis],
+      allowance: pera,
+    });
+    expect(item.pay).toEqual({ gross: 10000, deductions: [gsis], allowance: pera });
+    expect(payText(item.pay!)).toBe("₱10,000 − ₱900 taken + ₱2,000 PERA");
+    expect(payText({ gross: 10000, deductions: [] })).toBe("₱10,000");
+  });
+
+  it("only shows the amount for a week of a salary, unless a loan is paid from it", () => {
+    const week = { amount: 4470, estimate: true, gross: 5370, share: true };
+    expect(paydays({ ...week, deductions: [gsis] })[0]).toMatchObject({ amount: 4470 });
+    expect(paydays({ ...week, deductions: [gsis] })[0].pay).toBeUndefined();
+    expect(paydays({ ...week, deductions: [gsis, loan] })[0].pay?.deductions).toHaveLength(2);
+  });
+
+  it("leaves out a week you typed as no pay, but not an estimate of ₱0", () => {
+    expect(paydays({ amount: 0, estimate: false, edited: true })).toEqual([]);
+    expect(paydays({ amount: 0, estimate: true })).toHaveLength(1);
   });
 });

@@ -88,7 +88,7 @@ export function ShareText({
   return (
     <section
       aria-labelledby="share-heading"
-      className="flex flex-col gap-3 rounded-[24px] bg-card p-4"
+      className="flex flex-col gap-3 rounded-3xl bg-card p-4"
     >
       <h2 id="share-heading" className="font-display text-xl font-semibold">
         Send breakdown
@@ -97,16 +97,16 @@ export function ShareText({
       <div ref={pongRef} aria-hidden="true" className="hidden">
         <Pong mood={receipt.mood} size={250} decorative />
       </div>
-      <div className="flex justify-center rounded-[20px] bg-sea-tint p-3">
+      <div className="flex justify-center rounded-2xl bg-sea-tint p-3">
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element -- a blob: URL drawn in the browser
           <img
             src={preview}
             alt={`Breakdown for ${receipt.title}, ready to send`}
-            className="w-full max-w-[360px] rounded-[16px]"
+            className="w-full max-w-[360px] rounded-xl"
           />
         ) : (
-          <div className="flex aspect-[3/4] w-full max-w-[360px] animate-pulse items-center justify-center rounded-[16px] bg-card">
+          <div className="flex aspect-[3/4] w-full max-w-[360px] animate-pulse items-center justify-center rounded-xl bg-card">
             <Pong mood="peek" size={90} decorative />
           </div>
         )}
@@ -116,19 +116,19 @@ export function ShareText({
           type="button"
           onClick={copyImage}
           disabled={!png}
-          className="h-12 rounded-[16px] bg-sea font-extrabold text-white disabled:opacity-60"
+          className="h-12 rounded-xl bg-sea font-extrabold text-white disabled:opacity-60"
         >
           {png ? "Copy image" : "Pong is drawing it…"}
         </button>
         <button
           type="button"
           onClick={copyText}
-          className="h-12 rounded-[16px] border-2 border-sea font-extrabold text-sea-dark"
+          className="h-12 rounded-xl border-2 border-sea-mark font-extrabold text-sea-dark"
         >
           Copy text
         </button>
       </div>
-      <p role="status" className="text-center text-[13px] font-bold text-sea-dark empty:hidden">
+      <p role="status" className="text-center text-footnote font-bold text-sea-dark empty:hidden">
         {status ? MESSAGES[status] : ""}
       </p>
     </section>

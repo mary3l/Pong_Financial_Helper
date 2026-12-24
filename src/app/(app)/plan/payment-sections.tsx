@@ -31,7 +31,7 @@ export function PaymentsByPeriod({
         <h2 id="periods-heading" className="font-display text-xl font-semibold">
           BNPL &amp; loan payments
         </h2>
-        <p className="text-[13px] text-muted">
+        <p className="text-footnote text-muted">
           How much goes to each, a month at a time from payday.
         </p>
       </div>
@@ -45,15 +45,13 @@ export function PaymentsByPeriod({
             <article
               key={p.from}
               aria-label={`${formatShortDay(p.from, today)} to ${formatShortDay(p.to, today)}`}
-              className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5"
+              className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5"
             >
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-bold">
                   {formatShortDay(p.from, today)} – {formatShortDay(p.to, today)}
                 </h3>
-                <span className="font-display text-[22px] font-semibold">
-                  {formatPeso(p.total)}
-                </span>
+                <span className="font-display text-2xl font-semibold">{formatPeso(p.total)}</span>
               </div>
               {percent !== null ? (
                 <div className="flex flex-col gap-1">
@@ -62,12 +60,12 @@ export function PaymentsByPeriod({
                     className="h-2 overflow-hidden rounded-full bg-line-soft"
                   >
                     <span
-                      className={`block h-full rounded-full ${level === "high" ? "bg-coral" : level === "mid" ? "bg-sun" : "bg-sea"}`}
+                      className={`block h-full rounded-full ${level === "high" ? "bg-coral-mark" : level === "mid" ? "bg-sun" : "bg-sea-mark"}`}
                       style={{ width: `${Math.min(100, percent)}%` }}
                     />
                   </span>
                   <p
-                    className={`text-[13px] ${level === "high" ? "font-bold text-coral-text" : "text-muted"}`}
+                    className={`text-footnote ${level === "high" ? "font-bold text-coral-text" : "text-muted"}`}
                   >
                     {percent}% of your {formatPeso(p.income)} pay.{" "}
                     {level === "high"
@@ -78,7 +76,7 @@ export function PaymentsByPeriod({
                   </p>
                 </div>
               ) : (
-                <p className="text-[13px] text-muted">
+                <p className="text-footnote text-muted">
                   {p.payments.length ? "No pay comes in these days." : "Nothing due."}
                 </p>
               )}
@@ -106,7 +104,7 @@ export function PaymentsByPeriod({
 /** Totals by where the money goes, soonest first: each credit line or loan, or each bill. */
 function PayeeList({ groups, today }: { groups: PayTo[]; today: string }) {
   return (
-    <ul className="flex flex-col rounded-[16px] bg-mint px-3 py-1">
+    <ul className="flex flex-col rounded-xl bg-mint px-3 py-1">
       {groups.map((g) => {
         const when =
           g.firstDue === g.lastDue
@@ -117,13 +115,13 @@ function PayeeList({ groups, today }: { groups: PayTo[]; today: string }) {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-bold">{g.name}</span>
               <span
-                className={`text-[13px] ${g.late ? "font-bold text-coral-text" : "text-muted"}`}
+                className={`text-footnote ${g.late ? "font-bold text-coral-text" : "text-muted"}`}
               >
                 {when}
                 {g.count > 1 && ` · ${g.count} payments`}
               </span>
             </span>
-            <span className="shrink-0 font-display text-[17px] font-semibold">
+            <span className="shrink-0 font-display text-lg font-semibold">
               {formatPeso(g.total)}
             </span>
           </>
@@ -143,7 +141,7 @@ function PayeeList({ groups, today }: { groups: PayTo[]; today: string }) {
                 <Link
                   href={`/plan/scheduled?edit=${g.editId}`}
                   aria-label={`Edit ${g.name}`}
-                  className="flex h-9 shrink-0 items-center rounded-full px-2.5 text-[13px] font-extrabold text-sea-dark hover:bg-card"
+                  className="flex h-11 shrink-0 items-center rounded-full px-2.5 text-footnote font-extrabold text-sea-dark hover:bg-card"
                 >
                   Edit
                 </Link>
@@ -170,7 +168,7 @@ function ItemList({
 }) {
   return (
     <details className="group">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center text-[13px] font-extrabold text-sea-dark [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center text-footnote font-extrabold text-sea-dark [&::-webkit-details-marker]:hidden">
         <span className="group-open:hidden">{label}</span>
         <span className="hidden group-open:inline">Hide them</span>
       </summary>
@@ -203,7 +201,7 @@ function ItemList({
                   </span>
                 )}
               </span>
-              <span className="text-right font-display text-[17px] font-semibold">
+              <span className="text-right font-display text-lg font-semibold">
                 {formatPeso(item.amount ?? 0)}
               </span>
             </li>
@@ -234,7 +232,7 @@ export function BillsByPayday({
             <h2 id="by-payday-heading" className="font-display text-xl font-semibold">
               Bills by payday
             </h2>
-            <p className="text-[13px] text-muted">
+            <p className="text-footnote text-muted">
               {withOffice
                 ? "Each pay covers the bills until the next one. Go in at least this many days in its cutoff to cover them."
                 : "Each pay covers the bills until the next one."}
@@ -300,17 +298,17 @@ function PaydayCard({
   return (
     <article
       aria-label={p.payday ? `${formatShortDay(p.payday, today)} pay` : "Before payday"}
-      className="flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5"
+      className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5"
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="flex min-w-0 flex-col">
           <h3 className="font-bold">
             {p.payday ? `${formatShortDay(p.payday, today)} pay` : "Before payday"}
           </h3>
-          <span className="text-[13px] text-muted">covers {range}</span>
+          <span className="text-footnote text-muted">covers {range}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end">
-          <span className="font-display text-[22px] font-semibold">{formatPeso(p.total)}</span>
+          <span className="font-display text-2xl font-semibold">{formatPeso(p.total)}</span>
           <span className="text-xs text-muted">
             {p.bills.length} {p.bills.length === 1 ? "bill" : "bills"}
           </span>
@@ -318,9 +316,7 @@ function PaydayCard({
       </div>
 
       {office ? (
-        <p
-          className={`rounded-[14px] px-3 py-2 text-[15px] ${short ? "bg-coral-tint" : "bg-sea-tint"}`}
-        >
+        <p className={`rounded-xl px-3 py-2 text-sm ${short ? "bg-coral-tint" : "bg-sea-tint"}`}>
           {office.needed === null ? (
             <>
               <strong className="text-coral-text">{formatPeso(office.short)} short</strong> even
@@ -344,9 +340,7 @@ function PaydayCard({
         </p>
       ) : (
         p.money !== null && (
-          <p
-            className={`rounded-[14px] px-3 py-2 text-[15px] ${short ? "bg-coral-tint" : "bg-sea-tint"}`}
-          >
+          <p className={`rounded-xl px-3 py-2 text-sm ${short ? "bg-coral-tint" : "bg-sea-tint"}`}>
             {p.left! < 0 ? (
               <>
                 <strong className="text-coral-text">{formatPeso(-p.left!)} short</strong> of{" "}
@@ -375,7 +369,7 @@ function PaydayCard({
           late={
             calendar.late.length > 0 && (
               <div className="flex flex-col gap-1">
-                <h4 className="flex justify-between gap-3 text-[13px] font-extrabold text-coral-text">
+                <h4 className="flex justify-between gap-3 text-footnote font-extrabold text-coral-text">
                   <span>Late</span>
                   <span>{formatPeso(calendar.lateTotal)}</span>
                 </h4>
@@ -388,15 +382,12 @@ function PaydayCard({
 
       {p.paidEarly.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h4 className="text-[13px] font-extrabold text-muted">
+          <h4 className="text-footnote font-extrabold text-muted">
             Already paid in advance · not counted
           </h4>
           <ul className="flex flex-col">
             {p.paidEarly.map((item) => (
-              <li
-                key={item.key}
-                className="flex items-center justify-between gap-3 py-1 text-[15px]"
-              >
+              <li key={item.key} className="flex items-center justify-between gap-3 py-1 text-sm">
                 <span className="flex min-w-0 flex-col">
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2">
                     <span className="truncate font-bold">{item.name}</span>
@@ -416,7 +407,7 @@ function PaydayCard({
         </div>
       )}
 
-      <dl className="flex flex-col gap-1 text-[13px]">
+      <dl className="flex flex-col gap-1 text-footnote">
         {p.carriedIn > 0 && (
           <div className="flex justify-between gap-3">
             <dt className="text-muted">Carried from the pay before</dt>

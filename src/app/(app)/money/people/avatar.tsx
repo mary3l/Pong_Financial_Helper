@@ -4,7 +4,7 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
     <span
       aria-hidden="true"
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-sun-tint font-display text-[15px] font-semibold text-sun-text"
+      className="flex shrink-0 items-center justify-center rounded-full bg-sun-tint font-display text-sm font-semibold text-sun-text"
     >
       {name.charAt(0).toUpperCase()}
     </span>

@@ -74,7 +74,7 @@ export async function WalletActivity({
     <>
       <div className="flex flex-col gap-0.5">
         <h1 className="font-display text-3xl font-semibold">{account.name}</h1>
-        <span className="text-[15px] text-muted">
+        <span className="text-sm text-muted">
           {accountTypeLabel(account.type)} · {purposeLabel(account.purpose)}
           {account.currency === "USD" && " · US dollars"}
           {account.interestRate !== null && ` · ${account.interestRate}% a year`}
@@ -85,7 +85,7 @@ export async function WalletActivity({
         </span>
       </div>
 
-      <section className="flex flex-col gap-1 rounded-[28px] bg-sea p-6 text-white">
+      <section className="flex flex-col gap-1 rounded-3xl bg-sea p-6 text-white">
         <h2 className="text-sm font-bold text-sea-text">IN IT NOW</h2>
         <span className="font-display text-4xl font-semibold">{money(account.balance)}</span>
         {account.currency === "USD" && (
@@ -120,7 +120,7 @@ export async function WalletActivity({
 
       <nav
         aria-label="Kinsenas"
-        className="flex items-center justify-between rounded-[20px] bg-card px-2 py-2"
+        className="flex items-center justify-between rounded-2xl bg-card px-2 py-2"
       >
         <Link
           href={href(previousPeriod(period).start)}
@@ -154,10 +154,10 @@ export async function WalletActivity({
           { label: "Out", value: flow.out },
           { label: "Net", value: flow.net },
         ].map((s) => (
-          <div key={s.label} className="flex flex-col gap-0.5 rounded-2xl bg-card px-3 py-2.5">
+          <div key={s.label} className="flex flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5">
             <dt className="text-xs font-bold text-muted">{s.label}</dt>
             <dd
-              className={`font-display text-[17px] font-semibold ${s.value < 0 ? "text-coral-text" : ""}`}
+              className={`font-display text-lg font-semibold ${s.value < 0 ? "text-coral-text" : ""}`}
             >
               {money(s.value)}
             </dd>
@@ -171,7 +171,7 @@ export async function WalletActivity({
 
       {transactions.length ? (
         <>
-          <div className="rounded-[20px] bg-card px-4 pb-2">
+          <div className="rounded-2xl bg-card px-4 pb-2">
             <TransactionList
               transactions={transactions}
               items={shown.items}
@@ -185,7 +185,7 @@ export async function WalletActivity({
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
           <Pong mood="sleepy" size={100} decorative />
-          <p className="max-w-xs text-[15px] text-muted">
+          <p className="max-w-xs text-sm text-muted">
             {isCurrent
               ? `Nothing in or out of ${account.name} yet this kinsenas.`
               : `Nothing in or out of ${account.name} in this kinsenas.`}
@@ -229,7 +229,7 @@ function ComingUp({
       <h2 id="coming-heading" className="font-display text-xl font-semibold">
         Coming up
       </h2>
-      <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+      <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
         {rows.map(({ item, after }) => {
           const change = itemEffect(item);
           const late = item.dueOn < today;
@@ -253,13 +253,13 @@ function ComingUp({
                 {paidInAdvance(item) && <PaidInAdvanceTag paidOn={item.paidOn!} today={today} />}
               </span>
               <span
-                className={`text-right font-display text-[17px] font-semibold ${change > 0 ? "text-sea" : ""}`}
+                className={`text-right font-display text-lg font-semibold ${change > 0 ? "text-sea" : ""}`}
               >
                 {item.amount === null
                   ? "amount not set"
                   : `${item.flow === "in" ? "+" : "−"}${formatPeso(item.amount)}`}
               </span>
-              <span className="text-[13px] text-muted">
+              <span className="text-footnote text-muted">
                 {itemLabel(item)} · {account.name} after{" "}
                 <span className={after < 0 ? "font-bold text-coral-text" : ""}>
                   {formatPeso(after)}
