@@ -50,7 +50,6 @@ import { getStudentMode } from "@/lib/auth";
 import { planRulesFor, upcomingAllowance } from "@/lib/student";
 import {
   isEmployment,
-  monthToCheck,
   paydayLabel,
   paydayAmounts,
   salaryLoansOf,
@@ -772,14 +771,8 @@ export async function getPaydayReceipts(
 /** How many days after a payday Home keeps asking if it came in. */
 const PAY_ASK_DAYS = 6;
 
-export type PayPrompt = {
-  /** The latest payday, not added yet: "Did your pay come in?" Null: nothing to ask. */
-  waiting: { item: ForecastItem; label: string } | null;
-  /** A payday you added today: what landed, and the next one. */
-  received: { item: ForecastItem; receipt: PaydayReceipt; next: ForecastItem | null } | null;
-  /** Paid by the week from a monthly salary: the month to check, with Pong's amount for each payday. */
-  month: { month: string; paydays: MonthPayday[] } | null;
-};
+/** The latest payday, not added yet, and which one of the month it is ("Week 1"). */
+export type PayPrompt = { item: ForecastItem; label: string };
 
 /** One payday of a month whose amounts you can change. */
 export type MonthPayday = {
@@ -791,53 +784,28 @@ export type MonthPayday = {
 };
 
 /**
- * What Home asks about your pay. A payday stays asked for a few days after
- * it's due, but not from before you set it up, and not once you added your
- * salary another way.
+ * The payday Home asks about: "Did your pay come in?" It stays asked for a
+ * few days after it's due, but not from the day you set it up (what you had
+ * is in your balances) or before, and not once you added your salary another
+ * way. Null: nothing to ask.
  */
-export async function getPayPrompt(today: string): Promise<PayPrompt> {
-  const none: PayPrompt = { waiting: null, received: null, month: null };
+export async function getPayPrompt(today: string): Promise<PayPrompt | null> {
   const [recurring, mode] = await Promise.all([getRecurringItems(), getStudentMode()]);
   const payday = recurring.find((r) => r.kind === "payday");
-  if (!payday || mode.student) return none;
+  if (!payday || mode.student) return null;
   const from = addDays(today, -PAY_ASK_DAYS);
+  // Past today, in case a payday was moved up to today from its usual date.
   const until = addDays(today, 45);
-  const [payroll, plans, billPayments, receipts] = await Promise.all([
-    getPayroll(today),
-    getInstallmentPlans(),
-    getBillPayments(from),
-    getPaydayReceipts(payday.id, from, addDays(today, 8)),
-  ]);
-  const salaryLoans = salaryLoansOf(plans);
-  const paydayAmounts = await payrollAmounts(recurring, today, until, salaryLoans, from);
-  const items = scheduledItems(
+  const [plans, billPayments] = await Promise.all([getInstallmentPlans(), getBillPayments(from)]);
+  const paydayAmounts = await payrollAmounts(recurring, today, until, salaryLoansOf(plans), from);
+  const last = scheduledItems(
     { recurring: [payday], billPayments, planned: [], paydayAmounts },
     from,
     until,
-  );
-  const due = items.filter(
-    (i) => i.dueOn <= today && (!payday.startsOn || i.dueOn >= payday.startsOn),
-  );
-  const last = due.at(-1) ?? null;
-
-  const month = payroll && payroll !== "missing" ? monthToCheck(payroll, payday, today) : null;
-  const checked = month && {
-    month: month.month,
-    paydays: month.paydays.map((date) => ({
-      date,
-      label: paydayLabel(date, payday),
-      amount: receipts[date]?.amount ?? paydayAmounts?.[date]?.amount ?? 0,
-      ...(receipts[date] ? { received: true } : {}),
-    })),
-  };
-
-  if (last?.transactionId) {
-    const receipt = receipts[last.scheduledOn ?? last.dueOn];
-    if (receipt?.occurredOn !== today) return { ...none, month: checked };
-    const next = items.find((i) => i.dueOn > last.dueOn && !i.transactionId) ?? null;
-    return { waiting: null, received: { item: last, receipt, next }, month: checked };
-  }
-  if (!last) return { ...none, month: checked };
+  )
+    .filter((i) => i.dueOn <= today && (!payday.startsOn || i.dueOn > payday.startsOn))
+    .at(-1);
+  if (!last || last.transactionId) return null;
   // Added your salary another way since then: nothing to ask.
   const supabase = await db();
   const { data: salary, error } = await supabase
@@ -848,8 +816,8 @@ export async function getPayPrompt(today: string): Promise<PayPrompt> {
     .gte("occurred_on", last.dueOn)
     .limit(1);
   if (error) throw dbError(error);
-  const label = paydayLabel(last.scheduledOn ?? last.dueOn, payday);
-  return { waiting: salary.length ? null : { item: last, label }, received: null, month: checked };
+  if (salary.length) return null;
+  return { item: last, label: paydayLabel(last.scheduledOn ?? last.dueOn, payday) };
 }
 
 /** One payday on Estimated Pay. */

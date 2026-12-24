@@ -27,7 +27,6 @@ import {
   salaryLoansOf,
   withholdingTax,
   minutesLate,
-  monthToCheck,
   paySummary,
   paydayLabel,
   paydaysIn,
@@ -1086,27 +1085,5 @@ describe("every kind of pay", () => {
       expect(sum(records, fridays, "2027-02")).toBeNull();
       expect(paySummary(records, fridays, [], "2026-12-24")).toBeNull();
     });
-  });
-
-  it("asks about a weekly month from 3 days before its first payday, once", () => {
-    const records: PayrollRecords = { ...salaried("weekly"), months: {} };
-    expect(monthToCheck(records, fridays, "2026-12-28")).toBeNull();
-    expect(monthToCheck(records, fridays, "2026-12-29")).toEqual({
-      month: "2027-01",
-      paydays: ["2027-01-01", "2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"],
-    });
-    expect(monthToCheck(records, fridays, "2027-01-02")).toBeNull();
-    expect(monthToCheck({ ...records, months: { "2027-01": null } }, fridays, "2027-01-01")).toBe(
-      null,
-    );
-    // Before migration 0035 there's nowhere to keep the answer.
-    expect(monthToCheck(salaried("weekly"), fridays, "2027-01-01")).toBeNull();
-    // Only for a salary paid by the week: per day and twice a month follow your days.
-    expect(
-      monthToCheck({ ...salaried("twice_monthly"), months: {} }, kinsenas, "2027-01-15"),
-    ).toBeNull();
-    const perDay: PayrollRecords = { ...salaried("weekly"), months: {} };
-    perDay.settings.monthlyPay = null;
-    expect(monthToCheck(perDay, fridays, "2027-01-01")).toBeNull();
   });
 });

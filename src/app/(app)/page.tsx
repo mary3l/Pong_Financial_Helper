@@ -6,7 +6,7 @@ import { DisplayNameForm } from "@/components/display-name-form";
 import { ForecastChart } from "@/components/forecast-chart";
 import { ChevronIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
-import { CheckPayMonth, DidPayComeIn, PayReceived } from "@/components/pay-prompt";
+import { DidPayComeIn } from "@/components/pay-prompt";
 import { Pong } from "@/components/pong";
 import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 import { TransactionList } from "@/components/transaction-list";
@@ -75,14 +75,16 @@ import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 export default function HomePage() {
   return (
     <div className="flex flex-col gap-5">
+      {/* A sheet over the page: it takes no room, so nothing waits for it. */}
+      <Suspense fallback={null}>
+        <PayQuestion />
+      </Suspense>
       <Suspense fallback={<HeaderSkeleton />}>
         <Header />
       </Suspense>
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex flex-col gap-5">
-          {/* Together, so Safe to spend doesn't jump down when there's a question about your pay. */}
           <Suspense fallback={<SafeToSpendSkeleton />}>
-            <PayQuestion />
             <SafeToSpend />
           </Suspense>
 
@@ -275,27 +277,18 @@ async function SafeToSpend() {
   );
 }
 
-/** What to ask about your pay today, leaving out a payday you said "Not yet" to. */
-const loadPayQuestion = cache(async () => {
-  const today = await loadToday();
-  const [prompt, jar] = await Promise.all([getPayPrompt(today), cookies()]);
-  const notYet =
-    prompt.waiting !== null &&
-    saidNotYet(jar.get(NOT_YET_COOKIE)?.value, prompt.waiting.item.key, today);
-  return notYet ? { ...prompt, waiting: null } : prompt;
-});
+const loadWaitingPay = cache(async () => getPayPrompt(await loadToday()));
 
-/** First on Home: did your pay come in, is this month's right, or what just landed. */
+/** Opens over Home on a payday: did your pay come in? Not after you said "Not yet" today. */
 async function PayQuestion() {
-  const [today, { waiting, received, month }, { accounts }] = await Promise.all([
+  const [today, waiting, jar, { accounts }] = await Promise.all([
     loadToday(),
-    loadPayQuestion(),
+    loadWaitingPay(),
+    cookies(),
     loadPlan(),
   ]);
-  if (waiting)
-    return <DidPayComeIn key={waiting.item.key} {...waiting} accounts={accounts} today={today} />;
-  if (received) return <PayReceived {...received} accounts={accounts} today={today} />;
-  return month ? <CheckPayMonth {...month} today={today} /> : null;
+  if (!waiting || saidNotYet(jar.get(NOT_YET_COOKIE)?.value, waiting.item.key, today)) return null;
+  return <DidPayComeIn key={waiting.item.key} {...waiting} accounts={accounts} today={today} />;
 }
 
 async function Overdue() {
@@ -321,18 +314,18 @@ async function Overdue() {
 }
 
 async function ComingUp() {
-  const [today, { items, accounts }, { waiting }] = await Promise.all([
+  const [today, { items, accounts }, waiting] = await Promise.all([
     loadToday(),
     loadPlan(),
-    loadPayQuestion(),
+    loadWaitingPay(),
   ]);
   // Everything still to come in the next 7 days, plus late planned items.
   // Once received or paid it's done and drops off (Plan still has its undo).
   const weekOut = addDays(today, 7);
-  // A payday that's being asked about at the top isn't listed twice.
-  const dueSoon = items.filter(
-    (i) => i.dueOn < weekOut && !i.transactionId && i.key !== waiting?.item.key,
-  );
+  const soon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
+  // A payday from a few days ago you haven't added yet stays, first.
+  const dueSoon =
+    waiting && !soon.some((i) => i.key === waiting.item.key) ? [waiting.item, ...soon] : soon;
   const hasScheduled = items.some((i) => i.kind !== "planned");
   return (
     <div className="rounded-2xl bg-card px-4 py-1.5">

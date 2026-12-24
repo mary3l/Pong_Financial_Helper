@@ -15,3 +15,8 @@ export function saidNotYet(cookie: string | undefined, paydayKey: string, today:
   // Next may hand the cookie over decoded or as it was set.
   return cookie === value || cookie === decodeURIComponent(value);
 }
+
+/** Home stops asking about this payday for the rest of today. In the browser. */
+export function rememberNotYet(paydayKey: string, today: string): void {
+  document.cookie = `${NOT_YET_COOKIE}=${notYetValue(paydayKey, today)}; path=/; max-age=86400; samesite=lax`;
+}

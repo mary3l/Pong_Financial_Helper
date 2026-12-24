@@ -85,7 +85,7 @@ export async function logRecurring(
    * pay as it lands, so the wallet ends at the take-home and each loan moves on.
    */
   salaryLoanPaymentIds: string[] = [],
-): Promise<PlanResult> {
+): Promise<PlanResult & { transactionId?: string }> {
   if (!isValidDate(dueOn)) return FAILED;
   if (amount !== undefined && !(Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT)) {
     return { error: "Enter an amount." };
@@ -148,12 +148,16 @@ export async function logRecurring(
     // Already logged (another tab?): don't leave a second transaction behind.
     await supabase.from("transactions").delete().eq("id", txnId);
     if (error.code !== "23505") return FAILED;
-  } else if (item.kind === "payday" && item.amount_varies && amount !== undefined) {
+    refresh();
+    return {};
+  }
+  if (item.kind === "payday" && item.amount_varies && amount !== undefined) {
     await rememberLastPay(supabase, recurringItemId, amount);
   }
 
   refresh();
-  return {};
+  // A payday's message has an Undo.
+  return item.kind === "payday" ? { transactionId: txnId } : {};
 }
 
 /**

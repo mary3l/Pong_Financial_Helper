@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logRecurring } from "@/app/plan-actions";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
-import { LogButton, netOf } from "./log-button";
+import { LogButton } from "./log-button";
+import { netOf } from "./pay-sheet";
 
 // The Server Actions are tested on their own; here they're stand-ins so we can
 // see what the payday checklist sends.
 vi.mock("@/app/plan-actions", () => ({
-  logRecurring: vi.fn(async () => ({})),
+  logRecurring: vi.fn(async () => ({ transactionId: "t1" })),
   logPlanned: vi.fn(async () => ({})),
   undoPayday: vi.fn(async () => ({})),
 }));
@@ -66,7 +67,9 @@ async function openChecklist(item: ForecastItem = payday) {
   const user = userEvent.setup();
   render(<LogButton item={item} accounts={[bank]} />);
   await user.click(screen.getByRole("button", { name: `Add pay: ${item.name}` }));
-  return { user, sheet: within(screen.getByRole("dialog")) };
+  const sheet = within(screen.getByRole("dialog"));
+  if (item.pay) await user.click(sheet.getByRole("button", { name: "Edit what was taken" }));
+  return { user, sheet };
 }
 
 const tick = (sheet: ReturnType<typeof within>, name: string) =>
@@ -77,6 +80,25 @@ beforeEach(() => {
 });
 
 describe("payday checklist", () => {
+  it("starts with what lands, and what was taken on one line", async () => {
+    const { user, sheet } = await openChecklist();
+    expect(sheet.getByRole("textbox", { name: "How much came in?" })).toHaveValue("10543.5");
+    expect(sheet.getByText("₱3,756.50")).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "Close what was taken" }));
+    expect(sheet.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("writing what came in wins, until a line changes", async () => {
+    const { user, sheet } = await openChecklist();
+    const box = sheet.getByRole("textbox", { name: "How much came in?" });
+    await user.clear(box);
+    await user.type(box, "10000", { skipClick: true });
+    expect(sheet.getByRole("button", { name: "Add ₱10,000" })).toBeEnabled();
+    await user.click(tick(sheet, "Withholding tax"));
+    expect(box).toHaveValue("10955.5");
+    expect(sheet.getByRole("button", { name: "Add ₱10,955.50" })).toBeEnabled();
+  });
+
   it("lists gross pay and every deduction ticked, and what lands in the bank", async () => {
     const { sheet } = await openChecklist();
     expect(sheet.getByRole("textbox", { name: "Gross pay" })).toHaveValue("14300");
@@ -126,6 +148,7 @@ describe("payday checklist", () => {
       amount: 12543.5,
       pay: { ...payday.pay!, allowance: { name: "PERA", amount: 2000 } },
     });
+    expect(sheet.getByText("₱3,756.50 · with PERA ₱2,000")).toBeInTheDocument();
     expect(sheet.getByRole("textbox", { name: "PERA" })).toHaveValue("2000");
     expect(sheet.getByRole("button", { name: "Add ₱12,543.50" })).toBeEnabled();
 
@@ -157,14 +180,40 @@ describe("a payday with only an amount", () => {
     expect(sheet.getByRole("heading", { name: "Add your pay" })).toBeInTheDocument();
     const amount = sheet.getByRole("textbox", { name: "How much came in?" });
     expect(amount).toHaveValue("10543.5");
-    expect(sheet.getByRole("group", { name: "Where did it go?" })).toBeInTheDocument();
     expect(sheet.getByText("After: ₱10,783.50")).toBeInTheDocument();
+    // Just one account: nothing to change it to.
+    expect(sheet.queryByRole("button", { name: "Change account" })).not.toBeInTheDocument();
     expect(sheet.queryByRole("checkbox")).not.toBeInTheDocument();
 
     await user.clear(amount);
     await user.type(amount, "9800", { skipClick: true });
     await user.click(sheet.getByRole("button", { name: "Add ₱9,800" }));
     expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "bank", 9800, []);
+  });
+
+  it("goes to your payroll account unless you change it", async () => {
+    const user = userEvent.setup();
+    const cash = { ...bank, id: "cash", name: "Cash", type: "cash", balance: 100 } as Account;
+    render(<LogButton item={plain} accounts={[cash, bank]} />);
+    await user.click(screen.getByRole("button", { name: "Add pay: Payday" }));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getByText("Landbank Payroll")).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "Change account" }));
+    await user.click(sheet.getByRole("radio", { name: /Cash/ }));
+    await user.click(sheet.getByRole("button", { name: "Add ₱10,543.50" }));
+    expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "cash", 10543.5, []);
+  });
+
+  it("asks which account when none is the usual one", async () => {
+    const user = userEvent.setup();
+    render(
+      <LogButton
+        item={{ ...plain, accountId: null }}
+        accounts={[bank, { ...bank, id: "b2", name: "GCash" }]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Add pay: Payday" }));
+    expect(screen.getByRole("group", { name: "Where did it go?" })).toBeInTheDocument();
   });
 
   it("starts blank when there's no guess, and needs an amount", async () => {

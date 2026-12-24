@@ -1279,28 +1279,6 @@ export function paySummary(
   };
 }
 
-/** How many days before the month's first payday Pong asks about the month. */
-const MONTH_CHECK_DAYS = 3;
-
-/**
- * The month to ask "Anything different this month?" about: paid by the week
- * from a monthly salary, its first payday is today or up to 3 days away, and
- * you haven't answered yet. Null otherwise.
- */
-export function monthToCheck(
-  records: PayrollRecords,
-  schedule: Schedule,
-  today: string,
-): { month: string; paydays: string[] } | null {
-  const next = occurrences(schedule, today, addDays(today, MONTH_CHECK_DAYS + 1))[0];
-  // Before migration 0035 there's nowhere to keep the answer.
-  if (!next || !records.months || !isWeeklySalary(records, next)) return null;
-  const month = next.slice(0, 7);
-  const paydays = paydaysIn(month, schedule);
-  if (paydays[0] !== next || month in records.months) return null;
-  return { month, paydays };
-}
-
 /**
  * A typical payday, saved as the payday's amount. Per month: its share.
  * Per day: the regular days in a week, half a month or a month.

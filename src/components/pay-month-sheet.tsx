@@ -12,7 +12,7 @@ import { formatPeso, parseAmount, roundCents } from "@/lib/money";
 /**
  * "January only": what each week of the month pays, from your payslip.
  * Weeks that already came in stay as they are, a blank one has no pay, and
- * other months keep Pong's computation. Opened from Home and Estimated Pay.
+ * other months keep Pong's computation. Opened from Estimated Pay.
  */
 export function PayMonthSheet({
   month,

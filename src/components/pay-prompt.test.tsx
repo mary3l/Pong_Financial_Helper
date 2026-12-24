@@ -6,14 +6,15 @@ import { logRecurring, undoPayday } from "@/app/plan-actions";
 import type { Account, MonthPayday } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
 import { NOT_YET_COOKIE, saidNotYet } from "@/lib/pay-prompt";
-import { CheckPayMonth, DidPayComeIn, PayReceived } from "./pay-prompt";
+import { DidPayComeIn } from "./pay-prompt";
 import { PayMonthSheet } from "./pay-month-sheet";
+import { Toaster } from "./toast";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/app/payroll-actions", () => ({ savePayMonth: vi.fn(async () => ({})) }));
 vi.mock("@/app/plan-actions", () => ({
-  logRecurring: vi.fn(async () => ({})),
+  logRecurring: vi.fn(async () => ({ transactionId: "t1" })),
   logPlanned: vi.fn(async () => ({})),
   undoPayday: vi.fn(async () => ({})),
 }));
@@ -59,27 +60,70 @@ beforeEach(() => {
 
 describe("Did your pay come in?", () => {
   const ask = (props = {}) =>
-    render(<DidPayComeIn item={item} label="Week 1" accounts={[bank]} today={today} {...props} />);
+    render(
+      <>
+        <DidPayComeIn item={item} label="Week 1" accounts={[bank]} today={today} {...props} />
+        <Toaster />
+      </>,
+    );
+  const sheet = () => within(screen.getByRole("dialog", { name: "Did your pay come in?" }));
 
-  it("shows the estimate, then adds it to the account you pick", async () => {
+  it("opens by itself with this week's estimate, and adds it", async () => {
     const user = userEvent.setup();
     ask();
-    expect(screen.getByText("Payday · Friday, Feb 5")).toBeInTheDocument();
-    expect(screen.getByText("Estimated, week 1")).toBeInTheDocument();
-    expect(screen.getByText("₱6,470")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Yes, add it" }));
-    const sheet = within(screen.getByRole("dialog"));
-    expect(sheet.getByText("After: ₱9,670")).toBeInTheDocument();
-    await user.click(sheet.getByRole("button", { name: "Add ₱6,470" }));
+    expect(sheet().getByText("Payday · Friday, Feb 5")).toBeInTheDocument();
+    expect(sheet().getAllByRole("textbox")).toHaveLength(1);
+    expect(sheet().getByRole("textbox", { name: "How much came in?" })).toHaveValue("6470");
+    expect(
+      sheet().getByText("The estimate for week 1. Tap to write your own."),
+    ).toBeInTheDocument();
+    expect(sheet().getByText("After: ₱9,670")).toBeInTheDocument();
+    await user.click(sheet().getByRole("button", { name: "Add ₱6,470" }));
     expect(logRecurring).toHaveBeenCalledWith("pay", today, "bank", 6470, []);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("₱6,470 added");
   });
 
-  it("Not yet puts it away until tomorrow", async () => {
+  it("adds the amount you write instead", async () => {
     const user = userEvent.setup();
     ask();
-    await user.click(screen.getByRole("button", { name: "Not yet" }));
-    expect(screen.queryByText("Did your pay come in?")).not.toBeInTheDocument();
+    const box = sheet().getByRole("textbox", { name: "How much came in?" });
+    await user.clear(box);
+    await user.type(box, "6150.50", { skipClick: true });
+    expect(sheet().getByText("The estimate for week 1 was ₱6,470.")).toBeInTheDocument();
+    expect(sheet().getByText("After: ₱9,350.50")).toBeInTheDocument();
+    await user.click(sheet().getByRole("button", { name: "Add ₱6,150.50" }));
+    expect(logRecurring).toHaveBeenCalledWith("pay", today, "bank", 6150.5, []);
+  });
+
+  it("starts blank when there's no estimate, and names the payday", async () => {
+    const user = userEvent.setup();
+    const { unmount } = ask({
+      item: { ...item, amount: null, pay: { gross: 0, deductions: [{ name: "GSIS", amount: 9 }] } },
+    });
+    expect(sheet().getByRole("textbox", { name: "How much came in?" })).toHaveValue("");
+    await user.click(sheet().getByRole("button", { name: "Add" }));
+    expect(sheet().getByRole("alert")).toHaveTextContent("Enter how much came in.");
+    unmount();
+    ask({ label: "1st payday" });
+    expect(sheet().getByText(/^The estimate for the 1st payday\./)).toBeInTheDocument();
+  });
+
+  it("the message's Undo takes it back out, without asking again today", async () => {
+    const user = userEvent.setup();
+    ask();
+    await user.click(sheet().getByRole("button", { name: "Add ₱6,470" }));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undoPayday).toHaveBeenCalledWith("t1");
+    expect(document.cookie).toContain(NOT_YET_COOKIE);
+    expect(screen.getByRole("status")).toHaveTextContent("Your pay was taken back out");
+  });
+
+  it.each(["Not yet", "Close"])("%s puts it away until tomorrow", async (name) => {
+    const user = userEvent.setup();
+    ask();
+    await user.click(sheet().getByRole("button", { name }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(refresh).toHaveBeenCalledOnce();
     const cookie = document.cookie.split(`${NOT_YET_COOKIE}=`)[1];
     expect(saidNotYet(cookie, item.key, today)).toBe(true);
@@ -89,13 +133,9 @@ describe("Did your pay come in?", () => {
     expect(saidNotYet(undefined, item.key, today)).toBe(false);
   });
 
-  it("asks without an amount when there's no guess, and for an account when there's none", () => {
-    ask({ item: { ...item, amount: null }, label: "Payday", accounts: [] });
-    expect(screen.queryByText(/₱/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add an account first" })).toHaveAttribute(
-      "href",
-      "/money",
-    );
+  it("stays closed when there's no account to add it to", () => {
+    ask({ accounts: [] });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -106,32 +146,6 @@ const january: MonthPayday[] = [
   { date: "2027-01-22", label: "Week 4", amount: 3576 },
   { date: "2027-01-29", label: "Week 5", amount: 3576 },
 ];
-
-describe("Anything different this month?", () => {
-  it("No saves that Pong's are right", async () => {
-    const user = userEvent.setup();
-    render(<CheckPayMonth month="2027-01" paydays={january} today="2026-12-30" />);
-    expect(screen.getByRole("heading", { name: "Your January 2027 pay" })).toBeInTheDocument();
-    expect(screen.getByText("5 paydays · first one on Friday, Jan 1")).toBeInTheDocument();
-    expect(screen.getByText("₱19,881.47")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "No, it's right" }));
-    expect(savePayMonth).toHaveBeenCalledWith("2027-01", null);
-  });
-
-  it("Yes opens the month's amounts: change one, leave one blank", async () => {
-    const user = userEvent.setup();
-    render(<CheckPayMonth month="2027-01" paydays={january} today="2027-01-01" />);
-    await user.click(screen.getByRole("button", { name: "Yes, change it" }));
-    const sheet = within(screen.getByRole("dialog", { name: "January only" }));
-    const week = (n: number) => sheet.getByRole("textbox", { name: new RegExp(`^Week ${n}`) });
-    await user.clear(week(3));
-    await user.type(week(3), "3076", { skipClick: true });
-    expect(sheet.getByText("₱19,381.47")).toBeInTheDocument();
-    await user.clear(week(5));
-    await user.click(sheet.getByRole("button", { name: "Save" }));
-    expect(savePayMonth).toHaveBeenCalledWith("2027-01", [5576, 3577.47, 3076, 3576, 0]);
-  });
-});
 
 describe("PayMonthSheet", () => {
   it("keeps weeks that came in, and can go back to Pong's computation", async () => {
@@ -155,6 +169,21 @@ describe("PayMonthSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("changes one week, and leaves a blank one without pay", async () => {
+    const user = userEvent.setup();
+    render(
+      <PayMonthSheet month="2027-01" paydays={january} today="2027-01-01" onClose={vi.fn()} />,
+    );
+    const sheet = within(screen.getByRole("dialog", { name: "January only" }));
+    const week = (n: number) => sheet.getByRole("textbox", { name: new RegExp(`^Week ${n}`) });
+    await user.clear(week(3));
+    await user.type(week(3), "3076", { skipClick: true });
+    expect(sheet.getByText("₱19,381.47")).toBeInTheDocument();
+    await user.clear(week(5));
+    await user.click(sheet.getByRole("button", { name: "Save" }));
+    expect(savePayMonth).toHaveBeenCalledWith("2027-01", [5576, 3577.47, 3076, 3576, 0]);
+  });
+
   it("stays open with the reason when it can't be saved", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -167,26 +196,5 @@ describe("PayMonthSheet", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByRole("alert")).toHaveTextContent("run step 35");
     expect(onClose).not.toHaveBeenCalled();
-  });
-});
-
-describe("Pay received", () => {
-  it("shows the balance now and the next payday, and can be undone", async () => {
-    const user = userEvent.setup();
-    render(
-      <PayReceived
-        item={item}
-        receipt={{ transactionId: "t1", amount: 6470, accountId: "bank", occurredOn: today }}
-        next={{ ...item, dueOn: "2027-02-12", amount: 4471.47 }}
-        accounts={[{ ...bank, balance: 9670 }]}
-        today={today}
-      />,
-    );
-    expect(screen.getByRole("heading", { name: /Pay received/ })).toBeInTheDocument();
-    expect(screen.getByText("Now ₱9,670")).toBeInTheDocument();
-    expect(screen.getByText("+₱6,470")).toBeInTheDocument();
-    expect(screen.getByText("Next: Feb 12, about ₱4,471.47")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(undoPayday).toHaveBeenCalledWith("t1");
   });
 });

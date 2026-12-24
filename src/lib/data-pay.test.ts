@@ -73,87 +73,40 @@ const received = (due: string, amount: number, on = due): Seed => ({
 });
 
 describe("getPayPrompt", () => {
-  it("asks if today's payday came in, with its estimate", async () => {
-    const prompt = await getPayPrompt("2027-01-08");
-    expect(prompt.waiting).toMatchObject({
+  it("asks if today's payday came in, with that week's estimate only", async () => {
+    expect(await getPayPrompt("2027-01-08")).toMatchObject({
       label: "Week 2",
       item: { dueOn: "2027-01-08", amount: 3577.47, accountId: "bank" },
     });
-    expect(prompt.received).toBeNull();
-    expect(prompt.month).toBeNull();
   });
 
   it("still asks days later, but only about the latest one", async () => {
-    expect((await getPayPrompt("2027-01-14")).waiting?.item.dueOn).toBe("2027-01-08");
-    expect((await getPayPrompt("2027-01-15")).waiting?.item.dueOn).toBe("2027-01-15");
+    expect((await getPayPrompt("2027-01-14"))?.item.dueOn).toBe("2027-01-08");
+    expect((await getPayPrompt("2027-01-15"))?.item.dueOn).toBe("2027-01-15");
   });
 
-  it("doesn't ask about a payday from before you set it up", async () => {
+  it("doesn't ask about a payday from the day you set it up, or before", async () => {
     useDb({ recurring_items: [{ ...friday, created_at: "2027-01-10T00:00:00Z" }] });
-    expect((await getPayPrompt("2027-01-12")).waiting).toBeNull();
-    expect((await getPayPrompt("2027-01-15")).waiting).not.toBeNull();
+    expect(await getPayPrompt("2027-01-12")).toBeNull();
+    expect(await getPayPrompt("2027-01-15")).not.toBeNull();
+    useDb({ recurring_items: [{ ...friday, created_at: "2027-01-08T00:00:00Z" }] });
+    expect(await getPayPrompt("2027-01-08")).toBeNull();
+    expect(await getPayPrompt("2027-01-15")).not.toBeNull();
   });
 
-  it("doesn't ask once you added your salary yourself", async () => {
+  it("doesn't ask once you added it, here or as a salary of your own", async () => {
+    useDb(received("2027-01-08", 3577.47));
+    expect(await getPayPrompt("2027-01-08")).toBeNull();
     useDb({ transactions: received("2027-01-08", 3500).transactions });
-    expect((await getPayPrompt("2027-01-08")).waiting).toBeNull();
+    expect(await getPayPrompt("2027-01-08")).toBeNull();
   });
 
-  it("shows what came in for the rest of the day, after any loan paid from it", async () => {
-    const seed = received("2027-01-08", 3577.47);
-    useDb({
-      ...seed,
-      transactions: [
-        ...seed.transactions,
-        {
-          id: "loan",
-          type: "transfer",
-          amount: 1000,
-          account_id: "bank",
-          occurred_on: "2027-01-08",
-          note: "MPL · from pay",
-        },
-      ],
-    });
-    const { waiting, received: got } = await getPayPrompt("2027-01-08");
-    expect(waiting).toBeNull();
-    expect(got).toMatchObject({
-      receipt: { transactionId: "t1", accountId: "bank", amount: 2577.47 },
-      next: { dueOn: "2027-01-15", amount: 3576 },
-    });
-    expect((await getPayPrompt("2027-01-09")).received).toBeNull();
-  });
-
-  it("asks about the month a few days before its first payday", async () => {
-    useDb({ payroll_months: [] });
-    const { month, waiting } = await getPayPrompt("2027-02-03");
-    // Last Friday's is still there to answer first.
-    expect(waiting?.item.dueOn).toBe("2027-01-29");
-    expect(month).toEqual({
-      month: "2027-02",
-      paydays: [
-        { date: "2027-02-05", label: "Week 1", amount: 6470 },
-        { date: "2027-02-12", label: "Week 2", amount: 4471.47 },
-        { date: "2027-02-19", label: "Week 3", amount: 4470 },
-        { date: "2027-02-26", label: "Week 4", amount: 4470 },
-      ],
-    });
-    useDb({ payroll_months: [{ month: "2027-02-01", amounts: null }] });
-    expect((await getPayPrompt("2027-02-03")).month).toBeNull();
-  });
-
-  it("asks nothing without a payday, and never about the month before step 35", async () => {
+  it("asks nothing without a payday, and works before step 35", async () => {
     useDb({ recurring_items: [] });
-    expect(await getPayPrompt("2027-01-08")).toEqual({
-      waiting: null,
-      received: null,
-      month: null,
-    });
+    expect(await getPayPrompt("2027-01-08")).toBeNull();
     useDb();
     db.respond((q) => (q.table === "payroll_months" ? fail("PGRST205") : undefined));
-    const prompt = await getPayPrompt("2027-02-05");
-    expect(prompt.month).toBeNull();
-    expect(prompt.waiting?.item.amount).toBe(6470);
+    expect((await getPayPrompt("2027-02-05"))?.item.amount).toBe(6470);
   });
 });
 
@@ -180,6 +133,25 @@ describe("getPaydayRows", () => {
       false,
       false,
     ]);
+  });
+
+  it("shows what came in after a salary loan paid from it", async () => {
+    const seed = received("2027-01-08", 3577.47);
+    useDb({
+      ...seed,
+      transactions: [
+        ...seed.transactions,
+        {
+          id: "loan",
+          type: "transfer",
+          amount: 1000,
+          account_id: "bank",
+          occurred_on: "2027-01-08",
+          note: "MPL · from pay",
+        },
+      ],
+    });
+    expect((await rows())[1].receipt).toMatchObject({ transactionId: "t1", amount: 2577.47 });
   });
 
   it("keeps a week you typed as no pay, with nothing to add", async () => {

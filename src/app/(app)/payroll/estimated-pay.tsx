@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { undoPayday } from "@/app/plan-actions";
 import { FormDialog } from "@/components/form-dialog";
 import { ChevronIcon } from "@/components/icons";
-import { AddPaySheet } from "@/components/log-button";
+import { AddPaySheet } from "@/components/pay-sheet";
 import { PayMonthSheet } from "@/components/pay-month-sheet";
 import type { Account, PaydayRow } from "@/lib/data";
 import { formatShortDay } from "@/lib/dates";

@@ -897,8 +897,8 @@ File: `migrations/0035_pay_rules.sql`
   month's first payday.
 - `payroll_settings.varies`: your pay changes each time, so you type what came in.
 - `payroll_days.paid`: a leave that still gets the day's pay. Leave you saved before stays unpaid.
-- `payroll_months`: paid by the week from a monthly salary, your answer to "Anything different
-  this month?": Pong's amounts are right, or the ones on your payslip.
+- `payroll_months`: paid by the week from a monthly salary, a month's weekly amounts when you
+  type them from your payslip (Estimated Pay › Edit).
 
 Until you run this, Pay works out every payday as usual, without PERA. Paid leave, changing a
 month's weekly amounts, and switching to pay that changes each time say to run this step.

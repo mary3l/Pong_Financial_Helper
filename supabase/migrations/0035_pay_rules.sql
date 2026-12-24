@@ -13,9 +13,9 @@
 --    saved before this stays unpaid, as it was.
 --
 -- 4. payroll_months: paid by the week from a monthly salary, Pong divides it
---    by the month's 4 or 5 paydays, then asks if anything is different. A row
---    is your answer for that month. amounts null: Pong's are right.
---    Otherwise what each payday brings after deductions, in order (0: none).
+--    by the month's 4 or 5 paydays. A row is a month you typed from your
+--    payslip: what each payday brings after deductions, in order (0: none).
+--    amounts null: back to Pong's.
 
 alter table public.payroll_settings
   add column allowance numeric(14, 2) not null default 0
