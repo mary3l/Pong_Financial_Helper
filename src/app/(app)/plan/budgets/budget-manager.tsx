@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { removeBudget, saveBudget } from "@/app/plan-actions";
 import { AmountInput } from "@/components/amount-input";
 import { FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { PathIcon } from "@/components/icons";
 import { Pong } from "@/components/pong";
@@ -84,7 +85,7 @@ export function BudgetManager({
         </FormDialog>
       )}
       {rows.length ? (
-        <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+        <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
           {rows.map((r) => (
             <li key={r.id} className="border-b border-line-soft py-3 last:border-0">
               <BudgetLine row={r} custom={custom} onEdit={() => setEditing(r.id)} />
@@ -94,7 +95,7 @@ export function BudgetManager({
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-8 text-center">
           <Pong mood="listen" size={100} decorative />
-          <p className="max-w-xs text-[15px] text-muted">
+          <p className="max-w-xs text-sm text-muted">
             Set a limit per {byPayday ? "pay period" : "kinsenas"} for things like Food or
             Groceries, and I&apos;ll tell you when you&apos;re close.
           </p>
@@ -109,7 +110,7 @@ export function BudgetManager({
             setAdding(true);
             setEditing(null);
           }}
-          className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+          className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
         >
           + Add budget
         </button>
@@ -140,13 +141,13 @@ function BudgetLine({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${info.tint}`}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${info.tint}`}
         >
           <PathIcon d={info.icon} size={19} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-bold">{info.label}</span>
-          <span className="text-[13px] text-muted">
+          <span className="text-footnote text-muted">
             {formatPeso(row.spent)} of {formatPeso(row.limit)}
           </span>
         </span>
@@ -168,13 +169,13 @@ function BudgetLine({
         className="h-2 overflow-hidden rounded-full bg-line-soft"
       >
         <div
-          className={`h-full rounded-full ${over ? "bg-coral" : warn ? "bg-sun" : "bg-sea"}`}
+          className={`h-full rounded-full ${over ? "bg-coral-mark" : warn ? "bg-sun" : "bg-sea-mark"}`}
           style={{ width: `${Math.min(100, share * 100)}%` }}
         />
       </div>
       {(over || warn) && (
         <span
-          className={`text-[13px] font-extrabold ${over ? "text-coral-text" : "text-sun-text"}`}
+          className={`text-footnote font-extrabold ${over ? "text-coral-text" : "text-sun-text"}`}
         >
           {over
             ? `Over by ${formatPeso(row.spent - row.limit)}`
@@ -210,7 +211,6 @@ function BudgetForm({
   const [category, setCategory] = useState(row?.category ?? categories?.[0]?.key ?? "");
   const [amount, setAmount] = useState(row ? String(row.perPeriod) : "");
   const [error, setError] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
   const id = row?.id ?? "new";
 
@@ -230,10 +230,6 @@ function BudgetForm({
 
   function remove() {
     if (!row) return;
-    if (!confirmRemove) {
-      setConfirmRemove(true);
-      return;
-    }
     startTransition(async () => {
       const result = await removeBudget(row.id);
       if (result.error) setError(result.error);
@@ -294,30 +290,25 @@ function BudgetForm({
         {error}
       </p>
       <div className="flex flex-wrap gap-2">
+        {row && (
+          <ConfirmButton
+            title="Remove this budget?"
+            message="Only the limit goes. The spending you logged stays."
+            confirmLabel="Remove budget"
+            onConfirm={remove}
+            disabled={pending}
+            className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+          >
+            Remove
+          </ConfirmButton>
+        )}
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : row ? "Update budget" : "Add budget"}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
-        {row && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending}
-            className={`ml-auto h-11 rounded-[14px] px-4 font-extrabold ${confirmRemove ? "bg-coral text-white" : "text-coral-text hover:bg-coral-tint"}`}
-          >
-            {confirmRemove ? "Tap again to remove" : "Remove"}
-          </button>
-        )}
       </div>
     </form>
   );

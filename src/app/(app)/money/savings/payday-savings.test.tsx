@@ -97,7 +97,7 @@ describe("PaydaySavings", () => {
     );
   });
 
-  it("shows each saving, edits it, and removes it on a second tap", async () => {
+  it("shows each saving, edits it, and asks before removing it", async () => {
     const user = renderIt({
       savings: [{ id: "sv", toAccountId: "gotyme", accountId: null, amount: 2000 }],
     });
@@ -106,7 +106,7 @@ describe("PaydaySavings", () => {
     await user.click(screen.getByRole("button", { name: "Edit ₱2,000 to GoTyme" }));
     await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(removePaydaySaving).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Tap again" }));
+    await user.click(screen.getByRole("button", { name: "Remove saving" }));
     expect(removePaydaySaving).toHaveBeenCalledWith("sv");
   });
 

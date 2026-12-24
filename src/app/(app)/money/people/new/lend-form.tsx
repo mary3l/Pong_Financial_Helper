@@ -143,7 +143,7 @@ export function LendForm({
   }
 
   if (!wallets.length) {
-    return <p className="rounded-[20px] bg-card p-5 text-muted">Add a wallet in Money first.</p>;
+    return <p className="rounded-2xl bg-card p-5 text-muted">Add a wallet in Money first.</p>;
   }
 
   return (
@@ -151,7 +151,7 @@ export function LendForm({
       <div
         role="group"
         aria-label="Lent or borrowed"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
       >
         {(["lend", "borrow"] as const).map((d) => (
           <button
@@ -159,7 +159,7 @@ export function LendForm({
             type="button"
             aria-pressed={direction === d}
             onClick={() => setDirection(d)}
-            className={`h-10 rounded-xl text-sm ${direction === d ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+            className={`h-11 rounded-lg text-sm ${direction === d ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
           >
             {d === "lend" ? "I lent (pautang)" : "I borrowed (utang)"}
           </button>
@@ -183,7 +183,7 @@ export function LendForm({
       />
 
       <div className="flex flex-col items-center gap-1">
-        <label htmlFor="lend-amount" className="text-[13px] font-bold text-muted">
+        <label htmlFor="lend-amount" className="text-footnote font-bold text-muted">
           {line ? "EACH PAYMENT" : "AMOUNT"}
         </label>
         <AmountInput
@@ -191,11 +191,11 @@ export function LendForm({
           value={amount}
           onChange={setAmount}
           placeholder="₱ 0.00"
-          className="w-full border-b-2 border-ink bg-transparent py-1 pl-11 text-center font-display text-4xl font-semibold outline-none focus:border-sea"
+          className="w-full border-b-2 border-ink bg-transparent py-1 pl-11 text-center font-display text-4xl font-semibold outline-none focus:border-sea-mark"
         />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
         {!lend && (
           <label className="flex items-start justify-between gap-3 text-sm font-bold">
             <span className="flex flex-col gap-0.5">
@@ -209,7 +209,7 @@ export function LendForm({
               type="checkbox"
               checked={toWallet}
               onChange={(e) => setToWallet(e.target.checked)}
-              className="h-6 w-6 shrink-0 accent-sea"
+              className="h-6 w-6 shrink-0 accent-sea-mark"
             />
           </label>
         )}
@@ -400,11 +400,11 @@ export function LendForm({
                 type="checkbox"
                 checked={alreadyOwed}
                 onChange={(e) => setOwedChoice(e.target.checked)}
-                className="h-6 w-6 shrink-0 accent-sea"
+                className="h-6 w-6 shrink-0 accent-sea-mark"
               />
             </label>
             {left > 0 && (
-              <p className="rounded-[14px] bg-mint px-3 py-2.5 text-[13px] leading-snug">
+              <p className="rounded-xl bg-mint px-3 py-2.5 text-footnote leading-snug">
                 They&apos;ll owe you <strong>{formatPeso(left)}</strong>: {rows.length}{" "}
                 {rows.length === 1 ? "payment" : "payments"} of {formatPeso(each)} left
                 {feeValue > 0 && `, with the ${formatPeso(feeValue)} fee in each theirs too`}. What
@@ -421,7 +421,7 @@ export function LendForm({
               checked={count}
               disabled={!dueOn}
               onChange={(e) => setCount(e.target.checked)}
-              className="h-6 w-6 shrink-0 accent-sea"
+              className="h-6 w-6 shrink-0 accent-sea-mark"
             />
           </label>
         ) : (
@@ -430,7 +430,7 @@ export function LendForm({
           </p>
         )}
       </div>
-      <p className="text-[13px] leading-relaxed text-muted">
+      <p className="text-footnote leading-relaxed text-muted">
         {line
           ? `Their payments go on ${line.name}'s bills marked as theirs, and never count in your forecast or Safe to spend. When they pay, tap They paid: their money goes straight to the bill, so your wallets don't move.`
           : lend
@@ -446,7 +446,7 @@ export function LendForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+        className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
       >
         {pending
           ? "Saving…"

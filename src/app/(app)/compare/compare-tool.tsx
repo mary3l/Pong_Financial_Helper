@@ -66,7 +66,7 @@ export function CompareTool() {
         <button
           type="button"
           onClick={() => setRows([blankRow(), blankRow()])}
-          className="h-10 rounded-full px-3 font-extrabold text-sea-dark"
+          className="h-11 rounded-full px-3 font-extrabold text-sea-dark"
         >
           Clear
         </button>
@@ -81,7 +81,7 @@ export function CompareTool() {
             <li
               key={row.id}
               aria-label={label}
-              className={`flex flex-col gap-2 rounded-[20px] bg-card p-4 ${
+              className={`flex flex-col gap-2 rounded-2xl bg-card p-4 ${
                 result.status === "ok" && result.best ? "ring-2 ring-sun" : ""
               }`}
             >
@@ -103,7 +103,7 @@ export function CompareTool() {
                   type="button"
                   onClick={() => setRows((rs) => rs.filter((r) => r.id !== row.id))}
                   aria-label={`Remove ${label}`}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-mint"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-mint"
                 >
                   <CloseIcon size={18} />
                 </button>
@@ -174,7 +174,7 @@ export function CompareTool() {
                 <button
                   type="button"
                   onClick={() => addToTrip(row, i)}
-                  className={`h-11 self-end rounded-[16px] px-4 font-extrabold ${
+                  className={`h-11 self-end rounded-xl px-4 font-extrabold ${
                     result.best ? "bg-sun text-ink" : "bg-mint text-ink"
                   }`}
                 >
@@ -189,7 +189,7 @@ export function CompareTool() {
       <button
         type="button"
         onClick={() => setRows((rs) => [...rs, blankRow(rs.at(-1)?.unit)])}
-        className="h-[52px] rounded-[18px] bg-card font-extrabold text-sea-dark"
+        className="h-[52px] rounded-2xl bg-card font-extrabold text-sea-dark"
       >
         + Add product
       </button>

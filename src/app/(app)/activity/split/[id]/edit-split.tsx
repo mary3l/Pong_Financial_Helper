@@ -17,7 +17,7 @@ type Added = { key: number; personId: string | null; name: string; amount: strin
 
 const NEW = "new";
 const FIELD =
-  "h-11 min-w-0 rounded-[14px] bg-card px-3 text-[15px] outline-none focus:ring-2 focus:ring-sea";
+  "h-11 min-w-0 rounded-xl bg-card px-3 text-base outline-none focus:ring-2 focus:ring-sea-mark";
 
 /** A share as typed, including a sum ("50+20"); NaN if it can't be read. */
 function read(text: string): number {
@@ -150,7 +150,7 @@ export function EditSplit({
           reset();
           setOpen(true);
         }}
-        className="h-14 rounded-[18px] bg-sun font-extrabold text-ink"
+        className="h-14 rounded-2xl bg-sun font-extrabold text-ink"
       >
         Edit split
       </button>
@@ -166,7 +166,7 @@ export function EditSplit({
           >
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,10rem)] gap-2.5">
               <div className="flex flex-col gap-1">
-                <label htmlFor="split-note" className="text-[13px] font-extrabold">
+                <label htmlFor="split-note" className="text-footnote font-extrabold">
                   Description
                 </label>
                 <input
@@ -179,7 +179,7 @@ export function EditSplit({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="split-date" className="text-[13px] font-extrabold">
+                <label htmlFor="split-date" className="text-footnote font-extrabold">
                   Date
                 </label>
                 <input
@@ -195,7 +195,7 @@ export function EditSplit({
 
             {wallets.length > 1 && (
               <div className="flex flex-col gap-1">
-                <label htmlFor="split-wallet" className="text-[13px] font-extrabold">
+                <label htmlFor="split-wallet" className="text-footnote font-extrabold">
                   Paid with
                 </label>
                 <select
@@ -221,10 +221,10 @@ export function EditSplit({
               </div>
             )}
 
-            <span className="text-[13px] font-extrabold text-muted">SHARES</span>
+            <span className="text-footnote font-extrabold text-muted">SHARES</span>
             <ul className="flex flex-col gap-1.5">
               {shares.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-3 text-[15px]">
+                <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
                   <span className="font-bold">{s.name}</span>
                   <AmountInput
                     aria-label={`${s.name}'s share`}
@@ -232,7 +232,7 @@ export function EditSplit({
                     onChange={(v) => setAmounts((a) => ({ ...a, [s.id]: v }))}
                     placeholder="0.00"
                     wrapperClassName="w-32"
-                    className="h-9 w-full rounded-[12px] bg-card px-3 text-right text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                    className="h-11 w-full rounded-lg bg-card px-3 text-right text-base outline-none focus:ring-2 focus:ring-sea-mark"
                   />
                 </li>
               ))}
@@ -243,10 +243,7 @@ export function EditSplit({
                   ? (people.find((p) => p.id === a.personId)?.name ?? "New person")
                   : a.name.trim() || "New person";
                 return (
-                  <li
-                    key={a.key}
-                    className="flex flex-col gap-1.5 rounded-[14px] bg-sea-tint/60 p-2"
-                  >
+                  <li key={a.key} className="flex flex-col gap-1.5 rounded-xl bg-sea-tint/60 p-2">
                     {/* Who on top, with ✕; their name (when new) and share under it, so nothing gets cut on a phone. */}
                     <div className="flex items-center gap-2">
                       <label htmlFor={`add-who-${a.key}`} className="sr-only">
@@ -260,7 +257,7 @@ export function EditSplit({
                             personId: e.target.value === NEW ? null : e.target.value,
                           })
                         }
-                        className={`${FIELD} h-10 min-w-0 flex-1 rounded-[12px]`}
+                        className={`${FIELD} h-11 min-w-0 flex-1 rounded-lg`}
                       >
                         {options.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -273,7 +270,7 @@ export function EditSplit({
                         type="button"
                         onClick={() => setAdded((rows) => rows.filter((r) => r.key !== a.key))}
                         aria-label={`Don't add ${label}`}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-card"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-card"
                       >
                         <CloseIcon size={16} />
                       </button>
@@ -295,7 +292,7 @@ export function EditSplit({
                             maxLength={60}
                             placeholder="Their name"
                             autoFocus={i === added.length - 1}
-                            className={`${FIELD} h-10 min-w-0 flex-1 rounded-[12px]`}
+                            className={`${FIELD} h-11 min-w-0 flex-1 rounded-lg`}
                           />
                         </>
                       )}
@@ -305,7 +302,7 @@ export function EditSplit({
                         onChange={(v) => patchRow(a.key, { amount: v })}
                         placeholder="0.00"
                         wrapperClassName="w-32 shrink-0"
-                        className="h-10 w-full rounded-[12px] bg-card px-3 text-right text-[15px] outline-none focus:ring-2 focus:ring-sea"
+                        className="h-11 w-full rounded-lg bg-card px-3 text-right text-base outline-none focus:ring-2 focus:ring-sea-mark"
                       />
                     </div>
                   </li>
@@ -316,7 +313,7 @@ export function EditSplit({
                 <button
                   type="button"
                   onClick={addPerson}
-                  className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-card"
+                  className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-card"
                 >
                   + Add person
                 </button>
@@ -324,7 +321,7 @@ export function EditSplit({
 
               <li
                 aria-live="polite"
-                className={`mt-1 flex items-center justify-between gap-3 rounded-[12px] px-3 py-2 text-[15px] ${
+                className={`mt-1 flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
                   total === null ? "bg-coral-tint text-coral-text" : "bg-sea-tint text-sea-dark"
                 }`}
               >
@@ -353,16 +350,9 @@ export function EditSplit({
             </p>
             <div className="flex gap-2.5">
               <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-12 flex-1 rounded-[16px] bg-card font-extrabold"
-              >
-                Cancel
-              </button>
-              <button
                 type="submit"
                 disabled={pending}
-                className="h-12 flex-[2] rounded-[16px] bg-sun font-extrabold text-ink disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Updating…" : "Update split"}
               </button>

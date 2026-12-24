@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ThemeToggle } from "@/components/theme";
 import { getCurrentUser } from "@/lib/auth";
 
-// The dark mode toggle and the Settings avatar, top right of every signed-in
-// page (from the (app) layout).
+// The Settings avatar, top right of every signed-in page (from the (app)
+// layout). Light or dark is in Settings › Appearance.
 export function TopActions() {
   return (
     <div className="mb-3 flex items-center justify-end gap-2">
-      <ThemeToggle />
       <Suspense fallback={<SettingsLink initial={null} />}>
         <UserSettingsLink />
       </Suspense>

@@ -125,7 +125,7 @@ export default function SettingsPage() {
         <form action={signOut}>
           <button
             type="submit"
-            className="h-12 rounded-[18px] border-2 border-line px-5 font-bold text-ink hover:bg-mint"
+            className="h-12 rounded-2xl border-2 border-line px-5 font-bold text-ink hover:bg-mint"
           >
             Sign out
           </button>
@@ -138,8 +138,8 @@ export default function SettingsPage() {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-[13px] font-extrabold text-muted">{title}</h2>
-      <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1">{children}</ul>
+      <h2 className="text-footnote font-extrabold text-muted">{title}</h2>
+      <ul className="flex flex-col rounded-2xl bg-card px-4 py-1">{children}</ul>
     </section>
   );
 }
@@ -159,7 +159,7 @@ function Row({
     <>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={`font-bold ${soon ? "text-muted" : ""}`}>{title}</span>
-        {detail && <span className="text-[13px] text-muted">{detail}</span>}
+        {detail && <span className="text-footnote text-muted">{detail}</span>}
       </span>
       {soon ? (
         <span className="rounded-full bg-sun-tint px-2.5 py-0.5 text-xs font-extrabold text-sun-text">
@@ -264,7 +264,7 @@ async function Widget() {
   const key = await getWidgetKey();
   if (key === "missing") {
     return (
-      <p className="text-[15px] text-muted">
+      <p className="text-sm text-muted">
         Run step 9 in <strong className="text-ink">supabase/SQL_GUIDE.md</strong> to turn on the
         home screen widget.
       </p>
@@ -279,7 +279,7 @@ async function Notifications() {
   const setup = await getPushSetup();
   if (setup === "missing") {
     return (
-      <p className="text-[15px] text-muted">
+      <p className="text-sm text-muted">
         Run step 33 in <strong className="text-ink">supabase/SQL_GUIDE.md</strong>.
       </p>
     );

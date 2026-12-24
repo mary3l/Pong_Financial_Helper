@@ -27,14 +27,14 @@ export function StudentSwitch({ on }: { on: boolean }) {
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-bold">Student</span>
-          <span className="text-[13px] text-muted">Allowance instead of pay</span>
+          <span className="text-footnote text-muted">Allowance instead of pay</span>
         </span>
         <input
           type="checkbox"
           checked={checked}
           disabled={pending}
           onChange={(e) => toggle(e.target.checked)}
-          className="h-5 w-5 shrink-0 accent-sea"
+          className="h-5 w-5 shrink-0 accent-sea-mark"
         />
       </label>
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">

@@ -12,6 +12,7 @@ import {
   type WalletResult,
 } from "@/app/wallet-actions";
 import { AmountInput } from "@/components/amount-input";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { FIELD_CLASS } from "@/components/choice-chip";
 import { ChevronIcon } from "@/components/icons";
@@ -103,7 +104,6 @@ export function WalletManager({
             account={editingAccount}
             today={today}
             usdRate={usdRate}
-            onCancel={() => setEditing(null)}
             onDone={(result, saved) => {
               setEditing(null);
               setNotice(
@@ -127,7 +127,6 @@ export function WalletManager({
             today={today}
             usdRate={usdRate}
             defaultPurpose={purposes[0]}
-            onCancel={() => setAdding(false)}
             onDone={(_, saved) => {
               setAdding(false);
               setNotice(saved ? movedNotice(saved.name, saved.purpose) : null);
@@ -150,7 +149,7 @@ export function WalletManager({
               </span>
             </h3>
           )}
-          <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+          <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
             {group.wallets.map((a) => (
               <li key={a.id} className="border-b border-line-soft py-2.5 last:border-0">
                 <div className="flex items-center gap-1">
@@ -160,7 +159,7 @@ export function WalletManager({
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-bold leading-snug break-words">{a.name}</span>
-                      <span className="text-[13px] text-muted">
+                      <span className="text-footnote text-muted">
                         {accountTypeLabel(a.type)}
                         {a.currency === "USD" && " · US dollars"}
                         {a.interestRate !== null && ` · ${a.interestRate}% a year`}
@@ -177,7 +176,7 @@ export function WalletManager({
                     </span>
                     <span className="flex shrink-0 flex-col items-end">
                       <span
-                        className={`font-display text-[17px] font-semibold whitespace-nowrap ${a.balance < 0 ? "text-coral-text" : ""}`}
+                        className={`font-display text-lg font-semibold whitespace-nowrap ${a.balance < 0 ? "text-coral-text" : ""}`}
                       >
                         {formatBalance(a)}
                       </span>
@@ -223,7 +222,7 @@ export function WalletManager({
               </li>
             ))}
             {!active.length && (
-              <li className="py-3 text-[15px] text-muted">
+              <li className="py-3 text-sm text-muted">
                 {savingsOnly
                   ? "Nothing set aside yet. Add where you save, like MariBank, a GoTyme GoalSave or a time deposit."
                   : "No wallets yet. Add the places you keep money."}
@@ -240,17 +239,17 @@ export function WalletManager({
           setAdding(true);
           setNotice(null);
         }}
-        className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+        className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
       >
         + Add wallet
       </button>
 
       {archived.length > 0 && (
         <section aria-labelledby="archived-heading" className="flex flex-col gap-2">
-          <h2 id="archived-heading" className="text-[13px] font-extrabold text-muted">
+          <h2 id="archived-heading" className="text-footnote font-extrabold text-muted">
             ARCHIVED
           </h2>
-          <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+          <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
             {archived.map((a) => (
               <li
                 key={a.id}
@@ -290,7 +289,6 @@ function WalletForm({
   today,
   usdRate,
   defaultPurpose = "spending",
-  onCancel,
   onDone,
 }: {
   /** The wallet to edit; omit to add one. */
@@ -299,7 +297,6 @@ function WalletForm({
   usdRate: number | null;
   /** A new wallet's category, like Savings when added from the Savings tab. */
   defaultPurpose?: WalletPurpose;
-  onCancel: () => void;
   /** `saved` is what was saved; absent when it was removed. */
   onDone: (result: WalletResult, saved?: { name: string; purpose: WalletPurpose }) => void;
 }) {
@@ -351,7 +348,6 @@ function WalletForm({
     setPayout(preset.payout);
   }
   const [error, setError] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, startTransition] = useTransition();
   const id = account?.id ?? "new";
 
@@ -414,10 +410,6 @@ function WalletForm({
 
   function remove() {
     if (!account) return;
-    if (!confirmRemove) {
-      setConfirmRemove(true);
-      return;
-    }
     startTransition(async () => {
       const result = await removeWallet(account.id);
       if (result.error) setError(result.error);
@@ -464,8 +456,8 @@ function WalletForm({
         </div>
       </div>
       {offerPreset && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] bg-card px-3 py-2">
-          <span className="flex-1 basis-56 text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card px-3 py-2">
+          <span className="flex-1 basis-56 text-footnote">
             <strong>{preset.label}?</strong> {preset.about}{" "}
             {preset.rate !== null && (
               <span className="text-muted">Rate as of {PRESET_RATES_AS_OF}; check the app.</span>
@@ -474,7 +466,7 @@ function WalletForm({
           <button
             type="button"
             onClick={applyPreset}
-            className="h-9 rounded-full bg-mint px-3 text-sm font-extrabold text-sea-dark"
+            className="h-11 rounded-full bg-mint px-3 text-sm font-extrabold text-sea-dark"
           >
             {preset.rate !== null ? `Use ${preset.rate}%` : "Set it up"}
           </button>
@@ -504,7 +496,7 @@ function WalletForm({
                 type="button"
                 aria-pressed={currency === c.value}
                 onClick={() => setCurrency(c.value)}
-                className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${currency === c.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
+                className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${currency === c.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
               >
                 {c.symbol} {c.label}
               </button>
@@ -537,7 +529,7 @@ function WalletForm({
                 <button
                   type="button"
                   onClick={() => setFxRate(String(usdRate))}
-                  className="h-9 rounded-full bg-card px-3 text-sm font-extrabold text-sea-dark"
+                  className="h-11 rounded-full bg-card px-3 text-sm font-extrabold text-sea-dark"
                 >
                   Today: {formatPeso(usdRate)}
                 </button>
@@ -560,7 +552,7 @@ function WalletForm({
             type="button"
             aria-pressed={type === t.value}
             onClick={() => setType(t.value)}
-            className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${type === t.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
+            className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${type === t.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
           >
             {t.label}
           </button>
@@ -577,7 +569,7 @@ function WalletForm({
               type="button"
               aria-pressed={purpose === p.value}
               onClick={() => setPurpose(p.value)}
-              className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${purpose === p.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
+              className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${purpose === p.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
             >
               {p.label}
             </button>
@@ -680,7 +672,7 @@ function WalletForm({
                     type="button"
                     aria-pressed={payout === p.value}
                     onClick={() => setPayout(p.value)}
-                    className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${payout === p.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
+                    className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${payout === p.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
                   >
                     {p.label}
                   </button>
@@ -745,30 +737,25 @@ function WalletForm({
         {error}
       </p>
       <div className="flex flex-wrap gap-2">
+        {account && (
+          <ConfirmButton
+            title={`Remove ${account.name}?`}
+            message="If it has history, it's archived instead, so your past transactions stay right."
+            confirmLabel="Remove wallet"
+            onConfirm={remove}
+            disabled={pending}
+            className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+          >
+            Remove
+          </ConfirmButton>
+        )}
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : account ? "Update wallet" : "Add wallet"}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
-        {account && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending}
-            className={`ml-auto h-11 rounded-[14px] px-4 font-extrabold ${confirmRemove ? "bg-coral text-white" : "text-coral-text hover:bg-coral-tint"}`}
-          >
-            {confirmRemove ? "Tap again to remove" : "Remove"}
-          </button>
-        )}
       </div>
     </form>
   );
@@ -826,9 +813,9 @@ function InterestRow({
   }
 
   return (
-    <div className="mt-1.5 flex flex-col gap-2 rounded-[14px] bg-mint px-3 py-2">
+    <div className="mt-1.5 flex flex-col gap-2 rounded-xl bg-mint px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="flex flex-1 flex-col text-[13px]">
+        <span className="flex flex-1 flex-col text-footnote">
           {matured ? (
             <span>
               Matured {formatShortDay(account.maturesOn!, today)}.
@@ -864,7 +851,7 @@ function InterestRow({
               setAmount(toLog.amount > 0 ? String(toLog.amount) : "");
               setError(null);
             }}
-            className="h-9 rounded-full bg-card px-3 text-sm font-extrabold text-sea-dark"
+            className="h-11 rounded-full bg-card px-3 text-sm font-extrabold text-sea-dark"
           >
             + Add interest
           </button>
@@ -921,16 +908,9 @@ function InterestRow({
               <button
                 type="submit"
                 disabled={pending}
-                className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Saving…" : "Add as income"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-              >
-                Cancel
               </button>
             </div>
           </form>
@@ -967,7 +947,7 @@ function GoalRow({
   const percent = Math.floor(plan.progress * 100);
 
   return (
-    <div className="mt-1.5 flex flex-col gap-2 rounded-[14px] bg-mint px-3 py-2 text-[13px]">
+    <div className="mt-1.5 flex flex-col gap-2 rounded-xl bg-mint px-3 py-2 text-footnote">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span>
           <strong>{formatPeso(plan.saved)}</strong> of {formatPeso(plan.target)} · {percent}%
@@ -988,7 +968,10 @@ function GoalRow({
         aria-valuenow={percent}
         className="h-2 overflow-hidden rounded-full bg-line"
       >
-        <div className="h-full rounded-full bg-sea" style={{ width: `${plan.progress * 100}%` }} />
+        <div
+          className="h-full rounded-full bg-sea-mark"
+          style={{ width: `${plan.progress * 100}%` }}
+        />
       </div>
 
       {plan.reached ? (
@@ -1013,7 +996,7 @@ function GoalRow({
                 type="button"
                 aria-pressed={every === s.value}
                 onClick={() => setEvery(s.value)}
-                className={`h-8 rounded-full px-3 text-xs font-extrabold ${every === s.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
+                className={`h-11 rounded-full px-3 text-xs font-extrabold ${every === s.value ? "bg-ink text-mint" : "bg-card text-ink"}`}
               >
                 {s.label}
               </button>

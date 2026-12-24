@@ -52,7 +52,7 @@ function Section({
         <h2 id={headingId} className="font-display text-xl font-semibold">
           {title}
         </h2>
-        {note && <p className="text-[13px] text-muted">{note}</p>}
+        {note && <p className="text-footnote text-muted">{note}</p>}
       </div>
       {children}
     </section>
@@ -81,7 +81,7 @@ export function SummaryCard({
   return (
     <section
       aria-label="Summary"
-      className="relative flex flex-col gap-2 overflow-hidden rounded-[28px] bg-sea p-5 text-white lg:p-6"
+      className="relative flex flex-col gap-2 overflow-hidden rounded-3xl bg-sea p-5 text-white lg:p-6"
     >
       <div
         aria-hidden="true"
@@ -92,10 +92,8 @@ export function SummaryCard({
           <h2 className="text-sm font-bold text-sea-text">
             SPENT {isCurrent ? `THIS ${unit.toUpperCase()} SO FAR` : `THIS ${unit.toUpperCase()}`}
           </h2>
-          <p className="font-display text-[2.25rem] leading-none font-semibold">
-            {formatPeso(spent)}
-          </p>
-          <p className="text-[15px] leading-snug font-extrabold">
+          <p className="font-display text-4xl leading-none font-semibold">{formatPeso(spent)}</p>
+          <p className="text-sm leading-snug font-extrabold">
             {usual === null
               ? "Not enough history yet to know your usual. Keep logging!"
               : near
@@ -108,7 +106,7 @@ export function SummaryCard({
         <Pong mood={mood} size={76} className="pong-peek -mt-1 -mr-1 shrink-0" />
       </div>
       {(ups.length > 0 || down) && (
-        <ul className="relative flex flex-col gap-1.5 rounded-[18px] bg-sea-deep/60 px-4 py-3 text-[15px] leading-snug text-sea-text">
+        <ul className="relative flex flex-col gap-1.5 rounded-2xl bg-sea-deep/60 px-4 py-3 text-sm leading-snug text-sea-text">
           {ups.length > 0 && (
             <li>
               <b className="text-white">Up most:</b>{" "}
@@ -128,7 +126,7 @@ export function SummaryCard({
           )}
         </ul>
       )}
-      <p className="relative text-[13px] text-sea-text">
+      <p className="relative text-footnote text-sea-text">
         Usual: your average {unit} before this one{isCurrent ? ", up to this point" : ""}.
       </p>
     </section>
@@ -183,7 +181,7 @@ export function GoalsSection({
       note="Spend under an amount on one category until a day you pick."
     >
       {missing ? (
-        <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
+        <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
           To save goals, run step 28 in <code>supabase/SQL_GUIDE.md</code> first.
         </p>
       ) : (
@@ -197,17 +195,14 @@ export function GoalsSection({
                 const ended = progress.daysLeft === 0;
                 const pace = elapsedShare({ start: goal.startsOn, end: goal.endsOn }, today);
                 return (
-                  <li
-                    key={goal.id}
-                    className="flex flex-col gap-2 rounded-[20px] bg-card px-4 py-3.5"
-                  >
+                  <li key={goal.id} className="flex flex-col gap-2 rounded-2xl bg-card px-4 py-3.5">
                     <div className="flex items-start gap-3">
                       <Pong mood={mood} size={44} decorative className="shrink-0" />
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="font-bold">
                           Under {formatPeso(goal.limit)} on {name}
                         </span>
-                        <span className="text-[13px] text-muted">
+                        <span className="text-footnote text-muted">
                           {ended ? "Ended" : "Until"} {formatShortDay(goal.endsOn, today)} ·{" "}
                           {formatPeso(progress.spent)} spent
                         </span>
@@ -222,10 +217,10 @@ export function GoalsSection({
                       <span
                         className={`block h-full rounded-full ${
                           progress.status === "over" || progress.status === "missed"
-                            ? "bg-coral"
+                            ? "bg-coral-mark"
                             : progress.status === "at_risk"
                               ? "bg-sun"
-                              : "bg-sea"
+                              : "bg-sea-mark"
                         }`}
                         style={{ width: `${used * 100}%` }}
                       />
@@ -238,7 +233,7 @@ export function GoalsSection({
                         />
                       )}
                     </div>
-                    <p className={`text-[13px] font-bold ${tone}`}>{goalLine(goal, progress)}</p>
+                    <p className={`text-footnote font-bold ${tone}`}>{goalLine(goal, progress)}</p>
                   </li>
                 );
               })}
@@ -271,9 +266,9 @@ export function AdjustSection({
   const row = (s: Suggestion) => (
     <li
       key={`${s.kind}-${s.key}-${"sub" in s ? s.sub : ""}`}
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[20px] bg-card px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-card px-4 py-3"
     >
-      <p className="min-w-0 flex-1 basis-56 text-[15px] leading-snug">
+      <p className="min-w-0 flex-1 basis-56 text-sm leading-snug">
         {s.kind === "fewer" && (
           <>
             <b>{label(s.key, s.sub)}</b> 2 fewer times a week saves about{" "}
@@ -299,7 +294,7 @@ export function AdjustSection({
       ) : (
         <Link
           href={goalHref(s)}
-          className="flex h-10 shrink-0 items-center rounded-full border-2 border-line px-3.5 text-sm font-extrabold text-ink hover:bg-sea-tint"
+          className="flex h-11 shrink-0 items-center rounded-full border-2 border-line px-3.5 text-sm font-extrabold text-ink hover:bg-sea-tint"
         >
           Make it a goal
         </Link>
@@ -315,7 +310,7 @@ export function AdjustSection({
           {rest.length > 0 && (
             <li>
               <details className="group">
-                <summary className="flex h-10 cursor-pointer list-none items-center gap-1.5 px-1 text-sm font-extrabold text-sea-dark [&::-webkit-details-marker]:hidden">
+                <summary className="flex h-11 cursor-pointer list-none items-center gap-1.5 px-1 text-sm font-extrabold text-sea-dark [&::-webkit-details-marker]:hidden">
                   <span className="group-open:hidden">
                     Show {rest.length} more {rest.length === 1 ? "idea" : "ideas"}
                   </span>
@@ -327,7 +322,7 @@ export function AdjustSection({
           )}
         </ul>
       ) : (
-        <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
+        <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
           Nothing stands out: you&apos;re spending like you usually do.
         </p>
       )}
@@ -338,9 +333,9 @@ export function AdjustSection({
 // ── Budgets ─────────────────────────────────────────────────────────────
 
 const PACE: Record<BudgetPace["status"], { text: string; tone: string; bar: string }> = {
-  over: { text: "Over", tone: "bg-coral-tint text-coral-text", bar: "bg-coral" },
+  over: { text: "Over", tone: "bg-coral-tint text-coral-text", bar: "bg-coral-mark" },
   ahead: { text: "Ahead of pace", tone: "bg-sun-tint text-sun-text", bar: "bg-sun" },
-  on_pace: { text: "On pace", tone: "bg-sea-tint text-sea-dark", bar: "bg-sea" },
+  on_pace: { text: "On pace", tone: "bg-sea-tint text-sea-dark", bar: "bg-sea-mark" },
 };
 
 export function BudgetSection({ items, label }: { items: BudgetPace[]; label: Labeler }) {
@@ -356,7 +351,7 @@ export function BudgetSection({ items, label }: { items: BudgetPace[]; label: La
         </>
       }
     >
-      <ul className="flex flex-col gap-3 rounded-[20px] bg-card px-4 py-3.5">
+      <ul className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5">
         {items.map((b) => (
           <li key={b.key} className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -382,7 +377,7 @@ export function BudgetSection({ items, label }: { items: BudgetPace[]; label: La
                 style={{ left: `${Math.min(1, b.expected / b.limit) * 100}%` }}
               />
             </div>
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               {formatPeso(b.spent)} of {formatPeso(b.limit)}
             </span>
           </li>
@@ -470,16 +465,16 @@ export function HabitsSection({
       {habits.length || frequent.length ? (
         <ul className="flex flex-col gap-2">
           {habits.map((h) => (
-            <li key={h.title} className="flex flex-col gap-1 rounded-[20px] bg-card px-4 py-3.5">
+            <li key={h.title} className="flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5">
               <span className="font-bold">{h.title}</span>
-              <p className="text-[15px] leading-snug">{h.text}</p>
-              {h.tip && <p className="text-[13px] text-muted">Tip: {h.tip}</p>}
+              <p className="text-sm leading-snug">{h.text}</p>
+              {h.tip && <p className="text-footnote text-muted">Tip: {h.tip}</p>}
             </li>
           ))}
           {frequent.length > 0 && (
-            <li className="flex flex-col gap-1 rounded-[20px] bg-card px-4 pt-3.5 pb-1.5">
+            <li className="flex flex-col gap-1 rounded-2xl bg-card px-4 pt-3.5 pb-1.5">
               <span className="font-bold">Small buys that add up</span>
-              <p className="text-[13px] text-muted">In the last 30 days</p>
+              <p className="text-footnote text-muted">In the last 30 days</p>
               <ul className="flex flex-col">
                 {frequent.map((f) => (
                   <li key={`${f.key}-${f.sub}`} className="border-b border-line-soft last:border-0">
@@ -487,13 +482,13 @@ export function HabitsSection({
                       href={activityHref(f.key, f.sub)}
                       className="flex min-h-12 items-center justify-between gap-3 py-2 text-ink"
                     >
-                      <span className="min-w-0 text-[15px]">
+                      <span className="min-w-0 text-sm">
                         <b>{label(f.key, f.sub)}</b>{" "}
                         <span className="text-muted">
                           {f.count}× · {formatPeso(f.average)} each
                         </span>
                       </span>
-                      <span className="shrink-0 font-display text-[17px] font-semibold">
+                      <span className="shrink-0 font-display text-lg font-semibold">
                         {formatPeso(f.total)}
                       </span>
                     </Link>
@@ -504,7 +499,7 @@ export function HabitsSection({
           )}
         </ul>
       ) : (
-        <p className="rounded-[20px] bg-card px-4 py-3 text-[15px] text-muted">
+        <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
           Keep logging: patterns show up after a few weeks.
         </p>
       )}
@@ -540,17 +535,17 @@ export function CategorySection({
         <h2 id="categories-heading" className="font-display text-xl font-semibold">
           By category
         </h2>
-        <p className="text-[13px] text-muted">Growing first. Tap one for its subcategories.</p>
+        <p className="text-footnote text-muted">Growing first. Tap one for its subcategories.</p>
       </div>
       <ul className="flex flex-col gap-2">
         {trends.map((t) => {
           const info = categoryInfo("expense", t.key, custom);
           return (
             <li key={t.key}>
-              <details className="group rounded-[20px] bg-card">
+              <details className="group rounded-2xl bg-card">
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                   <span
-                    className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] ${info.tint}`}
+                    className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl ${info.tint}`}
                   >
                     <PathIcon d={info.icon} size={21} />
                   </span>
@@ -559,7 +554,7 @@ export function CategorySection({
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate font-bold">{info.label}</span>
                         {unusual.has(t.key) && (
-                          <span className="shrink-0 rounded-full bg-sun-tint px-2 py-0.5 text-[11px] font-extrabold text-sun-text">
+                          <span className="shrink-0 rounded-full bg-sun-tint px-2 py-0.5 text-2xs font-extrabold text-sun-text">
                             Unusual
                           </span>
                         )}
@@ -582,7 +577,7 @@ export function CategorySection({
                       >
                         <span className="flex items-baseline justify-between gap-2">
                           <span
-                            className={`truncate text-[15px] font-bold ${s.name ? "" : "text-muted"}`}
+                            className={`truncate text-sm font-bold ${s.name ? "" : "text-muted"}`}
                           >
                             {s.name ?? "No subcategory"}
                           </span>
@@ -595,7 +590,7 @@ export function CategorySection({
                   <li>
                     <Link
                       href={activityHref(t.key)}
-                      className="flex h-11 items-center pl-[54px] text-[15px] font-extrabold text-sea-dark"
+                      className="flex h-11 items-center pl-[54px] text-sm font-extrabold text-sea-dark"
                     >
                       See all {info.label} in Activity
                     </Link>
@@ -606,7 +601,7 @@ export function CategorySection({
           );
         })}
       </ul>
-      <p className="text-[13px] text-muted">
+      <p className="text-footnote text-muted">
         Transfers and balance adjustments aren&apos;t counted.
       </p>
     </section>
@@ -615,7 +610,7 @@ export function CategorySection({
 
 function Amount({ trend, soFar }: { trend: Trend; soFar: boolean }) {
   return (
-    <span className="shrink-0 font-display text-[17px] font-semibold">
+    <span className="shrink-0 font-display text-lg font-semibold">
       {formatPeso(trend.current)}
       {soFar && <span className="ml-1 font-sans text-xs font-bold text-muted">so far</span>}
     </span>
@@ -627,17 +622,17 @@ function Change({ trend, vs, unit }: { trend: Trend; vs: string; unit: string })
   const { change, percent, current } = trend;
   if (change === 0) {
     return (
-      <span className="text-[13px] text-muted">
+      <span className="text-footnote text-muted">
         {current === 0 ? `None this ${unit}` : `No change vs ${vs}`}
       </span>
     );
   }
   if (percent === null) {
-    return <span className="text-[13px] font-bold text-sun-text">New · ₱0 last {unit}</span>;
+    return <span className="text-footnote font-bold text-sun-text">New · ₱0 last {unit}</span>;
   }
   const up = change > 0;
   return (
-    <span className={`text-[13px] font-bold ${up ? "text-sun-text" : "text-sea-dark"}`}>
+    <span className={`text-footnote font-bold ${up ? "text-sun-text" : "text-sea-dark"}`}>
       <span aria-hidden="true">{up ? "↑" : "↓"}</span>
       <span className="sr-only">{up ? "Up" : "Down"}</span> {formatPeso(Math.abs(change))} (
       {up ? "+" : "−"}

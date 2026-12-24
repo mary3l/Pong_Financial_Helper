@@ -43,7 +43,7 @@ export const metadata = { title: "Account · Pong Money" };
 export default function AccountPage({ params, searchParams }: PageProps<"/money/[id]">) {
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
-      <Link href="/money" className="flex h-10 w-fit items-center font-extrabold text-sea-dark">
+      <Link href="/money" className="flex h-11 w-fit items-center font-extrabold text-sea-dark">
         ‹ Money
       </Link>
       <Suspense
@@ -236,7 +236,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="font-display text-3xl font-semibold break-words">{account.name}</h1>
-          <span className="text-[15px] text-muted">
+          <span className="text-sm text-muted">
             {credit
               ? `Buy now, pay later${account.dueDay ? ` · bill due every ${ordinal(account.dueDay)}` : ""}${account.cutoffDay ? ` · cuts off every ${ordinal(account.cutoffDay)}` : ""}`
               : "Loan"}
@@ -264,7 +264,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
       </div>
 
       {cutoff && (
-        <p className="-mt-1 rounded-[16px] bg-sea-tint px-4 py-2.5 text-[15px] leading-snug">
+        <p className="-mt-1 rounded-xl bg-sea-tint px-4 py-2.5 text-sm leading-snug">
           {cutoff.closes === today
             ? "Statement closes today. "
             : `Statement closes ${formatShortDay(cutoff.closes, today)} (${dueText(cutoff.closes, today).replace("Due ", "").toLowerCase()}). `}
@@ -281,16 +281,16 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
       {misdated.length > 0 && (
         <section
           aria-label="On the wrong bill"
-          className="flex flex-col gap-2 rounded-[20px] bg-sun-tint px-4 py-3.5"
+          className="flex flex-col gap-2 rounded-2xl bg-sun-tint px-4 py-3.5"
         >
-          <p className="text-[15px] leading-snug">
+          <p className="text-sm leading-snug">
             <strong>
               {misdated.length === 1 ? "This is" : `These ${misdated.length} are`} on the wrong bill
             </strong>{" "}
             for your cutoff on the {ordinal(account.cutoffDay!)}. Logged before the cutoff was
             saved, I had to guess.
           </p>
-          <ul className="flex flex-col gap-1 text-[15px]">
+          <ul className="flex flex-col gap-1 text-sm">
             {misdated.map((m) => (
               <li key={m.planId}>
                 <strong>{m.name}</strong>, bought {formatShortDay(m.purchasedOn, today)}: the{" "}
@@ -302,7 +302,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
         </section>
       )}
 
-      <section className="flex flex-col gap-2 rounded-[28px] bg-sea p-6 text-white">
+      <section className="flex flex-col gap-2 rounded-3xl bg-sea p-6 text-white">
         {credit && account.creditLimit ? (
           <>
             <div className="flex justify-between text-sm font-bold text-sea-text">
@@ -328,7 +328,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                 style={{ width: `${Math.min(100, (owed / account.creditLimit) * 100)}%` }}
               />
             </div>
-            <span className="text-[15px] text-sea-text">
+            <span className="text-sm text-sea-text">
               Available: {formatPeso(Math.max(0, account.creditLimit - owed))}
             </span>
           </>
@@ -336,7 +336,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           <>
             <h2 className="text-sm font-bold text-sea-text">LEFT TO PAY</h2>
             <span className="font-display text-4xl font-semibold">{formatPeso(leftToPay)}</span>
-            <span className="text-[15px] text-sea-text">
+            <span className="text-sm text-sea-text">
               {formatPeso(owed)} loan + {formatPeso(interestLeft)} interest ·{" "}
               {unpaidPayments.length} payment
               {unpaidPayments.length === 1 ? "" : "s"} left
@@ -346,7 +346,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           <>
             <h2 className="text-sm font-bold text-sea-text">YOU STILL OWE</h2>
             <span className="font-display text-4xl font-semibold">{formatPeso(owed)}</span>
-            <span className="text-[15px] text-sea-text">
+            <span className="text-sm text-sea-text">
               {credit ? "No limit saved" : "Principal left. Interest is counted as you pay."}
             </span>
           </>
@@ -354,10 +354,10 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
       </section>
 
       {next && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card px-4 py-3.5">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5">
           <div className="flex flex-col">
             <span
-              className={`text-[13px] font-bold ${next.dueOn < today ? "text-coral-text" : "text-muted"}`}
+              className={`text-footnote font-bold ${next.dueOn < today ? "text-coral-text" : "text-muted"}`}
             >
               {fromPay ? (
                 <>Next payment · last payday of {formatMonthYear(next.dueOn)}</>
@@ -373,7 +373,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           {fromPay ? (
             <Link
               href="/payroll"
-              className="flex h-10 items-center rounded-full bg-sea-tint px-4 text-sm font-extrabold text-sea-dark"
+              className="flex h-11 items-center rounded-full bg-sea-tint px-4 text-sm font-extrabold text-sea-dark"
             >
               Taken from your pay
             </Link>
@@ -387,7 +387,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
               key={t.id}
               className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-2.5"
             >
-              <span className="min-w-0 flex-1 basis-40 text-[15px]">
+              <span className="min-w-0 flex-1 basis-40 text-sm">
                 <strong>{t.name}</strong> pays {formatPeso(t.total)} of this bill
               </span>
               <TheyPaidButton ids={t.ids} label={`${t.name} paid`} />
@@ -418,7 +418,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           <h2 id="plans-heading" className="font-display text-xl font-semibold">
             {credit ? "Installments" : "Payment plan"}
           </h2>
-          <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+          <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
             {listed.map((plan) => {
               const unpaid = plan.payments.filter((p) => !p.transactionId);
               const paidCount = plan.months - unpaid.length;
@@ -434,7 +434,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                   <div className="flex items-start gap-3">
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-bold break-words">{plan.name}</span>
-                      <span className="text-[13px] text-muted">
+                      <span className="text-footnote text-muted">
                         {plan.months === 1 ? "One payment" : `${plan.months} months`} · {paidCount}{" "}
                         of {plan.months} paid
                         {plan.feeTotal > 0 && ` · fees ${formatPeso(plan.feeTotal)}`}
@@ -443,14 +443,14 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                       {payer && plan.personId && (
                         <Link
                           href={`/money/people/${plan.personId}`}
-                          className="w-fit text-[13px] font-extrabold text-sea-dark"
+                          className="w-fit text-footnote font-extrabold text-sea-dark"
                         >
                           {payer} pays this · not in your forecast
                         </Link>
                       )}
                     </span>
                     <span className="flex shrink-0 flex-col items-end">
-                      <span className="font-display text-[17px] font-semibold whitespace-nowrap">
+                      <span className="font-display text-lg font-semibold whitespace-nowrap">
                         {formatPeso(each)}
                         {plan.months > 1 && <span className="text-sm text-muted">/mo</span>}
                       </span>
@@ -482,7 +482,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
               );
             })}
             {!listed.length && (
-              <li className="py-3 text-[15px] text-muted">
+              <li className="py-3 text-sm text-muted">
                 {plans.length
                   ? "Nothing left to pay."
                   : credit
@@ -499,7 +499,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           <h2 id="splits-heading" className="font-display text-xl font-semibold">
             Split bills not on a bill yet
           </h2>
-          <div className="flex flex-col gap-3 rounded-[20px] bg-card px-4 py-3.5">
+          <div className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5">
             <p className="text-sm leading-snug text-muted">
               You split {notOnBill.length === 1 ? "this" : `these ${notOnBill.length}`} with{" "}
               {account.name} before splits went on its bill. {formatPeso(notOnBillTotal)} is in what
@@ -510,7 +510,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                 <li key={split.splitId} className="flex flex-col gap-2">
                   <span className="flex flex-col">
                     <span className="truncate font-bold">{split.title}</span>
-                    <span className="text-[13px] text-muted">
+                    <span className="text-footnote text-muted">
                       {formatShortDay(split.occurredOn, today)} · split with {split.others.length} ·
                       goes on the {formatShortDay(split.dueOn, today)} bill
                     </span>
@@ -536,7 +536,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           <h2 id="unbilled-heading" className="font-display text-xl font-semibold">
             Not on a bill yet
           </h2>
-          <div className="flex flex-col gap-3 rounded-[20px] bg-card px-4 py-3.5">
+          <div className="flex flex-col gap-3 rounded-2xl bg-card px-4 py-3.5">
             <ul className="flex flex-col">
               {unbilled.map((t) => (
                 <li
@@ -545,13 +545,11 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-bold">{t.name}</span>
-                    <span className="text-[13px] text-muted">
+                    <span className="text-footnote text-muted">
                       {formatShortDay(t.occurredOn, today)} · {formatShortDay(t.dueOn, today)} bill
                     </span>
                   </span>
-                  <span className="font-display text-[17px] font-semibold">
-                    {formatPeso(t.amount)}
-                  </span>
+                  <span className="font-display text-lg font-semibold">{formatPeso(t.amount)}</span>
                 </li>
               ))}
             </ul>
@@ -577,7 +575,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
             <section
               key={bill.dueOn}
               aria-label={`${formatShortDay(bill.dueOn, today)} bill`}
-              className="flex flex-col rounded-[20px] bg-card px-4 py-1.5"
+              className="flex flex-col rounded-2xl bg-card px-4 py-1.5"
             >
               {/* The total only when it adds up more than one item: one item's amount is on its row. */}
               <div className="flex items-baseline justify-between gap-3 border-b border-line-soft py-2.5">
@@ -586,7 +584,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                     {formatShortDay(bill.dueOn, today)}
                   </span>
                   <span
-                    className={`text-[13px] ${bill.dueOn < today && !fromPay ? "font-bold text-coral-text" : "text-muted"}`}
+                    className={`text-footnote ${bill.dueOn < today && !fromPay ? "font-bold text-coral-text" : "text-muted"}`}
                   >
                     {fromPay
                       ? `from the last payday of ${formatMonthYear(bill.dueOn)}`
@@ -595,7 +593,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                 </span>
                 {bill.items.length > 1 && (
                   <span className="flex items-baseline gap-1.5">
-                    <span className="text-[13px] text-muted">Total</span>
+                    <span className="text-footnote text-muted">Total</span>
                     <span className="font-display text-xl font-semibold">
                       {formatPeso(bill.total)}
                     </span>
@@ -628,24 +626,24 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                             </span>
                           )}
                           {split && (
-                            <span className="text-[13px] text-muted">
+                            <span className="text-footnote text-muted">
                               Split bill · {split.others.length + (split.mine ? 1 : 0)} people
                             </span>
                           )}
                           {payer && (
-                            <span className="text-[13px] font-bold text-sea-dark">
+                            <span className="text-footnote font-bold text-sea-dark">
                               {payer.name} pays this
                             </span>
                           )}
                           {item.boughtOn && (
-                            <span className="text-[13px] text-muted">
+                            <span className="text-footnote text-muted">
                               {item.kind === "planned" ? "Planned" : "Repeating bill"} ·{" "}
                               {item.boughtOn < today ? "bought" : "buying"}{" "}
                               {formatShortDay(item.boughtOn, today)}
                             </span>
                           )}
                         </span>
-                        <span className="font-display text-[17px] font-semibold">
+                        <span className="font-display text-lg font-semibold">
                           {formatPeso(item.amount ?? 0)}
                         </span>
                         {item.boughtOn ? (
@@ -653,7 +651,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                           <Link
                             href={`/plan/scheduled?edit=${item.id}`}
                             aria-label={`Edit ${item.name}`}
-                            className="flex h-10 shrink-0 items-center rounded-full px-3 text-[13px] font-extrabold text-sea-dark hover:bg-mint"
+                            className="flex h-11 shrink-0 items-center rounded-full px-3 text-footnote font-extrabold text-sea-dark hover:bg-mint"
                           >
                             Edit
                           </Link>
@@ -661,7 +659,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                           <TheyPaidButton ids={[item.id]} label="They paid" />
                         ) : fromPay ? (
                           // Paid when you log that payday: Mark paid here would pay it twice.
-                          <span className="shrink-0 text-[13px] font-bold text-muted">
+                          <span className="shrink-0 text-footnote font-bold text-muted">
                             From pay
                           </span>
                         ) : (
@@ -696,22 +694,20 @@ function SplitBreakdown({ split }: { split: SplitBill }) {
   return (
     <Link
       href={`/activity/split/${split.splitId}`}
-      className="flex flex-col rounded-[16px] bg-mint px-3.5 py-1 hover:bg-sea-tint"
+      className="flex flex-col rounded-xl bg-mint px-3.5 py-1 hover:bg-sea-tint"
     >
       <span className="flex items-center justify-between gap-3 border-b border-line-soft py-2">
-        <span className="text-[15px] font-bold">Total bill</span>
-        <span className="font-display text-[17px] font-semibold">{formatPeso(split.total)}</span>
+        <span className="text-sm font-bold">Total bill</span>
+        <span className="font-display text-lg font-semibold">{formatPeso(split.total)}</span>
       </span>
       <span className="flex items-center justify-between gap-3 py-2">
         <span className="flex flex-col">
-          <span className="text-[15px] font-bold">My share</span>
+          <span className="text-sm font-bold">My share</span>
           <span className="text-xs text-muted">
             The other {formatPeso(roundCents(split.total - mine))} is pautang
           </span>
         </span>
-        <span className="font-display text-[17px] font-semibold text-sea-dark">
-          {formatPeso(mine)}
-        </span>
+        <span className="font-display text-lg font-semibold text-sea-dark">{formatPeso(mine)}</span>
       </span>
     </Link>
   );

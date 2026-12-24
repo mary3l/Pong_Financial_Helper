@@ -189,7 +189,7 @@ export function LoanForm({
       <div
         role="group"
         aria-label="New or existing loan"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
       >
         {(["new", "running"] as const).map((m) => (
           <button
@@ -197,21 +197,21 @@ export function LoanForm({
             type="button"
             aria-pressed={mode === m}
             onClick={() => pickMode(m)}
-            className={`h-10 rounded-xl text-sm ${mode === m ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+            className={`h-11 rounded-lg text-sm ${mode === m ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
           >
             {m === "new" ? "New loan" : "Existing loan"}
           </button>
         ))}
       </div>
 
-      <div className="flex flex-col gap-2 rounded-[20px] bg-card p-4">
+      <div className="flex flex-col gap-2 rounded-2xl bg-card p-4">
         <span id="loan-for-label" className="text-sm font-bold">
           Whose loan is it?
         </span>
         <div
           role="group"
           aria-labelledby="loan-for-label"
-          className="grid grid-cols-2 gap-1 rounded-2xl bg-mint p-1"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1"
         >
           {[false, true].map((other) => (
             <button
@@ -219,7 +219,7 @@ export function LoanForm({
               type="button"
               aria-pressed={forOther === other}
               onClick={() => setForOther(other)}
-              className={`h-10 rounded-xl text-sm ${forOther === other ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+              className={`h-11 rounded-lg text-sm ${forOther === other ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
             >
               {other ? "Someone else's, in my name" : "Mine"}
             </button>
@@ -278,7 +278,7 @@ export function LoanForm({
         })}
       </div>
 
-      <div className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="loan-name" className="text-sm font-bold">
             Name
@@ -365,14 +365,14 @@ export function LoanForm({
               <div
                 role="group"
                 aria-labelledby="loan-paid-label"
-                className="flex h-12 items-center justify-between rounded-[14px] border-2 border-line px-1"
+                className="flex h-12 items-center justify-between rounded-xl border-2 border-line px-1"
               >
                 <button
                   type="button"
                   aria-label="One fewer payment made"
                   disabled={paid <= 0}
                   onClick={() => setPaidOverride(Math.max(0, paid - 1))}
-                  className="h-9 w-9 rounded-[10px] text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
+                  className="h-11 w-11 rounded-lg text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
                 >
                   &minus;
                 </button>
@@ -385,7 +385,7 @@ export function LoanForm({
                   aria-label="One more payment made"
                   disabled={!monthsOk || paid >= terms.months - 1}
                   onClick={() => setPaidOverride(paid + 1)}
-                  className="h-9 w-9 rounded-[10px] text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
+                  className="h-11 w-11 rounded-lg text-xl font-extrabold text-sea-dark hover:bg-sea-tint disabled:opacity-30"
                 >
                   +
                 </button>
@@ -447,7 +447,7 @@ export function LoanForm({
             dateField("loan-date", "Received on", receivedOn, setReceivedOn)}
         </div>
         {!forOther && !running && into && isValidDate(receivedOn) && receivedOn < today && (
-          <p className="rounded-2xl bg-sun-tint px-3.5 py-2.5 text-[13px] leading-snug">
+          <p className="rounded-xl bg-sun-tint px-3.5 py-2.5 text-footnote leading-snug">
             Received before today? If {wallets.find((w) => w.id === into)?.name}&apos;s balance here
             already includes it, or you&apos;ve spent it, adding it again counts it twice.{" "}
             <button
@@ -460,7 +460,7 @@ export function LoanForm({
           </p>
         )}
         {running && datesOk && (
-          <p className="text-[13px] leading-snug text-muted">
+          <p className="text-footnote leading-snug text-muted">
             {fullyPaid
               ? `All ${terms.months} due dates have passed. Paid off already? Then there's nothing to add.`
               : `${paidOverride === null ? "Counted from the due dates before today. " : ""}Next payment: ${paid + 1} of ${terms.months}, ${formatShortDay(nextDue, today)}.`}
@@ -469,7 +469,7 @@ export function LoanForm({
       </div>
 
       {summary && (
-        <dl className="flex flex-col gap-1.5 rounded-[20px] bg-card px-4 py-3.5 text-[15px]">
+        <dl className="flex flex-col gap-1.5 rounded-2xl bg-card px-4 py-3.5 text-sm">
           {running && (
             <>
               <div className="flex justify-between gap-3">
@@ -501,7 +501,7 @@ export function LoanForm({
         </dl>
       )}
 
-      <p className="rounded-2xl bg-sun-tint px-4 py-3 text-sm leading-relaxed">
+      <p className="rounded-xl bg-sun-tint px-4 py-3 text-sm leading-relaxed">
         {forOther ? (
           <>
             The money went to <strong>{who || "them"}</strong>, not your wallet, so they owe you
@@ -543,11 +543,11 @@ export function LoanForm({
           <h2 id="loan-schedule" className="text-sm font-extrabold">
             {running ? "Payments left" : "Schedule preview"}
           </h2>
-          <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1">
+          <ul className="flex flex-col rounded-2xl bg-card px-4 py-1">
             {schedule.slice(0, 3).map((r) => (
               <li
                 key={r.seq}
-                className="flex justify-between border-b border-line-soft py-2 text-[15px] last:border-0"
+                className="flex justify-between border-b border-line-soft py-2 text-sm last:border-0"
               >
                 <span>
                   {formatShortDay(r.dueOn, today)} · {r.seq} of {terms.months}
@@ -557,7 +557,7 @@ export function LoanForm({
             ))}
           </ul>
           {schedule.length > 3 && (
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               + {schedule.length - 3} more ·{" "}
               {forOther
                 ? `${who || "they"} pays these, not in your forecast`
@@ -573,7 +573,7 @@ export function LoanForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+        className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Saving…" : forOther ? `Add ${who ? `${who}'s` : "their"} loan` : "Add loan"}
       </button>

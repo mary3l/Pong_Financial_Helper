@@ -34,8 +34,102 @@
   --color-slice-3: #00b894;
   --color-slice-other: #a9bab3;
 
+  /* Marks drawn in green or red on a card: progress bars, chart lines, field
+     focus, the tab underline. Apart from sea and coral, which carry white
+     text and so stay dark in dark mode, where a mark needs to be lighter. */
+  --color-sea-mark: #13795a;
+  --color-coral-mark: #c43d22;
+
+  /* Text sizes, after Apple's text styles (Human Interface Guidelines,
+     Typography): Caption 2 and 1, Footnote, Subhead, Callout, Body, Title 3,
+     2 and 1, Large Title, and one bigger for amounts. --pt is one point at
+     the reader's text size (see :root below). Nothing goes under 11. */
+  --text-2xs: calc(11 * var(--pt));
+  --text-2xs--line-height: calc(13 / 11);
+  --text-xs: calc(12 * var(--pt));
+  --text-xs--line-height: calc(16 / 12);
+  --text-footnote: calc(13 * var(--pt));
+  --text-footnote--line-height: calc(18 / 13);
+  --text-sm: calc(15 * var(--pt));
+  --text-sm--line-height: calc(20 / 15);
+  --text-base: calc(16 * var(--pt));
+  --text-base--line-height: calc(22 / 16);
+  --text-lg: calc(17 * var(--pt));
+  --text-lg--line-height: calc(22 / 17);
+  --text-xl: calc(20 * var(--pt));
+  --text-xl--line-height: calc(25 / 20);
+  --text-2xl: calc(22 * var(--pt));
+  --text-2xl--line-height: calc(28 / 22);
+  --text-3xl: calc(28 * var(--pt-big));
+  --text-3xl--line-height: calc(34 / 28);
+  --text-4xl: calc(34 * var(--pt-big));
+  --text-4xl--line-height: calc(41 / 34);
+  --text-5xl: calc(44 * var(--pt-big));
+  --text-5xl--line-height: calc(52 / 44);
+
+  /* Four corners: small parts, fields and buttons, cards, sheets. (Pills and
+     circles are rounded-full.) */
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+
+  /* Spaces stay put when the text grows, so the text gets the room. */
+  --spacing: 4px;
+
   --font-display: var(--font-fredoka), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
+}
+
+/*
+ * Text follows the reader's own size. In most browsers that's their font size
+ * setting (16px unless changed). On iPhone and iPad it's Text Size in the
+ * phone's Settings: -apple-system-body is 17px at the usual setting and up to
+ * 23px at the largest standard one. It stops there: at the accessibility
+ * sizes, rows with an amount and a button would need a different layout.
+ * Titles and amounts are big already, so they grow less, as Apple's do.
+ */
+:root {
+  --pt: calc(1rem / 16);
+  --pt-big: var(--pt);
+}
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+    line-height: 1.5;
+  }
+  :root {
+    --pt: clamp(1px, calc(1rem / 17), 1.36px);
+    --pt-big: clamp(1px, calc(1rem / 17), 1.12px);
+  }
+}
+
+/* The landing page has its own type scale and corners (Tailwind's). */
+.landing {
+  --text-xs: calc(12 * var(--pt));
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: calc(14 * var(--pt));
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: calc(16 * var(--pt));
+  --text-base--line-height: 1.5;
+  --text-lg: calc(18 * var(--pt));
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: calc(20 * var(--pt));
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: calc(24 * var(--pt));
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: calc(30 * var(--pt));
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl: calc(36 * var(--pt));
+  --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-5xl: calc(48 * var(--pt));
+  --text-5xl--line-height: 1;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
 }
 
 /*
@@ -46,16 +140,19 @@
  */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-sea: #178a66;
+  /* The same green as light mode: small text on it needs 4.5 to 1. */
+  --color-sea: #13795a;
+  --color-sea-mark: #3dbb8c;
   --color-sea-dark: #7fd6b0;
-  --color-sea-light: #1f9873;
+  --color-sea-light: #0f6b4f;
   --color-sea-tint: #183d31;
   --color-sun-tint: #3a3116;
   --color-sun-text: #f3c860;
   --color-mint: #0e1a17;
   --color-card: #172722;
   --color-key: #22362f;
-  --color-coral: #d24a2e;
+  --color-coral: #c43d22;
+  --color-coral-mark: #f07a5f;
   --color-coral-tint: #3f2019;
   --color-coral-text: #ff9f86;
   --color-sky-tint: #182b3f;
@@ -88,6 +185,53 @@ body {
   background: var(--color-mint);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: var(--text-base);
+  /* The page now reaches the screen's edges (viewport-fit=cover, in the root
+     layout), so keep clear of the notch when the phone is on its side. */
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+dialog {
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+
+/* Everything you can tap dims while it's pressed. */
+:is(button, a, summary):not(:disabled):active {
+  opacity: 0.6;
+}
+
+/* A text link on its own, like "See all ›": 44px to tap without moving anything. */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+
+/* The tab bar floats over the page, which shows through a little. Solid for
+   anyone who asked their device for less transparency or more contrast. */
+.glass {
+  background: color-mix(in srgb, var(--color-card) 92%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow:
+    0 6px 24px rgb(18 48 42 / 0.16),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-card) 70%, transparent);
+}
+:root[data-theme="dark"] .glass {
+  box-shadow:
+    0 6px 24px rgb(0 0 0 / 0.45),
+    inset 0 0 0 1px var(--color-line);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--color-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Pong beside his bubble on Safe to spend: a slow little bob. */

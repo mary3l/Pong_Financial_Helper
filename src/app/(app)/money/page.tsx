@@ -137,7 +137,7 @@ async function Wallets() {
           ].map((s) => (
             <div
               key={s.label}
-              className={`flex min-w-0 flex-col gap-0.5 rounded-2xl bg-card px-3.5 py-3 ${s.wide ? "col-span-2 sm:col-span-1" : ""}`}
+              className={`flex min-w-0 flex-col gap-0.5 rounded-xl bg-card px-3.5 py-3 ${s.wide ? "col-span-2 sm:col-span-1" : ""}`}
             >
               <dt className="text-xs font-bold text-muted">{s.label}</dt>
               <dd
@@ -145,34 +145,34 @@ async function Wallets() {
               >
                 {formatPeso(s.value)}
               </dd>
-              <dd className="text-[11px] leading-tight text-muted">{s.hint}</dd>
+              <dd className="text-2xs leading-tight text-muted">{s.hint}</dd>
             </div>
           ))}
         </dl>
 
         <Link
           href="/money/savings"
-          className="flex min-h-14 items-center gap-3 rounded-[20px] bg-card px-4 py-2.5 text-ink hover:bg-sea-tint"
+          className="flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 py-2.5 text-ink hover:bg-sea-tint"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-bold">Savings</span>
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               {saved.length
                 ? `${saved.length} ${saved.length === 1 ? "wallet" : "wallets"} set aside, not in Safe to spend`
                 : "Emergency fund, goals, time deposits"}
             </span>
           </span>
-          <span className="font-display text-[17px] font-semibold">{formatPeso(savedTotal)}</span>
+          <span className="font-display text-lg font-semibold">{formatPeso(savedTotal)}</span>
           <ChevronIcon size={20} className="text-muted" />
         </Link>
 
         <Link
           href="/payroll"
-          className="flex min-h-14 items-center gap-3 rounded-[20px] bg-card px-4 py-2.5 text-ink hover:bg-sea-tint"
+          className="flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 py-2.5 text-ink hover:bg-sea-tint"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-bold">Pay</span>
-            <span className="text-[13px] text-muted">
+            <span className="text-footnote text-muted">
               {pay
                 ? [
                     `${formatShortDay(pay.date, today)} payday`,
@@ -186,7 +186,7 @@ async function Wallets() {
             </span>
           </span>
           {pay && (
-            <span className="font-display text-[17px] font-semibold">
+            <span className="font-display text-lg font-semibold">
               {pay.estimate ? "≈ " : ""}
               {formatPeso(pay.amount)}
             </span>
@@ -195,7 +195,7 @@ async function Wallets() {
         </Link>
 
         <section aria-labelledby="have-heading" className="flex flex-col gap-2">
-          <h2 id="have-heading" className="text-[13px] font-extrabold text-muted">
+          <h2 id="have-heading" className="text-footnote font-extrabold text-muted">
             SPENDING MONEY · {formatPeso(pesoTotal(spending))}
             {interestPerMonth > 0 && ` · earning ≈ ${formatPeso(interestPerMonth)}/mo in interest`}
           </h2>
@@ -211,7 +211,7 @@ async function Wallets() {
         </section>
 
         <section aria-labelledby="owe-heading" className="flex flex-col gap-2">
-          <h2 id="owe-heading" className="text-[13px] font-extrabold text-muted">
+          <h2 id="owe-heading" className="text-footnote font-extrabold text-muted">
             MONEY YOU OWE
             {perMonth > 0 && (
               <>
@@ -231,7 +231,7 @@ async function Wallets() {
                   )}
                 </h3>
               )}
-              <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+              <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
                 {group.accounts.map((a) => (
                   <li
                     key={a.id}
@@ -243,11 +243,11 @@ async function Wallets() {
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate font-bold">{a.name}</span>
-                        <span className="text-[13px] text-muted">
+                        <span className="text-footnote text-muted">
                           {debtDetail(a, plans, today)}
                         </span>
                       </span>
-                      <span className="font-display text-[17px] font-semibold">
+                      <span className="font-display text-lg font-semibold">
                         {formatPeso(Math.max(0, -a.balance))}
                       </span>
                       <ChevronIcon size={20} className="text-muted" />
@@ -279,13 +279,13 @@ async function Wallets() {
           <div className="grid gap-2 sm:grid-cols-2">
             <Link
               href="/money/credit/new"
-              className="flex h-[52px] items-center justify-center rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+              className="flex h-[52px] items-center justify-center rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
             >
               + Credit card or BNPL
             </Link>
             <Link
               href="/money/loan/new"
-              className="flex h-[52px] items-center justify-center rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+              className="flex h-[52px] items-center justify-center rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
             >
               + Loan (SLoan, MariLoan)
             </Link>
@@ -310,11 +310,11 @@ function PeoplePanel({ people, today }: { people: Person[]; today: string }) {
         <h2 id="people-panel-heading" className="font-display text-xl font-semibold">
           Utang &amp; pautang
         </h2>
-        <Link href="/money/people" className="text-sm font-extrabold text-sea">
+        <Link href="/money/people" className="tap text-sm font-extrabold text-sea">
           See all ›
         </Link>
       </div>
-      <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+      <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
         {open.slice(0, 8).map((p) => (
           <li key={p.id} className="border-b border-line-soft last:border-0">
             <Link
@@ -324,7 +324,7 @@ function PeoplePanel({ people, today }: { people: Person[]; today: string }) {
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-bold">{p.name}</span>
                 <span
-                  className={`text-[13px] ${isOverdue(p, today) ? "font-bold text-coral-text" : "text-muted"}`}
+                  className={`text-footnote ${isOverdue(p, today) ? "font-bold text-coral-text" : "text-muted"}`}
                 >
                   {p.balance > 0 ? "Owes you" : "You owe"}
                   {dueDate(p) &&
@@ -332,7 +332,7 @@ function PeoplePanel({ people, today }: { people: Person[]; today: string }) {
                 </span>
               </span>
               <span
-                className={`font-display text-[17px] font-semibold ${p.balance < 0 ? "text-coral-text" : ""}`}
+                className={`font-display text-lg font-semibold ${p.balance < 0 ? "text-coral-text" : ""}`}
               >
                 {formatPeso(Math.abs(p.balance))}
               </span>
@@ -340,19 +340,19 @@ function PeoplePanel({ people, today }: { people: Person[]; today: string }) {
           </li>
         ))}
         {!open.length && (
-          <li className="py-3 text-[15px] text-muted">Nobody owes anybody. All square!</li>
+          <li className="py-3 text-sm text-muted">Nobody owes anybody. All square!</li>
         )}
       </ul>
       <div className="grid grid-cols-2 gap-2">
         <Link
           href="/money/people/new"
-          className="flex h-11 items-center justify-center rounded-[16px] bg-sun font-extrabold text-ink"
+          className="flex h-11 items-center justify-center rounded-xl bg-sun font-extrabold text-ink"
         >
           + Lend / borrow
         </Link>
         <Link
           href="/add?split=1"
-          className="flex h-11 items-center justify-center rounded-[16px] border-2 border-sea font-extrabold text-sea-dark"
+          className="flex h-11 items-center justify-center rounded-xl border-2 border-sea-mark font-extrabold text-sea-dark"
         >
           + Split a bill
         </Link>

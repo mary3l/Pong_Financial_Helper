@@ -84,7 +84,7 @@ export function ForecastChart({
           <path
             d={step(compare)}
             fill="none"
-            className="stroke-coral"
+            className="stroke-coral-mark"
             strokeWidth={2.5}
             strokeDasharray="7 5"
             vectorEffect="non-scaling-stroke"
@@ -93,7 +93,7 @@ export function ForecastChart({
         <path
           d={line}
           fill="none"
-          className="stroke-sea"
+          className="stroke-sea-mark"
           strokeWidth={2.5}
           vectorEffect="non-scaling-stroke"
         />
@@ -101,7 +101,7 @@ export function ForecastChart({
       {lowIndex !== undefined && (
         <span
           aria-hidden="true"
-          className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card ${low!.balance < 0 ? "bg-coral" : "bg-ink"}`}
+          className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card ${low!.balance < 0 ? "bg-coral-mark" : "bg-ink"}`}
           style={{ left: `${(x(lowIndex) / W) * 100}%`, top: y(low!.balance) }}
         />
       )}

@@ -23,7 +23,7 @@ export function AddSplitsButton({ splitIds, label }: { splitIds: string[]; label
             setError(result.error ?? null);
           })
         }
-        className="h-12 rounded-[16px] bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
+        className="h-12 rounded-xl bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Adding…" : label}
       </button>
@@ -58,7 +58,7 @@ export function AddPurchasesButton({
             setError(result.error ?? null);
           })
         }
-        className="h-12 rounded-[16px] bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
+        className="h-12 rounded-xl bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Adding…" : label}
       </button>

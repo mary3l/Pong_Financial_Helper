@@ -25,18 +25,14 @@ export function CategoryManager({ custom }: { custom: UserCategory[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        role="group"
-        aria-label="Type"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-card p-1"
-      >
+      <div role="group" aria-label="Type" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
         {(["expense", "income"] as const).map((k) => (
           <button
             key={k}
             type="button"
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
-            className={`h-10 rounded-xl text-sm ${kind === k ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+            className={`h-11 rounded-lg text-sm ${kind === k ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
           >
             {k === "expense" ? "Expense" : "Income"}
           </button>
@@ -53,9 +49,9 @@ export function CategoryManager({ custom }: { custom: UserCategory[] }) {
       )}
 
       <section aria-label="Your categories" className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-extrabold text-muted">YOURS</h2>
+        <h2 className="text-footnote font-extrabold text-muted">YOURS</h2>
         {mine.length > 0 && (
-          <ul className="flex flex-col rounded-[20px] bg-card px-4 py-1.5">
+          <ul className="flex flex-col rounded-2xl bg-card px-4 py-1.5">
             {mine.map((c) => (
               <li
                 key={c.id}
@@ -72,7 +68,7 @@ export function CategoryManager({ custom }: { custom: UserCategory[] }) {
                   aria-haspopup="dialog"
                   aria-label={`Change ${c.label}`}
                   onClick={() => setEditing(c)}
-                  className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+                  className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
                 >
                   Edit
                 </button>
@@ -84,19 +80,19 @@ export function CategoryManager({ custom }: { custom: UserCategory[] }) {
           type="button"
           aria-haspopup="dialog"
           onClick={() => setEditing(null)}
-          className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+          className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
         >
           + Add category
         </button>
       </section>
 
       <section aria-label="Built-in categories" className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-extrabold text-muted">BUILT-IN</h2>
+        <h2 className="text-footnote font-extrabold text-muted">BUILT-IN</h2>
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {builtIn.map((c) => (
             <li
               key={c.key}
-              className="flex flex-col items-center gap-1 rounded-2xl bg-card px-1 py-2 text-xs font-extrabold"
+              className="flex flex-col items-center gap-1 rounded-xl bg-card px-1 py-2 text-xs font-extrabold"
             >
               <Swatch icon={c.icon} tint={c.tint} />
               <span className="max-w-full truncate">{c.label}</span>
@@ -110,7 +106,7 @@ export function CategoryManager({ custom }: { custom: UserCategory[] }) {
 
 function Swatch({ icon, tint }: { icon: string; tint: string }) {
   return (
-    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tint}`}>
+    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tint}`}>
       <PathIcon d={icon} size={19} />
     </span>
   );
@@ -127,7 +123,7 @@ function HideButton({ category }: { category: UserCategory }) {
           await setCategoryHidden(category.id, !category.hidden);
         })
       }
-      className="h-10 rounded-full px-3 text-sm font-extrabold text-muted hover:bg-mint disabled:opacity-60"
+      className="h-11 rounded-full px-3 text-sm font-extrabold text-muted hover:bg-mint disabled:opacity-60"
     >
       {category.hidden ? "Show" : "Hide"}
     </button>
@@ -195,7 +191,7 @@ function CategoryForm({
               aria-pressed={icon === i.icon}
               aria-label={i.name}
               onClick={() => setIcon(i.icon)}
-              className={`flex h-11 items-center justify-center rounded-xl border-2 ${icon === i.icon ? "border-sea bg-sea-tint" : "border-transparent bg-mint"}`}
+              className={`flex h-11 items-center justify-center rounded-lg border-2 ${icon === i.icon ? "border-sea-mark bg-sea-tint" : "border-transparent bg-mint"}`}
             >
               <PathIcon d={i.icon} size={19} />
             </button>
@@ -214,7 +210,7 @@ function CategoryForm({
               aria-pressed={tint === t}
               aria-label={t.replace(/^bg-|-tint$/g, "").replace("-", " ")}
               onClick={() => setTint(t)}
-              className={`h-10 w-10 rounded-xl border-2 ${t} ${tint === t ? "border-sea" : "border-line"}`}
+              className={`h-11 w-11 rounded-lg border-2 ${t} ${tint === t ? "border-sea-mark" : "border-line"}`}
             />
           ))}
         </div>
@@ -225,7 +221,7 @@ function CategoryForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-[16px] bg-sun font-extrabold text-ink disabled:opacity-60"
+        className="min-h-14 rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Saving…" : category ? "Save" : "Add category"}
       </button>

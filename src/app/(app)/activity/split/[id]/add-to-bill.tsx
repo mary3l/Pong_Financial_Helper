@@ -20,7 +20,7 @@ export function AddToBill({
   return (
     <>
       <span className="flex min-w-[12rem] flex-1 flex-col gap-0.5">
-        <span className="text-[13px] font-bold text-muted">Not on your {wallet} bill yet</span>
+        <span className="text-footnote font-bold text-muted">Not on your {wallet} bill yet</span>
         <span className="text-sm leading-snug">
           Add the whole {formatPeso(total)} to the next bill, so it&apos;s in Pay bill and your
           forecast.
@@ -38,7 +38,7 @@ export function AddToBill({
             setError(result.error ?? null);
           })
         }
-        className="h-11 w-full rounded-[14px] bg-sun px-4 text-sm font-extrabold text-ink disabled:opacity-60 sm:w-auto"
+        className="h-11 w-full rounded-xl bg-sun px-4 text-sm font-extrabold text-ink disabled:opacity-60 sm:w-auto"
       >
         {pending ? "Adding…" : `Add to ${wallet} bill`}
       </button>

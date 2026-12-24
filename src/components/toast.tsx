@@ -63,7 +63,7 @@ export function Toaster() {
         <span
           key={toast.id}
           className={`flex flex-col bg-ink px-4 py-2.5 text-sm font-extrabold text-mint shadow-lg ${
-            toast.detail ? "rounded-[18px]" : "rounded-full"
+            toast.detail ? "rounded-2xl" : "rounded-full"
           }`}
         >
           {toast.text}

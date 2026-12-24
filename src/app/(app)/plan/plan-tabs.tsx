@@ -28,9 +28,9 @@ export function PlanTabs({
           key={t.key}
           href={t.href}
           aria-current={current === t.key ? "page" : undefined}
-          className={`shrink-0 border-b-[3px] py-2 whitespace-nowrap ${
+          className={`shrink-0 border-b-[3px] py-2.5 whitespace-nowrap ${
             current === t.key
-              ? "border-sea font-extrabold"
+              ? "border-sea-mark font-extrabold"
               : "border-transparent font-bold text-muted hover:text-ink"
           }`}
         >
@@ -52,7 +52,7 @@ export function SegmentLinks({
   return (
     <nav
       aria-label={label}
-      className="grid gap-1 rounded-2xl bg-card p-1"
+      className="grid gap-1 rounded-xl bg-card p-1"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((o) => (
@@ -62,7 +62,7 @@ export function SegmentLinks({
           replace
           scroll={false}
           aria-current={o.current ? "page" : undefined}
-          className={`flex h-10 items-center justify-center rounded-xl text-sm ${
+          className={`flex h-11 items-center justify-center rounded-lg text-sm ${
             o.current ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"
           }`}
         >

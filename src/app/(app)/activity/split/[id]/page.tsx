@@ -101,18 +101,16 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
 
   return (
     <>
-      <Link href={back} className="flex h-10 w-fit items-center gap-1 font-extrabold text-sea-dark">
+      <Link href={back} className="flex h-11 w-fit items-center gap-1 font-extrabold text-sea-dark">
         <ChevronIcon direction="left" size={18} /> {fromPeople ? "Utang & pautang" : "Activity"}
       </Link>
 
-      <section className="flex flex-col items-center gap-1 rounded-[28px] bg-card px-6 py-6 text-center">
-        <span
-          className={`mb-1 flex h-12 w-12 items-center justify-center rounded-2xl ${info.tint}`}
-        >
+      <section className="flex flex-col items-center gap-1 rounded-3xl bg-card px-6 py-6 text-center">
+        <span className={`mb-1 flex h-12 w-12 items-center justify-center rounded-xl ${info.tint}`}>
           <PathIcon d={info.icon} size={24} />
         </span>
         <h1 className="font-display text-2xl font-semibold">{split.title}</h1>
-        <span className="font-display text-[44px] leading-[1.1] font-semibold">
+        <span className="font-display text-5xl leading-[1.1] font-semibold">
           {formatPeso(split.total)}
         </span>
         <span className="text-sm font-bold text-muted">
@@ -121,9 +119,9 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
         </span>
       </section>
 
-      <div className="flex min-h-14 items-center gap-2 rounded-[18px] bg-card py-1 pr-3 pl-1">
+      <div className="flex min-h-14 items-center gap-2 rounded-2xl bg-card py-1 pr-3 pl-1">
         <Pong mood={stillOwed === 0 ? "proud" : "happy"} size={52} decorative />
-        <p className="text-sm leading-snug lg:text-[15px]">
+        <p className="text-sm leading-snug lg:text-sm">
           Your share is {formatPeso(split.mine?.amount ?? 0)}.{" "}
           {stillOwed === 0
             ? `Everyone has paid back the other ${formatPeso(pautang)}.`
@@ -133,8 +131,8 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
         </p>
       </div>
 
-      <section aria-labelledby="breakdown-label" className="rounded-[20px] bg-card px-4 py-3">
-        <h2 id="breakdown-label" className="pb-1 text-[13px] font-extrabold text-muted">
+      <section aria-labelledby="breakdown-label" className="rounded-2xl bg-card px-4 py-3">
+        <h2 id="breakdown-label" className="pb-1 text-footnote font-extrabold text-muted">
           BREAKDOWN · {rows.length} {rows.length === 1 ? "SHARE" : "SHARES"}
         </h2>
         <ul className="flex flex-col">
@@ -142,13 +140,13 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
             <li key={r.id}>
               <Link
                 href={`/activity/${r.id}`}
-                className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-mint"
+                className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-mint"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[15px] font-bold">{r.name}</span>
-                  <span className="truncate text-[13px] text-muted">{r.what}</span>
+                  <span className="truncate text-sm font-bold">{r.name}</span>
+                  <span className="truncate text-footnote text-muted">{r.what}</span>
                 </span>
-                <span className="shrink-0 font-display text-[17px] font-semibold">
+                <span className="shrink-0 font-display text-lg font-semibold">
                   {formatPeso(r.amount)}
                 </span>
                 <ChevronIcon size={18} className="shrink-0 text-muted" />
@@ -159,7 +157,7 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
         </ul>
         <div className="mt-1 flex items-center justify-between border-t border-line-soft pt-2.5 pr-[26px]">
           <span className="font-extrabold">Total paid with {wallet}</span>
-          <span className="font-display text-[17px] font-semibold">{formatPeso(split.total)}</span>
+          <span className="font-display text-lg font-semibold">{formatPeso(split.total)}</span>
         </div>
       </section>
 
@@ -185,11 +183,11 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
       )}
 
       {credit && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card px-4 py-3.5">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5">
           {plan ? (
             <>
               <span className="flex min-w-0 flex-col">
-                <span className="text-[13px] font-bold text-muted">
+                <span className="text-footnote font-bold text-muted">
                   On your {wallet} bill
                   {nextPayment
                     ? ` · ${formatShortDay(nextPayment.dueOn, today)} · ${dueText(nextPayment.dueOn, today)}`
@@ -204,7 +202,7 @@ async function SplitDetail({ params, searchParams }: PageProps<"/activity/split/
               </span>
               <Link
                 href={`/money/${split.accountId}`}
-                className="flex h-11 items-center rounded-[14px] bg-mint px-4 text-sm font-extrabold text-sea-dark"
+                className="flex h-11 items-center rounded-xl bg-mint px-4 text-sm font-extrabold text-sea-dark"
               >
                 See {wallet}
               </Link>

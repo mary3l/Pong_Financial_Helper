@@ -15,6 +15,7 @@ import {
 } from "@/app/people-actions";
 import { AmountInput } from "@/components/amount-input";
 import { FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import type { Account } from "@/lib/data";
@@ -35,7 +36,7 @@ export function SettleButton({ personId, label }: { personId: string; label: str
             setError(result.error ?? null);
           })
         }
-        className="h-10 rounded-full bg-sea px-3.5 text-[13px] font-extrabold text-white disabled:opacity-60"
+        className="h-11 rounded-full bg-sea px-3.5 text-footnote font-extrabold text-white disabled:opacity-60"
       >
         {pending ? "Saving…" : label}
       </button>
@@ -71,7 +72,7 @@ export function PaymentForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-12 rounded-[16px] bg-sun font-extrabold text-ink"
+        className="h-12 rounded-xl bg-sun font-extrabold text-ink"
       >
         {theyPay ? "Record payment" : "Pay back"}
       </button>
@@ -93,7 +94,7 @@ export function PaymentForm({
           else setOpen(false);
         });
       }}
-      className="col-span-2 flex flex-col gap-3 rounded-[20px] bg-card p-4"
+      className="col-span-2 flex flex-col gap-3 rounded-2xl bg-card p-4"
     >
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1">
@@ -155,7 +156,7 @@ export function PaymentForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="h-11 rounded-xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
         >
           {pending
             ? "Saving…"
@@ -164,7 +165,7 @@ export function PaymentForm({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-mint"
+          className="h-11 rounded-xl px-4 font-extrabold text-ink hover:bg-mint"
         >
           Cancel
         </button>
@@ -175,36 +176,31 @@ export function PaymentForm({
 
 /** Forgive remaining balance: turns what's left into an expense (Gifts). */
 export function ForgiveButton({ personId, balance }: { personId: string; balance: number }) {
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
     <div className="flex flex-col items-center gap-1">
-      <button
-        type="button"
-        disabled={pending}
-        onBlur={() => setConfirm(false)}
-        onClick={() => {
-          if (!confirm) {
-            setConfirm(true);
-            return;
-          }
+      <ConfirmButton
+        title={
+          balance > 0 ? `Forgive ${formatPeso(balance)}?` : `They forgave ${formatPeso(-balance)}?`
+        }
+        message={
+          balance > 0
+            ? "What's left becomes an expense (Gifts), and they owe you nothing."
+            : "What's left becomes income (Gift), and you owe them nothing."
+        }
+        confirmLabel={balance > 0 ? `Forgive ${formatPeso(balance)}` : "Mark as forgiven"}
+        onConfirm={() =>
           startTransition(async () => {
             const result = await forgive(personId);
             setError(result.error ?? null);
-            setConfirm(false);
-          });
-        }}
-        className={`h-11 rounded-[14px] px-4 font-extrabold ${confirm ? "bg-coral text-white" : "text-ink underline"}`}
+          })
+        }
+        disabled={pending}
+        className="h-11 rounded-xl px-4 font-extrabold text-ink underline"
       >
-        {pending
-          ? "Saving…"
-          : confirm
-            ? `Tap again to forgive ${formatPeso(Math.abs(balance))}`
-            : balance > 0
-              ? "Forgive remaining balance"
-              : "They forgave it"}
-      </button>
+        {pending ? "Saving…" : balance > 0 ? "Forgive remaining balance" : "They forgave it"}
+      </ConfirmButton>
       <span className="text-xs text-muted">
         {balance > 0
           ? "Turns what's left into an expense (Gifts)"
@@ -246,7 +242,7 @@ export function EditPerson({
           setError(null);
           setOpen(true);
         }}
-        className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-card"
+        className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-card"
       >
         Edit
       </button>
@@ -290,21 +286,14 @@ export function EditPerson({
               <button
                 type="submit"
                 disabled={pending}
-                className="h-12 flex-[2] rounded-[16px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Updating…" : "Update details"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-12 flex-1 rounded-[16px] bg-card px-4 font-extrabold text-ink"
-              >
-                Cancel
               </button>
             </div>
           </form>
           {loans.length > 0 && (
-            <div className="mt-4 flex flex-col gap-2 rounded-[18px] bg-card p-3.5">
+            <div className="mt-4 flex flex-col gap-2 rounded-2xl bg-card p-3.5">
               <p className="text-sm leading-snug">
                 <strong>Loan amount, payments or interest?</strong> Those are on the loan, and what{" "}
                 {name} owes you follows them.
@@ -313,7 +302,7 @@ export function EditPerson({
                 <Link
                   key={l.href}
                   href={l.href}
-                  className="flex h-11 items-center justify-center rounded-[14px] border-2 border-sea font-extrabold text-sea-dark"
+                  className="flex h-11 items-center justify-center rounded-xl border-2 border-sea-mark font-extrabold text-sea-dark"
                 >
                   Edit {l.label}
                 </Link>
@@ -349,11 +338,12 @@ export function DeletePerson({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [running, setRunning] = useState<"remove" | "forever" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function run(how: "remove" | "forever") {
+    setRunning(how);
     startTransition(async () => {
       const result = await deletePerson(personId, how);
       if (result.error) setError(result.error);
@@ -364,14 +354,16 @@ export function DeletePerson({
   if (!records) {
     return (
       <div className="flex flex-col items-center gap-1">
-        <button
-          type="button"
+        <ConfirmButton
+          title={`Delete ${name}?`}
+          message="Nothing's logged with them yet, so nothing else changes."
+          confirmLabel={`Delete ${name}`}
+          onConfirm={() => run("remove")}
           disabled={pending}
-          onClick={() => run("remove")}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
+          className="h-11 rounded-xl px-4 font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
         >
           {pending ? "Deleting…" : `Delete ${name}`}
-        </button>
+        </ConfirmButton>
         <span className="text-xs text-muted">
           Nothing&apos;s logged with them yet, so nothing else changes.
         </span>
@@ -389,17 +381,16 @@ export function DeletePerson({
         type="button"
         onClick={() => {
           setError(null);
-          setConfirm(false);
           setOpen(true);
         }}
-        className="mx-auto h-11 rounded-[14px] px-4 font-extrabold text-coral-text hover:bg-coral-tint"
+        className="mx-auto h-11 rounded-xl px-4 font-extrabold text-coral-text hover:bg-coral-tint"
       >
         Delete {name}
       </button>
       {open && (
         <FormDialog title={`Delete ${name}?`} onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-3">
-            <p className="text-[15px] leading-snug">
+            <p className="text-sm leading-snug">
               {name} has {records === 1 ? "1 record" : `${records} records`} in your history.
               {balance !== 0 && (
                 <strong>
@@ -411,7 +402,7 @@ export function DeletePerson({
               )}
             </p>
 
-            <section className="flex flex-col gap-2 rounded-[20px] bg-card p-4">
+            <section className="flex flex-col gap-2 rounded-2xl bg-card p-4">
               <h3 className="font-extrabold">Archive {name}</h3>
               <p className="text-sm leading-snug text-muted">
                 Hides them from Utang &amp; pautang and from Add. Every record stays in Activity, so
@@ -424,13 +415,13 @@ export function DeletePerson({
                 type="button"
                 disabled={pending}
                 onClick={() => run("remove")}
-                className="h-11 w-fit rounded-[14px] bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
+                className="h-11 w-fit rounded-xl bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
               >
-                {pending && !confirm ? "Archiving…" : `Archive ${name}`}
+                {pending && running === "remove" ? "Archiving…" : `Archive ${name}`}
               </button>
             </section>
 
-            <section className="flex flex-col gap-2 rounded-[20px] bg-coral-tint p-4">
+            <section className="flex flex-col gap-2 rounded-2xl bg-coral-tint p-4">
               <h3 className="font-extrabold">Delete for good</h3>
               {inYourName.length ? (
                 <p className="text-sm leading-snug">
@@ -445,27 +436,16 @@ export function DeletePerson({
                     shares come off each split bill, which keeps your own share. Wallet balances go
                     back to what they&apos;d be without them. This can&apos;t be undone.
                   </p>
-                  <button
-                    type="button"
+                  <ConfirmButton
+                    title={`Delete ${name} for good?`}
+                    message="Every record with them goes too, and wallet balances change to match. This can't be undone."
+                    confirmLabel="Delete for good"
+                    onConfirm={() => run("forever")}
                     disabled={pending}
-                    onBlur={() => setConfirm(false)}
-                    onClick={() => {
-                      if (!confirm) {
-                        setConfirm(true);
-                        return;
-                      }
-                      run("forever");
-                    }}
-                    className={`h-11 w-fit rounded-[14px] px-4 font-extrabold disabled:opacity-60 ${
-                      confirm ? "bg-coral text-white" : "bg-card text-coral-text"
-                    }`}
+                    className="h-11 w-fit rounded-xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
                   >
-                    {pending && confirm
-                      ? "Deleting…"
-                      : confirm
-                        ? "Tap again to delete for good"
-                        : "Delete for good"}
-                  </button>
+                    {pending && running === "forever" ? "Deleting…" : "Delete for good"}
+                  </ConfirmButton>
                 </>
               )}
             </section>
@@ -495,7 +475,7 @@ export function RestorePerson({ personId }: { personId: string }) {
             setError(result.error ?? null);
           })
         }
-        className="h-10 rounded-full bg-card px-3.5 text-sm font-extrabold text-ink disabled:opacity-60"
+        className="h-11 rounded-full bg-card px-3.5 text-sm font-extrabold text-ink disabled:opacity-60"
       >
         {pending ? "Restoring…" : "Restore"}
       </button>
@@ -507,7 +487,7 @@ export function RestorePerson({ personId }: { personId: string }) {
 }
 
 /**
- * Deletes one record in their history. Tap twice. A split share comes off
+ * Deletes one record in their history. Asks first. A split share comes off
  * its bill instead, so the bill's total goes down with it.
  */
 export function DeleteEntry({
@@ -521,33 +501,30 @@ export function DeleteEntry({
   what: string;
   split: boolean;
 }) {
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
     <span className="flex shrink-0 flex-col items-end">
-      <button
-        type="button"
-        disabled={pending}
-        onBlur={() => setConfirm(false)}
-        onClick={() => {
-          if (!confirm) {
-            setConfirm(true);
-            return;
-          }
+      <ConfirmButton
+        title={split ? "Take this off the bill?" : `Delete ${what}?`}
+        message={
+          split
+            ? "Their share comes off the split bill, so the bill's total goes down. This can't be undone."
+            : "What's owed and your wallet balances change to match. This can't be undone."
+        }
+        confirmLabel={split ? "Take off bill" : "Delete record"}
+        onConfirm={() =>
           startTransition(async () => {
             const result = await deletePersonEntry(personId, txnId);
             setError(result.error ?? null);
-            setConfirm(false);
-          });
-        }}
-        aria-label={confirm ? undefined : `Delete ${what}`}
-        className={`h-9 rounded-full px-3 text-[13px] font-extrabold disabled:opacity-60 ${
-          confirm ? "bg-coral text-white" : "text-coral-text hover:bg-coral-tint"
-        }`}
+          })
+        }
+        disabled={pending}
+        aria-label={`Delete ${what}`}
+        className="h-11 rounded-full px-3 text-footnote font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
       >
-        {pending ? "Deleting…" : confirm ? (split ? "Take off bill?" : "Delete?") : "Delete"}
-      </button>
+        {pending ? "Deleting…" : "Delete"}
+      </ConfirmButton>
       <span role="alert" className="text-xs font-bold text-coral-text empty:hidden">
         {error}
       </span>
@@ -587,7 +564,7 @@ export function PaidForMeButton({
           setError(null);
           setOpen(true);
         }}
-        className="h-9 rounded-full px-3 text-[13px] font-extrabold text-sea-dark hover:bg-mint"
+        className="h-11 rounded-full px-3 text-footnote font-extrabold text-sea-dark hover:bg-mint"
       >
         Not in a wallet?
       </button>
@@ -604,7 +581,7 @@ export function PaidForMeButton({
             }}
             className="flex flex-col gap-4"
           >
-            <p className="text-[15px] leading-relaxed">
+            <p className="text-sm leading-relaxed">
               {note ? <strong>{note}</strong> : "This"} is saved as {formatPeso(amount)} you
               borrowed into <strong>{wallet}</strong>. If {name} paid for something of yours instead
               and the money never reached you, I&apos;ll take it back out of {wallet} and count it
@@ -633,7 +610,7 @@ export function PaidForMeButton({
             <button
               type="submit"
               disabled={pending}
-              className="h-12 rounded-[14px] bg-sun font-extrabold text-ink disabled:opacity-60"
+              className="min-h-14 rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
             >
               {pending ? "Saving…" : `Take ${formatPeso(amount)} out of ${wallet}`}
             </button>

@@ -17,7 +17,7 @@ export default function PayrollPage({ searchParams }: PageProps<"/payroll">) {
     <div className="flex flex-col gap-4 lg:max-w-4xl">
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-semibold">Pay</h1>
-        <p className="text-[15px] text-muted">Gross pay − what your office takes = each payday</p>
+        <p className="text-sm text-muted">Gross pay − what your office takes = each payday</p>
       </div>
       <Suspense
         fallback={

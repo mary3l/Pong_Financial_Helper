@@ -11,6 +11,7 @@ import {
 } from "@/app/wishlist-actions";
 import { AmountInput } from "@/components/amount-input";
 import { FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { ForecastChart } from "@/components/forecast-chart";
 import { Pong, type PongMood } from "@/components/pong";
 import { showToast } from "@/components/toast";
@@ -72,9 +73,9 @@ export function WishlistManager({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2 rounded-[20px] bg-card p-4">
+      <div className="flex items-center gap-2 rounded-2xl bg-card p-4">
         <Pong mood="ask" size={56} decorative />
-        <p className="text-[15px] leading-snug">
+        <p className="text-sm leading-snug">
           Add what you&apos;re saving for and I&apos;ll pick <strong>when</strong> and{" "}
           <strong>how</strong> so it doesn&apos;t hurt. Each plan is checked on its own: I
           don&apos;t assume you&apos;ll do the others.
@@ -92,14 +93,14 @@ export function WishlistManager({
         <button
           type="button"
           onClick={() => setEditing("new")}
-          className="h-12 self-start rounded-[18px] bg-sun px-5 font-extrabold text-ink"
+          className="h-12 self-start rounded-2xl bg-sun px-5 font-extrabold text-ink"
         >
           + Add a plan
         </button>
       )}
 
       {ideas.length === 0 && editing !== "new" && (
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           Nothing on your wishlist yet. Try a trip, a new phone, or a gift.
         </p>
       )}
@@ -130,7 +131,7 @@ export function WishlistManager({
       </ul>
 
       {!payKnown && ideas.length > 0 && (
-        <p className="text-[13px] text-muted">
+        <p className="text-footnote text-muted">
           Paydays add nothing yet because your net pay isn&apos;t saved, so I err on the careful
           side.
         </p>
@@ -138,8 +139,8 @@ export function WishlistManager({
 
       {real.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-[13px] font-extrabold text-muted">MADE REAL</h2>
-          <ul className="flex flex-col divide-y divide-line rounded-[20px] bg-card px-4">
+          <h2 className="text-footnote font-extrabold text-muted">MADE REAL</h2>
+          <ul className="flex flex-col divide-y divide-line rounded-2xl bg-card px-4">
             {real.map(({ wish, upcoming }) => (
               <li key={wish.id} className="flex flex-col gap-1 py-3">
                 <span className="min-w-0 truncate font-bold">
@@ -155,7 +156,7 @@ export function WishlistManager({
                   />
                 )}
                 {upcoming && upcoming.saved == null && (
-                  <span className="text-[13px] text-muted">
+                  <span className="text-footnote text-muted">
                     {upcoming.count === 1
                       ? `1 payment · ${formatShortDay(upcoming.first, today)}`
                       : `${upcoming.count} payments · ${formatShortDay(upcoming.first, today)} → ${formatShortDay(upcoming.last, today)}`}
@@ -169,14 +170,7 @@ export function WishlistManager({
                     In Scheduled
                   </Link>
                   <ChangePlanButton id={wish.id} />
-                  <RemoveButton
-                    id={wish.id}
-                    confirmText={
-                      upcoming
-                        ? `Tap again: removes it and ${upcoming.count === 1 ? "its payment" : `its ${upcoming.count} payments`}`
-                        : undefined
-                    }
-                  />
+                  <RemoveButton id={wish.id} name={wish.name} payments={upcoming?.count ?? 0} />
                 </span>
               </li>
             ))}
@@ -236,11 +230,11 @@ function WishCard({
   }
 
   return (
-    <article className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+    <article className="flex flex-col gap-3 rounded-2xl bg-card p-4">
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="truncate text-lg font-extrabold">{wish.name}</h2>
-          <p className="text-[13px] text-muted">
+          <p className="text-footnote text-muted">
             {formatPeso(wish.amount)} · {category} · {windowText(wish, today)}
           </p>
         </div>
@@ -258,19 +252,19 @@ function WishCard({
       {best ? (
         <div className="flex items-start gap-2">
           <Pong mood={MOODS[best.verdict.tone]} size={52} decorative />
-          <div className="flex min-w-0 flex-col gap-0.5 text-[15px]">
+          <div className="flex min-w-0 flex-col gap-0.5 text-sm">
             <p>
               <strong>Best:</strong> {best.label}
             </p>
             <PickDetails pick={best} today={today} />
             {best.strategy.kind === "save" &&
               (savings.length ? (
-                <label className="flex items-center gap-2 text-[13px] font-bold">
+                <label className="flex items-center gap-2 text-footnote font-bold">
                   Into
                   <select
                     value={into}
                     onChange={(e) => setInto(e.target.value)}
-                    className={`${FIELD_CLASS} h-9 min-w-0 flex-1 px-2 text-[13px]`}
+                    className={`${FIELD_CLASS} h-11 min-w-0 flex-1 px-2 text-base`}
                   >
                     {savings.map((w) => (
                       <option key={w.id} value={w.id}>
@@ -280,7 +274,7 @@ function WishCard({
                   </select>
                 </label>
               ) : (
-                <p className="text-[13px] text-muted">
+                <p className="text-footnote text-muted">
                   No savings wallet ·{" "}
                   <Link href="/money" className="font-extrabold text-sea-dark underline">
                     Add one
@@ -292,7 +286,7 @@ function WishCard({
               type="button"
               onClick={() => makeReal(best)}
               disabled={pending || (best.strategy.kind === "save" && !into)}
-              className="mt-1.5 h-11 self-start rounded-[14px] bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
+              className="mt-1.5 h-11 self-start rounded-xl bg-sun px-4 font-extrabold text-ink disabled:opacity-60"
             >
               {pending ? "Saving…" : "Make it real"}
             </button>
@@ -301,13 +295,13 @@ function WishCard({
       ) : (
         <div className="flex items-start gap-2">
           <Pong mood="worried" size={52} decorative />
-          <p className="text-[15px]">{result.why}</p>
+          <p className="text-sm">{result.why}</p>
         </div>
       )}
 
       {open && best && (
         <div className="flex flex-col gap-3 border-t border-line-soft pt-3">
-          <p className="text-[15px]">{result.why}</p>
+          <p className="text-sm">{result.why}</p>
           <ForecastChart
             days={best.verdict.before.days}
             compare={best.verdict.after.days}
@@ -317,7 +311,7 @@ function WishCard({
           />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-0.5 w-4 bg-sea" />
+              <span aria-hidden="true" className="h-0.5 w-4 bg-sea-mark" />
               Without it
             </span>
             <span className="flex items-center gap-1.5">
@@ -327,14 +321,14 @@ function WishCard({
           </div>
           {result.others.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-[13px] font-extrabold text-muted">OTHER WAYS</h3>
+              <h3 className="text-footnote font-extrabold text-muted">OTHER WAYS</h3>
               <ul className="flex flex-col divide-y divide-line">
                 {result.others.map((p, i) => (
                   <li
                     key={i}
                     className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
                   >
-                    <div className="flex min-w-0 flex-col gap-0.5 text-[15px]">
+                    <div className="flex min-w-0 flex-col gap-0.5 text-sm">
                       <p className="font-bold">{p.label}</p>
                       <PickDetails pick={p} today={today} tone />
                     </div>
@@ -342,7 +336,7 @@ function WishCard({
                       type="button"
                       onClick={() => makeReal(p)}
                       disabled={pending}
-                      className="h-10 shrink-0 rounded-[14px] border-2 border-line px-3 text-sm font-extrabold hover:bg-mint disabled:opacity-60"
+                      className="h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-extrabold hover:bg-mint disabled:opacity-60"
                     >
                       Use this instead
                     </button>
@@ -363,7 +357,7 @@ function WishCard({
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className="h-11 rounded-[14px] border-2 border-line px-4 font-extrabold hover:bg-mint"
+            className="h-11 rounded-xl border-2 border-line px-4 font-extrabold hover:bg-mint"
           >
             {open ? "Hide why" : "See why"}
           </button>
@@ -371,7 +365,7 @@ function WishCard({
         <button type="button" onClick={onEdit} className="h-11 px-2 font-extrabold text-sea-dark">
           Edit
         </button>
-        <RemoveButton id={wish.id} />
+        <RemoveButton id={wish.id} name={wish.name} />
       </div>
     </article>
   );
@@ -398,12 +392,12 @@ function PickDetails({
   return (
     <>
       {pick.setAside && (
-        <p className="text-[13px] text-sea-dark">
+        <p className="text-footnote text-sea-dark">
           Set aside {formatPeso(pick.setAside.perPayday)} each payday until then (
           {pick.setAside.paydays} {pick.setAside.paydays === 1 ? "payday" : "paydays"}).
         </p>
       )}
-      <p className="text-[13px] text-muted">{parts.join(" · ")}</p>
+      <p className="text-footnote text-muted">{parts.join(" · ")}</p>
     </>
   );
 }
@@ -424,7 +418,7 @@ function SavedProgress({
 }) {
   const share = total > 0 ? Math.min(1, Math.max(0, saved / total)) : 0;
   return (
-    <span className="flex flex-col gap-1 text-[13px] text-muted">
+    <span className="flex flex-col gap-1 text-footnote text-muted">
       <span>
         {formatPeso(saved)} of {formatPeso(total)} saved · {Math.round(share * 100)}%
       </span>
@@ -436,7 +430,7 @@ function SavedProgress({
         aria-valuenow={Math.round(share * 100)}
         className="h-1.5 overflow-hidden rounded-full bg-line-soft"
       >
-        <span className="block h-full bg-sea" style={{ width: `${share * 100}%` }} />
+        <span className="block h-full bg-sea-mark" style={{ width: `${share * 100}%` }} />
       </span>
       <span>
         Next: {formatPeso(next)} on {formatShortDay(on, today)}
@@ -465,25 +459,37 @@ function ChangePlanButton({ id }: { id: string }) {
   );
 }
 
-function RemoveButton({ id, confirmText }: { id: string; confirmText?: string }) {
-  const [confirm, setConfirm] = useState(false);
+function RemoveButton({
+  id,
+  name,
+  payments = 0,
+}: {
+  id: string;
+  name: string;
+  /** Its unpaid payments in Scheduled, which go with it. */
+  payments?: number;
+}) {
   const [pending, startTransition] = useTransition();
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (!confirm) return setConfirm(true);
+    <ConfirmButton
+      title={`Remove ${name}?`}
+      message={
+        payments
+          ? `${payments === 1 ? "Its unpaid payment comes" : `Its ${payments} unpaid payments come`} off Scheduled and your forecast too. Anything you already logged stays.`
+          : "It comes off your wishlist."
+      }
+      confirmLabel="Remove plan"
+      onConfirm={() =>
         startTransition(async () => {
           const r = await removeWish(id);
           if (r.error) showToast(r.error);
-        });
-      }}
-      onBlur={() => setConfirm(false)}
+        })
+      }
       disabled={pending}
-      className={`h-11 px-2 font-extrabold ${confirm ? "text-coral-text" : "text-muted"}`}
+      className="h-11 px-2 font-extrabold text-muted"
     >
-      {confirm ? (confirmText ?? "Tap again to remove") : "Remove"}
-    </button>
+      {pending ? "Removing…" : "Remove"}
+    </ConfirmButton>
   );
 }
 
@@ -535,7 +541,7 @@ function WishForm({
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+    <form onSubmit={save} className="flex flex-col gap-3 rounded-2xl bg-card p-4">
       <h2 className="text-lg font-extrabold">{wish ? `Edit ${wish.name}` : "A new plan"}</h2>
       <div className="flex flex-col gap-1">
         <label htmlFor="wish-name" className="text-sm font-bold">
@@ -625,11 +631,11 @@ function WishForm({
             onChange={(e) => setFeeText(e.target.value)}
             inputMode="decimal"
             placeholder="0"
-            className={`${FIELD_CLASS} h-10 w-20 px-3 text-right`}
+            className={`${FIELD_CLASS} h-11 w-20 px-3 text-right`}
           />
         </div>
       )}
-      <p className="text-[13px] text-muted">
+      <p className="text-footnote text-muted">
         Ready by: saved up each payday until then. None: I pick the date.
       </p>
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
@@ -639,14 +645,14 @@ function WishForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-12 flex-[2] rounded-[18px] bg-sun font-extrabold text-ink disabled:opacity-60"
+          className="h-12 flex-[2] rounded-2xl bg-sun font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : wish ? "Save changes" : "Add to my wishlist"}
         </button>
         <button
           type="button"
           onClick={onDone}
-          className="h-12 flex-1 rounded-[18px] border-2 border-line font-extrabold"
+          className="h-12 flex-1 rounded-2xl border-2 border-line font-extrabold"
         >
           Cancel
         </button>

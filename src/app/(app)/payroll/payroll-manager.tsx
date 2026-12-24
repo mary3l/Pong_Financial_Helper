@@ -20,6 +20,7 @@ import {
 } from "@/app/payroll-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { ChevronIcon } from "@/components/icons";
 import {
@@ -174,7 +175,7 @@ export function PayrollManager({
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-[20px] bg-sun-tint p-4 text-[15px] leading-relaxed">{children}</p>;
+  return <p className="rounded-2xl bg-sun-tint p-4 text-sm leading-relaxed">{children}</p>;
 }
 
 function Card({
@@ -187,7 +188,7 @@ function Card({
   aside?: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4 sm:p-5">
+    <section className="flex flex-col gap-3 rounded-2xl bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-xl font-semibold">{title}</h2>
         {aside}
@@ -207,12 +208,12 @@ function Toggle({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex min-h-11 items-center gap-2.5 text-[15px] font-bold">
+    <label className="flex min-h-11 items-center gap-2.5 text-sm font-bold">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-5 w-5 accent-sea"
+        className="h-5 w-5 accent-sea-mark"
       />
       {children}
     </label>
@@ -268,19 +269,19 @@ function SettingsCard({
             type="button"
             aria-haspopup="dialog"
             onClick={() => setEditing(true)}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             Edit
           </button>
         }
       >
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           {changes.length > 0 && (
             <strong className="text-ink">{formatCutoff(period, today)} cutoff: </strong>
           )}
           {rateText(settings)}
         </p>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           {payday ? (
             <>
               <strong className="text-ink">
@@ -292,7 +293,7 @@ function SettingsCard({
             "No payday yet: pick when you get paid."
           )}
         </p>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           {weekendText(records.settings)} · late is {formatPeso(hourlyRate(settings) / 60)} a minute
         </p>
         <EmploymentPicker employment={records.settings.employment ?? "self"} />
@@ -415,7 +416,7 @@ function PayByCutoff({
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-sm font-extrabold">Pay by cutoff</h3>
-      <ul className="flex flex-col rounded-2xl bg-mint px-3 py-1">
+      <ul className="flex flex-col rounded-xl bg-mint px-3 py-1">
         {rows.map((r) => (
           <li
             key={r.key}
@@ -426,18 +427,20 @@ function PayByCutoff({
                 {r.when}
                 {r.on && <span className="ml-1.5 text-xs text-sea">Shown below</span>}
               </span>
-              <span className="text-[13px] text-muted">{rateText(r.rate)}</span>
+              <span className="text-footnote text-muted">{rateText(r.rate)}</span>
             </span>
             {r.from && (
-              <button
-                type="button"
+              <ConfirmButton
+                title={`Remove the pay change from ${formatShortDay(r.from, today)}?`}
+                message="Those cutoffs go back to the pay before it."
+                confirmLabel="Remove pay change"
+                onConfirm={() => remove(r.from!)}
                 disabled={pending}
-                onClick={() => remove(r.from!)}
                 aria-label={`Remove the pay change from ${formatShortDay(r.from, today)}`}
-                className="h-9 rounded-full px-3 text-[13px] font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
+                className="h-11 rounded-full px-3 text-footnote font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
               >
                 Remove
-              </button>
+              </ConfirmButton>
             )}
           </li>
         ))}
@@ -465,7 +468,7 @@ function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={`grid gap-1 rounded-xl bg-mint p-1`}
+      className={`grid gap-1 rounded-lg bg-mint p-1`}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((o) => (
@@ -474,7 +477,7 @@ function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`h-9 rounded-lg px-2 text-sm ${value === o.value ? "bg-card font-extrabold" : "font-bold text-muted"}`}
+          className={`h-11 rounded-lg px-2 text-sm ${value === o.value ? "bg-card font-extrabold" : "font-bold text-muted"}`}
         >
           {o.label}
         </button>
@@ -962,19 +965,10 @@ function SettingsForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : isNew ? "Calculate my pay" : "Update pay settings"}
         </button>
-        {!isNew && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-          >
-            Cancel
-          </button>
-        )}
       </div>
     </form>
   );
@@ -1004,7 +998,7 @@ function NextPaydays({
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className="text-sm font-extrabold">Your next paydays</h3>
-      <ul className="flex flex-col rounded-2xl bg-mint px-3 py-1 text-sm">
+      <ul className="flex flex-col rounded-xl bg-mint px-3 py-1 text-sm">
         {dates.map((date) => {
           const cutoffs = cutoffsPaidOn(date, schedule, rule);
           const pays = cutoffs.map((c) => payForCutoff(preview, c, today));
@@ -1136,7 +1130,7 @@ function CutoffCard({
     setOpen({ date, days, overtime });
   }
 
-  /** ✕ or Cancel: the day goes back to how it was when you tapped it. */
+  /** Cancel: the day goes back to how it was when you tapped it. */
   function cancelDay() {
     if (open) {
       setDays(open.days);
@@ -1181,11 +1175,11 @@ function CutoffCard({
             replace
             scroll={false}
             aria-label={daily ? "Previous week" : "Previous cutoff"}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-mint"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-mint"
           >
             <ChevronIcon direction="left" size={20} />
           </Link>
-          <span className="min-w-28 text-center text-[15px] font-extrabold">
+          <span className="min-w-28 text-center text-sm font-extrabold">
             {formatCutoff(period, today)}
           </span>
           <Link
@@ -1193,7 +1187,7 @@ function CutoffCard({
             replace
             scroll={false}
             aria-label={daily ? "Next week" : "Next cutoff"}
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-mint"
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-mint"
           >
             <ChevronIcon direction="right" size={20} />
           </Link>
@@ -1223,7 +1217,7 @@ function CutoffCard({
             type="button"
             aria-haspopup="dialog"
             onClick={() => setChanging(true)}
-            className="h-9 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             Change this cutoff&apos;s dates
           </button>
@@ -1276,23 +1270,16 @@ function CutoffCard({
                 type="button"
                 onClick={() => save(() => setOpen(null))}
                 disabled={pending}
-                className="h-12 flex-1 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60 sm:flex-none"
+                className="min-h-14 flex-1 rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
               >
                 {pending ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={cancelDay}
-                className="h-12 rounded-[14px] px-5 font-extrabold text-ink hover:bg-card"
-              >
-                Cancel
               </button>
             </div>
           </div>
         </FormDialog>
       )}
 
-      <dl className="flex flex-col gap-1.5 rounded-2xl bg-mint p-4 text-[15px]">
+      <dl className="flex flex-col gap-1.5 rounded-xl bg-mint p-4 text-sm">
         {pay.share !== null ? (
           <>
             <Line
@@ -1366,7 +1353,7 @@ function CutoffCard({
         type="button"
         onClick={() => save()}
         disabled={pending}
-        className="h-12 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60 sm:self-start"
+        className="h-12 rounded-xl bg-sun px-5 font-extrabold text-ink disabled:opacity-60 sm:self-start"
       >
         {pending ? "Updating…" : daily ? "Save this week" : "Update my payday"}
       </button>
@@ -1448,27 +1435,27 @@ function CutoffCalendar({
                 aria-haspopup="dialog"
                 aria-label={`${formatLongDay(day.date)}${day.date === today ? " (today)" : ""}: ${details}`}
                 onClick={() => onOpen(day.date)}
-                className={`flex h-full min-h-14 w-full flex-col items-start gap-0.5 rounded-xl p-1.5 text-left hover:ring-2 hover:ring-sea/40 sm:min-h-20 sm:p-2 ${tone} ${
-                  day.date === today ? "ring-2 ring-sea" : ""
+                className={`flex h-full min-h-14 w-full flex-col items-start gap-0.5 rounded-lg p-1.5 text-left hover:ring-2 hover:ring-sea-mark/40 sm:min-h-20 sm:p-2 ${tone} ${
+                  day.date === today ? "ring-2 ring-sea-mark" : ""
                 }`}
               >
                 <span className="flex items-baseline gap-1 leading-none">
-                  <span className="text-sm font-extrabold sm:text-[15px]">{dayNumber}</span>
+                  <span className="text-sm font-extrabold sm:text-sm">{dayNumber}</span>
                   {(i === 0 || dayNumber === 1) && (
-                    <span className="text-[10px] font-extrabold uppercase text-muted">
+                    <span className="text-2xs font-extrabold uppercase text-muted">
                       {MONTH.format(new Date(day.date))}
                     </span>
                   )}
                 </span>
                 <span className="hidden text-xs font-bold sm:block">{label}</span>
                 {late > 0 && (
-                  <span className="text-[11px] font-extrabold leading-tight text-coral-text">
+                  <span className="text-2xs font-extrabold leading-tight text-coral-text">
                     <span className="sm:hidden">Late</span>
                     <span className="hidden sm:inline">{formatMinutes(late)} late</span>
                   </span>
                 )}
                 {extra > 0 && (
-                  <span className="text-[11px] font-extrabold leading-tight text-sea-dark">
+                  <span className="text-2xs font-extrabold leading-tight text-sea-dark">
                     +<span className="sm:hidden">OT</span>
                     <span className="hidden sm:inline">{formatMinutes(extra)} OT</span>
                   </span>
@@ -1495,7 +1482,7 @@ function CutoffCalendar({
           Off
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded ring-2 ring-sea" />
+          <span className="h-3 w-3 rounded ring-2 ring-sea-mark" />
           Today
         </span>
       </div>
@@ -1532,7 +1519,7 @@ function DayEditor({
   const late = day.status === "worked" && !overtimeDay ? minutesLate(day.timeIn, settings) : 0;
   const perMinute = hourlyRate(settings) / 60;
   const segment = (selected: boolean, tone: string) =>
-    `h-11 rounded-lg px-2.5 text-[15px] ${selected ? `${tone} font-extrabold` : "font-bold text-muted hover:text-ink"}`;
+    `h-11 rounded-lg px-2.5 text-sm ${selected ? `${tone} font-extrabold` : "font-bold text-muted hover:text-ink"}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -1547,7 +1534,7 @@ function DayEditor({
         <div
           role="group"
           aria-label="Off or overtime"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-card p-1"
         >
           {[false, true].map((on) => (
             <button
@@ -1568,7 +1555,7 @@ function DayEditor({
         <div
           role="group"
           aria-label="Worked, leave or off"
-          className="grid grid-cols-3 gap-1 rounded-xl bg-card p-1"
+          className="grid grid-cols-3 gap-1 rounded-lg bg-card p-1"
         >
           {STATUSES.map((s) => (
             <button
@@ -1602,7 +1589,7 @@ function DayEditor({
               type="time"
               value={day.timeIn ?? ""}
               onChange={(e) => onChange({ timeIn: e.target.value || null })}
-              className="h-12 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+              className="h-12 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
             />
             {late > 0 ? (
               <span className="text-sm font-bold text-coral-text">
@@ -1627,7 +1614,7 @@ function DayEditor({
                 type="button"
                 aria-pressed={day.leaveType === t.value}
                 onClick={() => onChange({ leaveType: t.value })}
-                className={`h-10 shrink-0 rounded-full px-3.5 text-sm font-extrabold ${
+                className={`h-11 shrink-0 rounded-full px-3.5 text-sm font-extrabold ${
                   day.leaveType === t.value
                     ? "bg-ink text-mint"
                     : "bg-card text-ink hover:bg-sea-tint"
@@ -1643,7 +1630,7 @@ function DayEditor({
             maxLength={100}
             onChange={(e) => onChange({ note: e.target.value || null })}
             placeholder="Reason (optional)"
-            className="h-12 min-w-0 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+            className="h-12 min-w-0 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
           />
         </div>
       )}
@@ -1659,7 +1646,7 @@ function DayEditor({
                 value={o.start}
                 required
                 onChange={(e) => onChangeOvertime(o.key, { start: e.target.value })}
-                className="h-12 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+                className="h-12 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
               />
               <span aria-hidden="true" className="text-muted">
                 to
@@ -1670,12 +1657,12 @@ function DayEditor({
                 value={o.end}
                 required
                 onChange={(e) => onChangeOvertime(o.key, { end: e.target.value })}
-                className="h-12 rounded-xl border-2 border-line bg-card px-3 text-[15px] outline-none focus:border-sea"
+                className="h-12 rounded-lg border-2 border-line bg-card px-3 text-base outline-none focus:border-sea-mark"
               />
               <button
                 type="button"
                 onClick={() => onRemoveOvertime(o.key)}
-                className="h-10 rounded-full px-2.5 text-sm font-extrabold text-coral-text hover:bg-coral-tint"
+                className="h-11 rounded-full px-2.5 text-sm font-extrabold text-coral-text hover:bg-coral-tint"
               >
                 Remove
               </button>
@@ -1767,7 +1754,7 @@ function CutoffChangeForm({
       }}
       className="flex flex-col gap-4"
     >
-      <p className="text-[15px]">
+      <p className="text-sm">
         Usually {formatCutoff(usual, today)}, paid {formatShortDay(usualPayday, today)}.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -1832,7 +1819,7 @@ function CutoffChangeForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Save for this cutoff"}
         </button>
@@ -1841,18 +1828,11 @@ function CutoffChangeForm({
             type="button"
             disabled={pending}
             onClick={() => run(() => removeCutoffChange(usual.start), usual.start)}
-            className="h-11 rounded-[14px] px-4 font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
+            className="h-11 rounded-xl px-4 font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
           >
             Back to usual
           </button>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
       </div>
     </form>
   );
@@ -1930,7 +1910,7 @@ function SelfPaidCard({
             type="button"
             aria-haspopup="dialog"
             onClick={() => setEditing(true)}
-            className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+            className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
           >
             Edit amounts
           </button>
@@ -1960,7 +1940,7 @@ function SelfPaidCard({
                 ? " · the amounts you entered"
                 : ` · based on ${formatPeso(monthlyBase(settings))} a month`)}
           </h3>
-          <p className="text-[13px] text-muted">
+          <p className="text-footnote text-muted">
             In{" "}
             <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
               Money going out
@@ -1968,7 +1948,7 @@ function SelfPaidCard({
             , so your forecast sets the money aside. They update when you save your pay or a cutoff.
           </p>
           {monthly.length > 0 ? (
-            <dl className="flex flex-col gap-2.5 text-[15px]">
+            <dl className="flex flex-col gap-2.5 text-sm">
               {monthly.map((c) => (
                 <div
                   key={c.key}
@@ -2001,7 +1981,7 @@ function SelfPaidCard({
               </div>
             </dl>
           ) : (
-            <p className="text-[15px] text-muted">
+            <p className="text-sm text-muted">
               None. Edit your pay to pick SSS, PhilHealth or Pag-IBIG.
             </p>
           )}
@@ -2016,7 +1996,7 @@ function SelfPaidCard({
             aria-haspopup="dialog"
             aria-label="Add a contribution taken from your pay"
             onClick={() => setDeduction(null)}
-            className="flex h-10 items-center gap-1 rounded-full bg-mint px-3 text-sm font-extrabold text-ink hover:bg-sea-tint"
+            className="flex h-11 items-center gap-1 rounded-full bg-mint px-3 text-sm font-extrabold text-ink hover:bg-sea-tint"
           >
             <span aria-hidden="true" className="text-lg leading-none">
               +
@@ -2024,12 +2004,12 @@ function SelfPaidCard({
             Add
           </button>
         </div>
-        <p className="text-[13px] text-muted">
+        <p className="text-footnote text-muted">
           Before your pay lands · not bills
           {taken.some((d) => d.estimated) && " · estimates until you type your payslip's"}
         </p>
         {taken.length > 0 && (
-          <dl className="flex flex-col gap-1 text-[15px]">
+          <dl className="flex flex-col gap-1 text-sm">
             {taken.map((d) => (
               <div key={d.id} className="flex items-center justify-between gap-3">
                 <dt className="flex min-w-0 flex-1 flex-col">
@@ -2047,7 +2027,7 @@ function SelfPaidCard({
                     aria-haspopup="dialog"
                     aria-label={`Change ${d.name}`}
                     onClick={() => setDeduction(d)}
-                    className="h-10 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
+                    className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint"
                   >
                     Edit
                   </button>
@@ -2061,7 +2041,7 @@ function SelfPaidCard({
           </dl>
         )}
         {loansNow.length > 0 && (
-          <dl className="flex flex-col gap-1 text-[15px]">
+          <dl className="flex flex-col gap-1 text-sm">
             {loansNow.map((l) => (
               <div key={l.paymentId} className="flex items-center justify-between gap-3">
                 <dt className="flex min-w-0 flex-1 flex-col">
@@ -2074,7 +2054,7 @@ function SelfPaidCard({
           </dl>
         )}
         {next?.gross !== undefined && (
-          <p className="rounded-[14px] bg-sea-tint px-3 py-2 text-[15px]">
+          <p className="rounded-xl bg-sea-tint px-3 py-2 text-sm">
             <strong>{formatShortDay(next.date, today)} payday</strong>
             {next.estimate ? ", about" : ""}: {formatPeso(next.gross)} −{" "}
             {formatPeso(next.gross - next.amount)} = <strong>{formatPeso(next.amount)}</strong>
@@ -2087,7 +2067,7 @@ function SelfPaidCard({
           <h3 className="text-sm font-extrabold">
             Income tax, 8% of yearly pay above {formatPeso(RATES.tax.exempt)}
           </h3>
-          <dl className="flex flex-col gap-1.5 text-[15px]">
+          <dl className="flex flex-col gap-1.5 text-sm">
             {taxes.map((t) => (
               <div key={t.key} className="flex items-baseline justify-between gap-3">
                 <dt>
@@ -2155,7 +2135,7 @@ function ContributionDay({
                 }
               });
             }}
-            className={`h-8 rounded-full px-3 text-xs font-extrabold disabled:opacity-60 ${
+            className={`h-11 rounded-full px-3 text-xs font-extrabold disabled:opacity-60 ${
               current === p ? "bg-sea text-white" : "text-muted hover:text-ink"
             }`}
           >
@@ -2187,7 +2167,7 @@ function DeductionQuickActions({ deduction }: { deduction: Deduction }) {
           type="button"
           disabled={pending}
           onClick={() => run(() => estimateDeduction(deduction.id))}
-          className="h-10 rounded-full px-2 text-xs font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
+          className="h-11 rounded-full px-2 text-xs font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
         >
           Use estimate
         </button>
@@ -2199,7 +2179,7 @@ function DeductionQuickActions({ deduction }: { deduction: Deduction }) {
         onClick={() =>
           run(() => setDeductionTaken(deduction.id, deduction.taken === "each" ? "last" : "each"))
         }
-        className="h-10 rounded-full px-2 text-xs font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
+        className="h-11 rounded-full px-2 text-xs font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
       >
         {deduction.taken === "each" ? "Last only" : "Split"}
       </button>
@@ -2255,7 +2235,7 @@ function DeductionForm({
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
-      <p className="text-[15px]">
+      <p className="text-sm">
         What your office takes from your pay each month. It comes off your last payday of the month.
         On payday you can correct it if your payslip says otherwise.
       </p>
@@ -2315,30 +2295,25 @@ function DeductionForm({
         {error}
       </p>
       <div className="flex flex-wrap gap-2">
+        {deduction && (
+          <ConfirmButton
+            title={`Remove ${deduction.name}?`}
+            message="It stops coming off your pay. Paydays you already logged stay."
+            confirmLabel="Remove"
+            onConfirm={remove}
+            disabled={pending}
+            className="min-h-14 flex-1 rounded-2xl bg-card px-4 font-extrabold text-coral-text disabled:opacity-60"
+          >
+            Remove
+          </ConfirmButton>
+        )}
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : deduction ? "Save" : "Add"}
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
-        </button>
-        {deduction && (
-          <button
-            type="button"
-            onClick={remove}
-            disabled={pending}
-            className="ml-auto h-11 rounded-[14px] px-4 font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
-          >
-            Remove
-          </button>
-        )}
       </div>
     </form>
   );
@@ -2392,7 +2367,7 @@ function AmountsForm({ settings, onClose }: { settings: PayrollSettings; onClose
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
-      <p className="text-[15px]">
+      <p className="text-sm">
         Enter what your company actually takes each month. Leave one blank to use the standard rate,
         based on {formatPeso(monthlyBase(settings))} a month.
       </p>
@@ -2430,16 +2405,9 @@ function AmountsForm({ settings, onClose }: { settings: PayrollSettings; onClose
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Use these amounts"}
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-card"
-        >
-          Cancel
         </button>
       </div>
     </form>

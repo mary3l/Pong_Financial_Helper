@@ -71,11 +71,7 @@ export function CreditLineForm({ account, onDone }: { account?: Account; onDone?
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <div
-        role="group"
-        aria-label="Kind"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-mint p-1"
-      >
+      <div role="group" aria-label="Kind" className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1">
         {KINDS.map((k) => (
           <button
             key={k.value}
@@ -87,7 +83,7 @@ export function CreditLineForm({ account, onDone }: { account?: Account; onDone?
               // A new line takes the first provider of its kind.
               if (!account) setName(k.value === "card" ? CARD_PROVIDERS[0] : BNPL_PROVIDERS[0]);
             }}
-            className={`h-10 rounded-xl text-sm ${kind === k.value ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+            className={`h-11 rounded-lg text-sm ${kind === k.value ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
           >
             {k.label}
           </button>
@@ -198,17 +194,20 @@ export function CreditLineForm({ account, onDone }: { account?: Account; onDone?
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-[14px] bg-sun px-5 font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : account ? "Update credit line" : "Add credit line"}
         </button>
-        <button
-          type="button"
-          onClick={() => (onDone ? onDone() : router.push("/money"))}
-          className="h-11 rounded-[14px] px-4 font-extrabold text-ink hover:bg-mint"
-        >
-          Cancel
-        </button>
+        {/* Editing opens in a FormDialog, which has its own. */}
+        {!account && (
+          <button
+            type="button"
+            onClick={() => (onDone ? onDone() : router.push("/money"))}
+            className="h-11 rounded-xl px-4 font-extrabold text-ink hover:bg-mint"
+          >
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   );

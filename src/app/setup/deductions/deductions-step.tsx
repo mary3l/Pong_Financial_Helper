@@ -92,7 +92,7 @@ export function DeductionsStep({
     <div className="flex flex-1 flex-col gap-4">
       <section
         aria-label="Taken from your pay"
-        className="flex flex-col gap-3 rounded-[20px] bg-card p-4"
+        className="flex flex-col gap-3 rounded-2xl bg-card p-4"
       >
         {resolved.map((d, i) => (
           <div key={d.id} className="flex items-center gap-3">
@@ -130,7 +130,7 @@ export function DeductionsStep({
             {formatPeso(roundCents(resolved.reduce((sum, d) => sum + d.amount, 0)))}
           </span>
         </div>
-        <p className="text-[13px] text-muted">
+        <p className="text-footnote text-muted">
           Estimates from your gross pay · type your payslip&apos;s to replace one
         </p>
       </section>
@@ -141,7 +141,7 @@ export function DeductionsStep({
             const a = amounts[date];
             const gross = a.gross ?? a.amount;
             return (
-              <p key={date} className="rounded-[14px] bg-sea-tint px-3 py-2 text-[15px]">
+              <p key={date} className="rounded-xl bg-sea-tint px-3 py-2 text-sm">
                 <strong>{formatShortDay(date, today)} payday</strong>: {formatPeso(gross)} −{" "}
                 {formatPeso(roundCents(gross - a.amount))} = <strong>{formatPeso(a.amount)}</strong>
               </p>
@@ -158,7 +158,7 @@ export function DeductionsStep({
           type="button"
           onClick={save}
           disabled={pending}
-          className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+          className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Next"}
         </button>

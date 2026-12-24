@@ -52,6 +52,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#13795A",
+  // Without this, iPhone can report no safe area (env(safe-area-inset-*)), and
+  // the tab bar couldn't tell where the home indicator is.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

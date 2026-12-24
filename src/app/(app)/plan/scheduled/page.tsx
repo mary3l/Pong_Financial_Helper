@@ -57,7 +57,7 @@ async function JustAdded({ searchParams }: Pick<PageProps<"/plan/scheduled">, "s
   const count = Number(added);
   if (!Number.isInteger(count) || count < 1 || count > 24) return null;
   return (
-    <p role="status" className="rounded-[20px] bg-sea-tint px-4 py-3 text-[15px] leading-relaxed">
+    <p role="status" className="rounded-2xl bg-sea-tint px-4 py-3 text-sm leading-relaxed">
       <strong>Added to Money going out.</strong>{" "}
       {count > 1
         ? `It's ${count} payments below, one per month ("1 of ${count}" and so on). Tap one to change its amount or date, or to remove it.`

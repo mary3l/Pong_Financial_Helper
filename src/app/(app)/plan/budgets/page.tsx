@@ -164,7 +164,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
       )}
 
       {rows.length > 0 && (
-        <section className="flex flex-col gap-1.5 rounded-[28px] bg-sea p-6 text-white">
+        <section className="flex flex-col gap-1.5 rounded-3xl bg-sea p-6 text-white">
           <h2 className="text-sm font-bold text-sea-text uppercase">
             {formatBudgetPeriod(period, today)}
             {byPayday && " · payday to payday"}
@@ -172,7 +172,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
           <p className="font-display text-4xl leading-tight font-semibold">
             {left >= 0 ? `${formatPeso(left)} left` : `Over by ${formatPeso(-left)}`}
           </p>
-          <p className="text-[15px] text-sea-text">
+          <p className="text-sm text-sea-text">
             of {formatPeso(budgeted)} budgeted ·{" "}
             {daysToGo === 1 ? "last day" : `${daysToGo} days to go`}
           </p>
@@ -185,7 +185,7 @@ async function Budgets({ searchParams }: Pick<PageProps<"/plan/budgets">, "searc
             className="mt-2 h-2.5 overflow-hidden rounded-full bg-sea-deep"
           >
             <div
-              className={`h-full rounded-full ${left < 0 ? "bg-coral" : "bg-sun"}`}
+              className={`h-full rounded-full ${left < 0 ? "bg-coral-mark" : "bg-sun"}`}
               style={{ width: `${Math.min(100, (used / budgeted) * 100)}%` }}
             />
           </div>
@@ -234,8 +234,8 @@ function spentByCategory(txns: { type: string; category: string | null; amount: 
 function BudgetsSkeleton() {
   return (
     <PageLoading>
-      <Bone className="h-12 w-full rounded-2xl" />
-      <CardSkeleton className="rounded-[28px]" />
+      <Bone className="h-12 w-full rounded-xl" />
+      <CardSkeleton className="rounded-3xl" />
       <RowsSkeleton rows={4} />
     </PageLoading>
   );

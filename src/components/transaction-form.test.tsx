@@ -424,11 +424,19 @@ describe("TransactionForm", () => {
       expect(router.back).toHaveBeenCalled();
     });
 
-    it("asks twice before deleting", async () => {
+    it("asks before deleting, and Cancel keeps it", async () => {
       const user = renderForm({ transaction: txn });
       await user.click(screen.getByRole("button", { name: "Delete" }));
       expect(deleteTransaction).not.toHaveBeenCalled();
-      await user.click(screen.getByRole("button", { name: "Tap again to delete" }));
+      const sheet = () => within(screen.getByRole("alertdialog", { name: /Delete this/ }));
+      // Typing here must not reach the amount behind it.
+      await user.keyboard("9");
+      await user.click(sheet().getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(deleteTransaction).not.toHaveBeenCalled();
+      expect(submitButton()).toHaveTextContent("Update ₱85");
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+      await user.click(sheet().getByRole("button", { name: "Delete transaction" }));
       expect(deleteTransaction).toHaveBeenCalledWith("t1");
     });
   });

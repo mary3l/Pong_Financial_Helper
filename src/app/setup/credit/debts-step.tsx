@@ -66,7 +66,7 @@ export function DebtsStep({
       )}
 
       {adding === "credit" ? (
-        <div className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
           <h2 className="font-display text-xl font-semibold">Credit card or BNPL</h2>
           {/* Its own Cancel calls onDone too. */}
           <CreditLineForm onDone={done} />
@@ -95,14 +95,14 @@ export function DebtsStep({
           <button
             type="button"
             onClick={() => setAdding("credit")}
-            className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+            className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
           >
             + Credit card or BNPL
           </button>
           <button
             type="button"
             onClick={() => setAdding("loan")}
-            className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+            className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
           >
             + Loan
           </button>
@@ -116,7 +116,7 @@ export function DebtsStep({
         <div className="mt-auto flex flex-col gap-2 pt-4">
           <Link
             href={NEXT}
-            className="flex h-14 items-center justify-center rounded-[20px] bg-sun text-lg font-extrabold text-ink"
+            className="flex h-14 items-center justify-center rounded-2xl bg-sun text-lg font-extrabold text-ink"
           >
             Next
           </Link>

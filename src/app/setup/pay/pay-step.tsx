@@ -198,7 +198,7 @@ export function PayStep({
     });
   }
 
-  const section = "flex flex-col gap-3 rounded-[20px] bg-card p-4";
+  const section = "flex flex-col gap-3 rounded-2xl bg-card p-4";
   const chips = <T extends string>(
     labelId: string,
     options: { value: T; label: string }[],
@@ -298,7 +298,7 @@ export function PayStep({
                 className={`${FIELD_CLASS} w-full pl-8 text-right`}
               />
             </div>
-            <p className="text-[13px] text-muted">Before anything is taken</p>
+            <p className="text-footnote text-muted">Before anything is taken</p>
           </section>
 
           <section className={section}>
@@ -347,7 +347,7 @@ export function PayStep({
               />
             )}
             {settings && cutoffKind !== "daily" && (
-              <p className="text-[13px] text-muted">
+              <p className="text-footnote text-muted">
                 {coversText(cutoffRuleOf(settings)).replace(/^cutoffs?/, "Cutoffs")}
               </p>
             )}
@@ -367,7 +367,7 @@ export function PayStep({
             {estimates.length > 0 && (
               <div className="flex flex-col gap-1.5">
                 <h3 className="text-sm font-extrabold">Gross pay · estimates</h3>
-                <ul className="flex flex-col rounded-2xl bg-mint px-3 py-1 text-sm">
+                <ul className="flex flex-col rounded-xl bg-mint px-3 py-1 text-sm">
                   {estimates.map((e) => (
                     <li
                       key={e.date}
@@ -406,7 +406,7 @@ export function PayStep({
           type="button"
           onClick={save}
           disabled={pending}
-          className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+          className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Next"}
         </button>

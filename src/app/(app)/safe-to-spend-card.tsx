@@ -44,14 +44,14 @@ export function SafeToSpendCard({
   // Pong sits beside the amount, so longer amounts get a smaller size instead of running under him.
   const amountSize =
     amount.length <= 5
-      ? "text-[2.75rem] sm:text-5xl"
+      ? "text-5xl sm:text-5xl"
       : amount.length <= 8
-        ? "text-[2.25rem] sm:text-[2.6rem]"
-        : "text-[1.6rem] sm:text-[2rem]";
+        ? "text-4xl sm:text-5xl"
+        : "text-3xl sm:text-4xl";
   // What this week has to spend: the pool, less anything bills ahead need back.
   const budget = week.pool - week.heldForBills;
   return (
-    <section className="relative flex flex-col gap-1.5 overflow-hidden rounded-[28px] bg-sea p-6 text-white lg:p-7">
+    <section className="relative flex flex-col gap-1.5 overflow-hidden rounded-3xl bg-sea p-6 text-white lg:p-7">
       <div
         aria-hidden="true"
         className="absolute -top-12 -right-10 h-40 w-40 rounded-full bg-sea-light"
@@ -65,7 +65,7 @@ export function SafeToSpendCard({
             {amount}
           </p>
           {spent > 0 && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-snug text-sea-text">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-snug text-sea-text">
               <span>Spent today {formatPeso(spent)}</span>
               {left < 0 && (
                 <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-extrabold text-ink">
@@ -74,13 +74,13 @@ export function SafeToSpendCard({
               )}
             </p>
           )}
-          <p className="text-[15px] leading-snug text-sea-text">
+          <p className="text-sm leading-snug text-sea-text">
             Budget {formatPeso(budget)} this week
           </p>
           {student && nextAllowance && (
             <Link
               href="/settings/allowance"
-              className="w-fit text-[15px] leading-snug font-bold text-white underline underline-offset-4"
+              className="w-fit text-sm leading-snug font-bold text-white underline underline-offset-4"
             >
               Next allowance · {formatShortDay(nextAllowance, today)}
             </Link>
@@ -93,7 +93,7 @@ export function SafeToSpendCard({
         />
       </div>
       {pong.message && (
-        <p className="relative mt-1 rounded-[18px_6px_18px_18px] bg-sea-deep/60 px-3.5 py-2.5 text-[15px] leading-snug text-sea-text">
+        <p className="relative mt-1 rounded-[18px_6px_18px_18px] bg-sea-deep/60 px-3.5 py-2.5 text-sm leading-snug text-sea-text">
           {pong.message}
           {pong.link && (
             <>
@@ -110,15 +110,15 @@ export function SafeToSpendCard({
       )}
       {current.length > 0 && (
         <div className="relative mt-1.5 flex flex-col gap-2 border-t border-dashed border-sea-light pt-3">
-          <h3 className="text-[13px] font-bold text-sea-text">BNPL CAP · THIS BILL</h3>
+          <h3 className="text-footnote font-bold text-sea-text">BNPL CAP · THIS BILL</h3>
           <ul className="grid grid-cols-2 gap-1.5">
             {current.map((c) => (
-              <li key={c.lineId} className="flex flex-col rounded-[14px] bg-sea-deep px-3 py-2">
+              <li key={c.lineId} className="flex flex-col rounded-xl bg-sea-deep px-3 py-2">
                 <span className="text-xs font-extrabold text-sea-text">{c.name}</span>
                 <span className="font-display text-lg font-semibold">
                   {c.left > 0 ? `Up to ${formatPeso(c.left)}` : "None"}
                 </span>
-                <span className="text-[11px] text-sea-text">
+                <span className="text-2xs text-sea-text">
                   {formatPeso(c.used)} of {formatPeso(c.cap)} · bill {formatShortDay(c.due, today)}
                 </span>
               </li>
@@ -130,11 +130,11 @@ export function SafeToSpendCard({
         </div>
       )}
       <details className="group relative">
-        <summary className="flex h-11 w-fit cursor-pointer list-none items-center text-[15px] font-extrabold text-white underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+        <summary className="flex h-11 w-fit cursor-pointer list-none items-center text-sm font-extrabold text-white underline underline-offset-4 [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">How is this computed?</span>
           <span className="hidden group-open:inline">Hide breakdown</span>
         </summary>
-        <dl className="flex flex-col gap-1.5 rounded-[18px] bg-sea-deep px-4 py-3.5 text-[15px]">
+        <dl className="flex flex-col gap-1.5 rounded-2xl bg-sea-deep px-4 py-3.5 text-sm">
           <BreakdownLine
             label={`This week · ${formatShortDay(week.from, today)}–${formatShortDay(addDays(week.until, -1), today)}`}
             value={formatPeso(week.pool)}
@@ -156,7 +156,7 @@ export function SafeToSpendCard({
           <BreakdownLine label="Left this week" value={formatPeso(weekLeft)} divider />
           <BreakdownLine label="Always keep" value={formatPeso(day.plan.floor)} />
         </dl>
-        <p className="pt-2 text-[13px] leading-snug text-sea-text">
+        <p className="pt-2 text-footnote leading-snug text-sea-text">
           {student && nextAllowance
             ? `Every bill, loan and BNPL bill until your allowance on ${formatShortDay(nextAllowance, today)} counts`
             : `Every bill, loan, BNPL bill and payday in the next ${PLAN_DAYS} days counts`}

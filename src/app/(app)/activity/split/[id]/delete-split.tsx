@@ -3,19 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteSplit } from "@/app/people-actions";
+import { ConfirmButton } from "@/components/confirm-sheet";
 
-/** Deletes the whole bill: your share and every person's pautang. Tap twice. */
+/** Deletes the whole bill: your share and every person's pautang. Asks first. */
 export function DeleteSplit({ splitId, back }: { splitId: string; back: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function remove() {
-    if (!confirm) {
-      setConfirm(true);
-      return;
-    }
     startTransition(async () => {
       const result = await deleteSplit(splitId);
       if (result.error) setError(result.error);
@@ -28,21 +24,16 @@ export function DeleteSplit({ splitId, back }: { splitId: string; back: string }
       <p role="alert" className="text-sm font-bold text-coral-text empty:hidden">
         {error}
       </p>
-      <button
-        type="button"
-        onClick={remove}
-        onBlur={() => setConfirm(false)}
+      <ConfirmButton
+        title="Delete this split?"
+        message="Your share and what each person owes for it go too. This can't be undone."
+        confirmLabel="Delete split"
+        onConfirm={remove}
         disabled={pending}
-        className={`h-14 rounded-[18px] font-extrabold disabled:opacity-60 ${
-          confirm ? "bg-coral text-white" : "bg-card text-coral-text"
-        }`}
+        className="h-14 rounded-2xl bg-card font-extrabold text-coral-text disabled:opacity-60"
       >
-        {pending
-          ? "Deleting…"
-          : confirm
-            ? "Tap again to delete the whole split"
-            : "Delete this split"}
-      </button>
+        {pending ? "Deleting…" : "Delete this split"}
+      </ConfirmButton>
     </div>
   );
 }

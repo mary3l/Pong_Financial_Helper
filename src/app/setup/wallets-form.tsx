@@ -210,7 +210,7 @@ export function WalletsForm({
 
       <div className="flex flex-col gap-3">
         {rows.map((row) => (
-          <div key={row.key} className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+          <div key={row.key} className="flex flex-col gap-3 rounded-2xl bg-card p-4">
             <div className="flex items-center gap-3">
               {row.custom ? (
                 <>
@@ -265,7 +265,7 @@ export function WalletsForm({
                       type="button"
                       aria-pressed={row.type === t.value}
                       onClick={() => update(row.key, { type: t.value })}
-                      className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${
+                      className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${
                         row.type === t.value ? "bg-ink text-mint" : "bg-mint text-ink"
                       }`}
                     >
@@ -285,7 +285,7 @@ export function WalletsForm({
                         type="button"
                         aria-pressed={row.purpose === p.value}
                         onClick={() => update(row.key, { purpose: p.value })}
-                        className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${
+                        className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${
                           row.purpose === p.value ? "bg-ink text-mint" : "bg-mint text-ink"
                         }`}
                       >
@@ -297,7 +297,7 @@ export function WalletsForm({
                 <button
                   type="button"
                   onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}
-                  className="ml-auto h-9 px-2 text-sm font-extrabold text-coral-text"
+                  className="ml-auto h-11 px-2 text-sm font-extrabold text-coral-text"
                 >
                   Remove
                 </button>
@@ -314,7 +314,7 @@ export function WalletsForm({
                 key={p.name}
                 type="button"
                 onClick={() => addRow(p)}
-                className="h-10 rounded-full bg-mint px-4 text-sm font-extrabold text-ink hover:bg-sea-tint"
+                className="h-11 rounded-full bg-mint px-4 text-sm font-extrabold text-ink hover:bg-sea-tint"
               >
                 + {p.name}
               </button>
@@ -323,7 +323,7 @@ export function WalletsForm({
         <button
           type="button"
           onClick={() => addRow()}
-          className="h-[52px] rounded-[20px] border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
+          className="h-[52px] rounded-2xl border-2 border-dashed border-line font-extrabold text-ink hover:bg-card"
         >
           {saved ? "+ Add another" : "+ Add another bank or e-wallet"}
         </button>
@@ -337,7 +337,7 @@ export function WalletsForm({
           type="button"
           onClick={next}
           disabled={pending}
-          className="h-14 rounded-[20px] bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
+          className="h-14 rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Saving…" : "Next"}
         </button>
@@ -359,12 +359,12 @@ function InterestLine({ row, onChange }: { row: Row; onChange: (patch: Partial<R
   const payout = INTEREST_PAYOUTS.find((p) => p.value === preset.payout)?.label.toLowerCase();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <label className="flex min-h-9 items-center gap-2 font-bold">
+      <label className="flex min-h-11 items-center gap-2 font-bold">
         <input
           type="checkbox"
           checked={row.earns}
           onChange={(e) => onChange({ earns: e.target.checked })}
-          className="h-5 w-5 accent-sea"
+          className="h-5 w-5 accent-sea-mark"
         />
         Earns interest
       </label>
@@ -375,7 +375,7 @@ function InterestLine({ row, onChange }: { row: Row; onChange: (patch: Partial<R
             value={row.rate}
             onChange={(e) => onChange({ rate: e.target.value })}
             inputMode="decimal"
-            className={`${FIELD_CLASS} h-9 w-20 text-right`}
+            className={`${FIELD_CLASS} h-11 w-20 text-right`}
           />
           % a year · {payout}
         </span>

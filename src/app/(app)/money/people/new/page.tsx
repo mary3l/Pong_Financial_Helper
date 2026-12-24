@@ -15,7 +15,7 @@ export default function LendPage({ searchParams }: PageProps<"/money/people/new"
     <div className="flex flex-col gap-4 lg:max-w-xl">
       <Link
         href="/money/people"
-        className="flex h-10 w-fit items-center font-extrabold text-sea-dark"
+        className="flex h-11 w-fit items-center font-extrabold text-sea-dark"
       >
         ‹ Utang &amp; pautang
       </Link>

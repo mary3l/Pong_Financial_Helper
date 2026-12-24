@@ -141,11 +141,11 @@ export function BarcodeScanner({
   }, []);
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-scrim">
+    <div className="relative overflow-hidden rounded-2xl bg-scrim">
       <video ref={video} muted playsInline className="aspect-[4/3] w-full object-cover" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-10 top-1/2 h-24 -translate-y-1/2 rounded-2xl border-4 border-sun"
+        className="pointer-events-none absolute inset-x-10 top-1/2 h-24 -translate-y-1/2 rounded-xl border-4 border-sun"
       />
       <p
         role="status"

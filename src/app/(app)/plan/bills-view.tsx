@@ -76,7 +76,7 @@ export function BillsViewSection({
               type="button"
               aria-pressed={view === o.value}
               onClick={() => choose(o.value)}
-              className={`h-9 rounded-full px-3 text-[13px] ${
+              className={`h-11 rounded-full px-3 text-footnote ${
                 view === o.value
                   ? "bg-sea font-extrabold text-white"
                   : "font-bold text-muted hover:text-ink"
@@ -171,24 +171,22 @@ export function BillCalendarView({
             const body = (
               <>
                 <span className="flex items-baseline gap-1 leading-none">
-                  <span className="text-sm font-extrabold sm:text-[15px]">{d.dayOfMonth}</span>
+                  <span className="text-sm font-extrabold sm:text-sm">{d.dayOfMonth}</span>
                   {d.showMonth && (
-                    <span className="text-[10px] font-extrabold uppercase text-muted">
+                    <span className="text-2xs font-extrabold uppercase text-muted">
                       {MONTH.format(new Date(d.date))}
                     </span>
                   )}
                 </span>
                 {d.payday && (
-                  <span className="text-[11px] font-extrabold leading-tight text-sea-dark">
-                    Pay
-                  </span>
+                  <span className="text-2xs font-extrabold leading-tight text-sea-dark">Pay</span>
                 )}
                 {d.count > 0 && (
                   <>
-                    <span className="text-[11px] font-extrabold leading-tight sm:text-xs">
+                    <span className="text-2xs font-extrabold leading-tight sm:text-xs">
                       {formatPesoShort(d.total)}
                     </span>
-                    <span className="hidden text-[11px] leading-tight text-muted sm:block">
+                    <span className="hidden text-2xs leading-tight text-muted sm:block">
                       {d.count} {d.count === 1 ? "bill" : "bills"}
                     </span>
                   </>
@@ -198,13 +196,13 @@ export function BillCalendarView({
                     aria-hidden="true"
                     className="mt-auto h-1 w-full rounded-full"
                     style={{
-                      background: `linear-gradient(to right, var(--color-sea) ${percent}%, var(--color-sun) ${percent}%)`,
+                      background: `linear-gradient(to right, var(--color-sea-mark) ${percent}%, var(--color-sun) ${percent}%)`,
                     }}
                   />
                 )}
               </>
             );
-            const cell = `flex h-full min-h-14 w-full flex-col items-start gap-0.5 rounded-xl p-1.5 text-left sm:min-h-16 sm:p-2 ${tone} ${
+            const cell = `flex h-full min-h-14 w-full flex-col items-start gap-0.5 rounded-lg p-1.5 text-left sm:min-h-16 sm:p-2 ${tone} ${
               d.today ? "border-2 border-dashed border-ink" : ""
             }`;
             return (
@@ -234,7 +232,7 @@ export function BillCalendarView({
           className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs font-bold text-muted"
         >
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-sea" />
+            <span className="h-3 w-3 rounded bg-sea-mark" />
             Pay
           </span>
           <span className="flex items-center gap-1.5">
@@ -247,7 +245,7 @@ export function BillCalendarView({
                 className="h-3 w-6 rounded"
                 style={{
                   background:
-                    "linear-gradient(to right, var(--color-sea) 50%, var(--color-sun) 50%)",
+                    "linear-gradient(to right, var(--color-sea-mark) 50%, var(--color-sun) 50%)",
                 }}
               />
               Both, by how big each is
@@ -264,7 +262,7 @@ export function BillCalendarView({
       <div aria-live="polite" className="flex flex-col gap-1">
         {day ? (
           <>
-            <h4 className="flex justify-between gap-3 text-[13px] font-extrabold text-muted">
+            <h4 className="flex justify-between gap-3 text-footnote font-extrabold text-muted">
               <span>
                 Due {formatLongDay(day.date)}
                 {day.payday && " · payday"}
@@ -272,7 +270,7 @@ export function BillCalendarView({
               <span>{formatPeso(day.total)}</span>
             </h4>
             {day.payday && pay !== null && day.payShare !== null && (
-              <p className="text-[13px] text-muted">
+              <p className="text-footnote text-muted">
                 <strong className="text-sea-dark">{formatPeso(pay)} pay</strong> comes in the same
                 day: {Math.round(day.payShare * 100)}% pay, {100 - Math.round(day.payShare * 100)}%
                 bills.
@@ -281,7 +279,7 @@ export function BillCalendarView({
             {details[day.date]}
           </>
         ) : (
-          <p className="text-[13px] text-muted">Nothing due on these days.</p>
+          <p className="text-footnote text-muted">Nothing due on these days.</p>
         )}
       </div>
     </div>

@@ -28,14 +28,14 @@ export function PeriodNav({
       <div
         role="group"
         aria-label="Show by"
-        className="grid grid-cols-2 gap-1 rounded-[16px] bg-card p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1"
       >
         {(["kinsenas", "month"] as const).map((s) => (
           <Link
             key={s}
             href={href(periodOf(s, anchor).start, s)}
             aria-current={span === s ? "page" : undefined}
-            className={`flex h-10 items-center justify-center rounded-[12px] text-[15px] ${
+            className={`flex h-11 items-center justify-center rounded-lg text-sm ${
               span === s ? "bg-sea-tint font-extrabold text-sea-dark" : "font-bold text-muted"
             }`}
           >
@@ -46,7 +46,7 @@ export function PeriodNav({
 
       <nav
         aria-label={span === "month" ? "Month" : "Kinsenas"}
-        className="flex items-center justify-between rounded-[20px] bg-card px-2 py-2"
+        className="flex items-center justify-between rounded-2xl bg-card px-2 py-2"
       >
         <Link
           href={href(prev.start, span)}

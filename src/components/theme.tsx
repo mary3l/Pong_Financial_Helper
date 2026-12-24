@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { MoonIcon, SunIcon } from "@/components/icons";
 import { THEME_KEY as KEY, THEME_SCRIPT } from "@/lib/theme-script";
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -65,29 +64,6 @@ const OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-/**
- * One tap between light and dark, beside the avatar at the top of every page. The moon shows
- * in light mode and the sun in dark, by CSS, so it's right before hydration.
- */
-export function ThemeToggle() {
-  return (
-    <button
-      type="button"
-      onClick={() => choose(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-ink hover:bg-sea-tint"
-    >
-      <span className="contents dark:hidden">
-        <MoonIcon size={22} />
-        <span className="sr-only">Switch to dark mode</span>
-      </span>
-      <span className="hidden dark:contents">
-        <SunIcon size={22} />
-        <span className="sr-only">Switch to light mode</span>
-      </span>
-    </button>
-  );
-}
-
 /** System / Light / Dark, for Settings. Saved on this device only. */
 export function ThemePicker() {
   // null on the server and during hydration, so nothing mismatches.
@@ -102,7 +78,7 @@ export function ThemePicker() {
             type="button"
             aria-pressed={current === o.value}
             onClick={() => choose(o.value)}
-            className={`h-10 rounded-full px-4 text-sm font-extrabold ${
+            className={`h-11 rounded-full px-4 text-sm font-extrabold ${
               current === o.value ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"
             }`}
           >
@@ -110,7 +86,7 @@ export function ThemePicker() {
           </button>
         ))}
       </div>
-      <p className="text-[13px] text-muted">
+      <p className="text-footnote text-muted">
         System follows your phone&apos;s dark mode setting. Saved on this device.
       </p>
     </div>

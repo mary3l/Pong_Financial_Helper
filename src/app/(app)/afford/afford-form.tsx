@@ -173,7 +173,7 @@ export function AffordForm({
         <div className="flex items-start justify-between gap-3 lg:col-span-2">
           <div className="flex flex-col gap-0.5">
             <h1 className="font-display text-2xl font-semibold">Can I afford this?</h1>
-            <p className="text-[15px] text-muted">
+            <p className="text-sm text-muted">
               Test a purchase against your forecast before you spend.
             </p>
           </div>
@@ -187,7 +187,7 @@ export function AffordForm({
           </button>
         </div>
       )}
-      <div className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="afford-what" className="text-sm font-bold">
             What is it?
@@ -263,7 +263,7 @@ export function AffordForm({
             <div role="group" aria-labelledby="afford-pay-label" className="flex flex-col gap-2">
               <div className="flex flex-col gap-1">
                 {credit.length > 0 && (
-                  <span className="text-[11px] font-extrabold tracking-wide text-muted uppercase">
+                  <span className="text-2xs font-extrabold tracking-wide text-muted uppercase">
                     My wallets
                   </span>
                 )}
@@ -285,7 +285,7 @@ export function AffordForm({
               </div>
               {credit.length > 0 && (
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-extrabold tracking-wide text-muted uppercase">
+                  <span className="text-2xs font-extrabold tracking-wide text-muted uppercase">
                     Cards &amp; BNPL
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -306,7 +306,7 @@ export function AffordForm({
         )}
         <fieldset className="flex flex-col gap-1.5">
           <legend className="pb-1 text-sm font-bold">Pay as</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-mint p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-mint p-1">
             {[
               { label: oneTimeLabel(line), value: 1 },
               { label: "Installment", value: months > 1 ? months : 3 },
@@ -318,7 +318,7 @@ export function AffordForm({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setMonths(o.value)}
-                  className={`h-10 rounded-xl text-sm ${selected ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
+                  className={`h-11 rounded-lg text-sm ${selected ? "bg-sea font-extrabold text-white" : "font-bold text-muted hover:text-ink"}`}
                 >
                   {o.label}
                 </button>
@@ -337,7 +337,7 @@ export function AffordForm({
                   type="button"
                   aria-pressed={months === m}
                   onClick={() => setMonths(m)}
-                  className={`h-9 rounded-full px-3.5 text-sm font-extrabold ${months === m ? "bg-ink text-mint" : "bg-mint text-ink"}`}
+                  className={`h-11 rounded-full px-3.5 text-sm font-extrabold ${months === m ? "bg-ink text-mint" : "bg-mint text-ink"}`}
                 >
                   {m} months
                 </button>
@@ -359,9 +359,9 @@ export function AffordForm({
                 value={rateText}
                 onChange={(e) => setRateText(e.target.value)}
                 inputMode="decimal"
-                className={`${FIELD_CLASS} h-10 w-20 px-3 text-right`}
+                className={`${FIELD_CLASS} h-11 w-20 px-3 text-right`}
               />
-              <span className="text-[13px] text-muted">
+              <span className="text-footnote text-muted">
                 {rateOk ? "As the app shows it. 0 for none." : "0 to 10%"}
               </span>
             </div>
@@ -370,8 +370,8 @@ export function AffordForm({
       </div>
 
       <div className="flex flex-col gap-4">
-        <section aria-live="polite" className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
-          <h2 className="text-[13px] font-extrabold text-muted">
+        <section aria-live="polite" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+          <h2 className="text-footnote font-extrabold text-muted">
             {line ? `RESULT · ON ${line.name.toUpperCase()}` : "RESULT"}
           </h2>
           {chosen ? (
@@ -391,7 +391,7 @@ export function AffordForm({
           ) : (
             <div className="flex items-center gap-2">
               <Pong mood="ask" size={64} decorative />
-              <p className="text-[15px] text-muted">
+              <p className="text-sm text-muted">
                 {line && valid && !rateOk
                   ? "Check the monthly fee: 0 to 10%."
                   : "Type an amount and I'll check it against your forecast."}
@@ -399,7 +399,7 @@ export function AffordForm({
             </div>
           )}
           {!payKnown && (
-            <p className="text-[13px] text-muted">
+            <p className="text-footnote text-muted">
               Paydays add nothing yet because your net pay isn&apos;t saved, so this errs on the
               careful side.
             </p>
@@ -423,7 +423,7 @@ export function AffordForm({
           <button
             type="submit"
             disabled={pending}
-            className="h-[52px] rounded-[18px] bg-sun font-extrabold text-ink disabled:opacity-60"
+            className="h-[52px] rounded-2xl bg-sun font-extrabold text-ink disabled:opacity-60"
           >
             {pending
               ? "Saving…"
@@ -438,7 +438,7 @@ export function AffordForm({
           >
             Just checking, discard
           </button>
-          <p className="text-center text-[13px] text-muted">
+          <p className="text-center text-footnote text-muted">
             {line
               ? "They go in Plan › Scheduled on its due days, so your forecast counts them. When you buy it, log it in Add on the card and remove these."
               : "Got it wrong later? Change or remove it any time in Plan › Scheduled."}
@@ -481,7 +481,7 @@ function Result({
       />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-0.5 w-4 bg-sea" />
+          <span aria-hidden="true" className="h-0.5 w-4 bg-sea-mark" />
           Before
         </span>
         <span className="flex items-center gap-1.5">
@@ -489,7 +489,7 @@ function Result({
           After buying
         </span>
       </div>
-      <dl className="flex flex-col gap-1 text-[15px]">
+      <dl className="flex flex-col gap-1 text-sm">
         <div className="flex justify-between gap-3">
           <dt>Daily amount</dt>
           <dd className="font-bold">
@@ -521,13 +521,13 @@ function Result({
         <button
           type="button"
           onClick={() => onWait(verdict.waitUntil!)}
-          className="h-11 self-start rounded-[14px] border-2 border-line px-4 font-extrabold text-ink hover:bg-mint"
+          className="h-11 self-start rounded-xl border-2 border-line px-4 font-extrabold text-ink hover:bg-mint"
         >
           Plan it for {formatShortDay(verdict.waitUntil, today)}
         </button>
       )}
       {verdict.tone === "no" && verdict.alreadyShort && (
-        <p className="text-[13px] text-muted">
+        <p className="text-footnote text-muted">
           Even without this, your plan can&apos;t keep {formatPeso(verdict.floor)} in your wallets.
         </p>
       )}
@@ -550,7 +550,7 @@ function InWallet({
   const when = check.date === today ? "now" : `on ${formatShortDay(check.date, today)}`;
   if (check.after < 0) {
     return (
-      <p className="rounded-[14px] bg-coral-tint px-3 py-2 text-[15px]">
+      <p className="rounded-xl bg-coral-tint px-3 py-2 text-sm">
         <strong className="text-coral-text">Not enough in {name}</strong>: about{" "}
         {formatPeso(check.before)} there {when}
         {installments ? " for that payment" : ""}. Move {formatPeso(-check.after)} in first, or pay
@@ -559,7 +559,7 @@ function InWallet({
     );
   }
   return (
-    <p className="rounded-[14px] bg-sea-tint px-3 py-2 text-[15px]">
+    <p className="rounded-xl bg-sea-tint px-3 py-2 text-sm">
       <strong>{name}</strong>: about {formatPeso(check.before)} {when}, {formatPeso(check.after)}{" "}
       after paying
       {installments ? " (its tightest payment)" : ""}.
@@ -612,7 +612,7 @@ function CreditResult({
           <p className="font-display text-2xl font-semibold text-coral-text">
             {paused ? "BNPL is paused" : `Not on ${o.line.name}`}
           </p>
-          <p className="text-[15px]">{paused ? cap!.reason : `${overText(o, laterMonth)}.`}</p>
+          <p className="text-sm">{paused ? cap!.reason : `${overText(o, laterMonth)}.`}</p>
         </div>
       </div>
     );
@@ -625,7 +625,7 @@ function CreditResult({
   return (
     <>
       <Result verdict={o.verdict} today={today} onWait={() => {}} />
-      <dl className="flex flex-col gap-1 border-t border-line-soft pt-2 text-[15px]">
+      <dl className="flex flex-col gap-1 border-t border-line-soft pt-2 text-sm">
         <div className="flex justify-between gap-3">
           <dt>{o.months > 1 ? "Payments" : "Bill"}</dt>
           <dd className="text-right font-bold">{paymentsText(o, today)}</dd>
@@ -635,8 +635,8 @@ function CreditResult({
           <dd className="font-bold">{o.fees > 0 ? `${formatPeso(o.fees)} in all` : "None"}</dd>
         </div>
       </dl>
-      {cycleText && <p className="text-[13px] text-muted">{cycleText}</p>}
-      {capLine && <p className="text-[13px] text-muted">{capLine}</p>}
+      {cycleText && <p className="text-footnote text-muted">{cycleText}</p>}
+      {capLine && <p className="text-footnote text-muted">{capLine}</p>}
     </>
   );
 }
@@ -657,10 +657,10 @@ function OnCredit({
   onPick: (lineId: string) => void;
 }) {
   return (
-    <section aria-live="polite" className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+    <section aria-live="polite" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-[13px] font-extrabold text-muted">OR ON A CARD OR BNPL · BORROWED</h2>
-        <p className="text-[13px] text-muted">
+        <h2 className="text-footnote font-extrabold text-muted">OR ON A CARD OR BNPL · BORROWED</h2>
+        <p className="text-footnote text-muted">
           You pay it back from your own money on each due day. Pick one to see its forecast and add
           its fee.
         </p>
@@ -681,10 +681,10 @@ function OnCredit({
                     >
                       {o.line.name}: {o.verdict.title}
                     </p>
-                    <p className="text-[15px]">{paymentsText(o, today)}</p>
+                    <p className="text-sm">{paymentsText(o, today)}</p>
                   </>
                 ) : (
-                  <p className="text-[15px] text-muted">
+                  <p className="text-sm text-muted">
                     <span className="font-extrabold">{o.line.name}:</span>{" "}
                     {paused ? "BNPL is paused" : overText(o, laterMonth)}
                   </p>
@@ -694,7 +694,7 @@ function OnCredit({
                 <button
                   type="button"
                   onClick={() => onPick(o.line.id)}
-                  className="h-10 shrink-0 rounded-[14px] border-2 border-line px-3 text-sm font-extrabold hover:bg-mint"
+                  className="h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-extrabold hover:bg-mint"
                 >
                   Use it
                 </button>
@@ -704,7 +704,7 @@ function OnCredit({
         })}
       </ul>
       {cap?.status === "paused" && (
-        <p className="text-[13px] text-muted">BNPL is paused: {cap.reason}</p>
+        <p className="text-footnote text-muted">BNPL is paused: {cap.reason}</p>
       )}
     </section>
   );
@@ -725,7 +725,7 @@ function PayChip({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`h-10 shrink-0 rounded-full px-4 text-sm font-extrabold ${
+      className={`h-11 shrink-0 rounded-full px-4 text-sm font-extrabold ${
         selected ? "bg-ink text-mint" : "bg-mint text-ink hover:bg-sea-tint"
       }`}
     >

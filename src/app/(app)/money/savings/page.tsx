@@ -92,7 +92,7 @@ async function Savings() {
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <section aria-labelledby="savings-heading" className="flex flex-col gap-2">
-        <h2 id="savings-heading" className="text-[13px] font-extrabold text-muted">
+        <h2 id="savings-heading" className="text-footnote font-extrabold text-muted">
           SAVINGS · {formatPeso(total)}
           {perMonth > 0 && ` · earning ≈ ${formatPeso(perMonth)}/mo in interest`}
         </h2>
@@ -130,7 +130,7 @@ async function Savings() {
       </section>
       <aside
         aria-label="About savings"
-        className="flex flex-col gap-2 rounded-[20px] bg-card p-4 text-[15px] leading-relaxed"
+        className="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm leading-relaxed"
       >
         <h2 className="font-display text-xl font-semibold">Set aside, not spent</h2>
         <p className="text-muted">

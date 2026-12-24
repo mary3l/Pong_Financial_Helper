@@ -74,7 +74,7 @@ export default function InsightsPage({ searchParams }: PageProps<"/insights">) {
     <div className="flex flex-col gap-4 lg:max-w-6xl">
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-semibold">Insights</h1>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           How you spend, how it compares with your usual, and what you could change.
         </p>
       </div>
@@ -203,7 +203,7 @@ async function Insights({ searchParams }: Pick<PageProps<"/insights">, "searchPa
         <PeriodNav span={span} period={period} today={today} href={href} />
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
           <Pong mood="sleepy" size={100} decorative />
-          <p className="max-w-xs text-[15px] text-muted">
+          <p className="max-w-xs text-sm text-muted">
             Nothing spent in the last {PERIODS} {span === "month" ? "months" : "kinsenas"} yet. Log
             a few weeks of spending and I&apos;ll show you your habits.
           </p>
@@ -320,7 +320,7 @@ function readPrefill(
 function InsightsSkeleton() {
   return (
     <PageLoading className="flex flex-col gap-3">
-      <Bone className="h-12 w-full rounded-[16px]" />
+      <Bone className="h-12 w-full rounded-xl" />
       <CardSkeleton />
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
         <RowsSkeleton rows={4} />

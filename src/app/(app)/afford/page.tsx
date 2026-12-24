@@ -16,7 +16,7 @@ export default function AffordPage() {
       </Link>
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-semibold">Can I afford this?</h1>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           Test a purchase against your forecast before you spend.
         </p>
       </div>

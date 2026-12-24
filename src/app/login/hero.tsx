@@ -24,7 +24,7 @@ export function SignInHero({ intro }: { intro: React.ReactNode }) {
       />
 
       <div className="relative flex flex-1 flex-col items-center justify-center pt-16 pb-8">
-        <div className="relative mb-3.5 rounded-[20px] bg-card px-[18px] py-3 font-display text-xl font-semibold text-ink">
+        <div className="relative mb-3.5 rounded-2xl bg-card px-[18px] py-3 font-display text-xl font-semibold text-ink">
           Hi! I&apos;m Pong.
           <span
             aria-hidden="true"
@@ -34,8 +34,8 @@ export function SignInHero({ intro }: { intro: React.ReactNode }) {
         <Pong mood="happy" size={230} decorative />
       </div>
 
-      <div className="relative mx-auto flex w-full max-w-md flex-col gap-[18px] rounded-t-[32px] bg-card px-6 pt-8 pb-9 md:mb-10 md:rounded-[32px]">
-        <h1 className="font-display text-[32px] leading-tight font-semibold">
+      <div className="relative mx-auto flex w-full max-w-md flex-col gap-[18px] rounded-t-3xl bg-card px-6 pt-8 pb-9 md:mb-10 md:rounded-3xl">
+        <h1 className="font-display text-4xl leading-tight font-semibold">
           Let&apos;s make every peso count
         </h1>
         <p className="text-base leading-relaxed text-muted">{intro}</p>

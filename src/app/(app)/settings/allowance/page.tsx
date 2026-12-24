@@ -14,7 +14,7 @@ export const metadata = { title: "Next allowance · Pong Money" };
 export default function AllowancePage() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
-      <Link href="/settings" className="flex h-10 w-fit items-center font-extrabold text-sea-dark">
+      <Link href="/settings" className="flex h-11 w-fit items-center font-extrabold text-sea-dark">
         ‹ Settings
       </Link>
       <h1 className="font-display text-3xl font-semibold">Next allowance</h1>

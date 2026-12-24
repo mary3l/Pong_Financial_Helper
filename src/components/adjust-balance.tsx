@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { adjustBalance, deleteTransaction, updateAdjustment } from "@/app/transaction-actions";
 import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
+import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
 import { PlusIcon } from "@/components/icons";
 import type { Account, Transaction } from "@/lib/data";
@@ -24,7 +25,7 @@ export function WalletButtons({ account, today }: { account: Account; today: str
       <div className="grid grid-cols-2 gap-2.5">
         <Link
           href={`/add?account=${account.id}`}
-          className="flex h-12 items-center justify-center gap-1.5 rounded-[18px] bg-sun font-extrabold text-ink"
+          className="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-sun font-extrabold text-ink"
         >
           <PlusIcon size={18} />
           Add transaction
@@ -33,7 +34,7 @@ export function WalletButtons({ account, today }: { account: Account; today: str
           type="button"
           aria-haspopup="dialog"
           onClick={() => setAdjusting(true)}
-          className="h-12 rounded-[18px] bg-card font-extrabold text-ink hover:bg-sea-tint"
+          className="h-12 rounded-2xl bg-card font-extrabold text-ink hover:bg-sea-tint"
         >
           Adjust balance
         </button>
@@ -128,7 +129,7 @@ function AdjustBalanceForm({
       </p>
       <div className="grid grid-cols-2 gap-2.5">
         <div className="flex flex-col gap-1">
-          <label htmlFor="adjust-date" className="text-[13px] font-extrabold">
+          <label htmlFor="adjust-date" className="text-footnote font-extrabold">
             Date
           </label>
           <input
@@ -141,7 +142,7 @@ function AdjustBalanceForm({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="adjust-note" className="text-[13px] font-extrabold">
+          <label htmlFor="adjust-note" className="text-footnote font-extrabold">
             Note
           </label>
           <input
@@ -159,16 +160,9 @@ function AdjustBalanceForm({
       </p>
       <div className="flex gap-2.5">
         <button
-          type="button"
-          onClick={onDone}
-          className="h-12 flex-1 rounded-[18px] bg-card font-extrabold"
-        >
-          Cancel
-        </button>
-        <button
           type="submit"
           disabled={pending}
-          className="h-12 flex-[2] rounded-[18px] bg-sun font-extrabold text-ink disabled:opacity-60"
+          className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending
             ? "Saving…"
@@ -201,7 +195,6 @@ export function AdjustmentEditor({
   const [date, setDate] = useState(transaction.occurredOn);
   const [note, setNote] = useState(transaction.note ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const value = parseAmount(amount);
@@ -222,10 +215,6 @@ export function AdjustmentEditor({
   }
 
   function remove() {
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
     startTransition(async () => {
       const result = await deleteTransaction(transaction.id);
       if (result.error) setError(result.error);
@@ -243,7 +232,7 @@ export function AdjustmentEditor({
     >
       <div className="flex flex-col gap-0.5">
         <h1 className="font-display text-3xl font-semibold">Balance adjustment</h1>
-        <span className="text-[15px] text-muted">
+        <span className="text-sm text-muted">
           {walletName} · not spending or income, it only changes the balance
         </span>
       </div>
@@ -272,7 +261,7 @@ export function AdjustmentEditor({
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <div className="flex flex-col gap-1">
-          <label htmlFor="adjustment-date" className="text-[13px] font-extrabold">
+          <label htmlFor="adjustment-date" className="text-footnote font-extrabold">
             Date
           </label>
           <input
@@ -285,7 +274,7 @@ export function AdjustmentEditor({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="adjustment-note" className="text-[13px] font-extrabold">
+          <label htmlFor="adjustment-note" className="text-footnote font-extrabold">
             Note
           </label>
           <input
@@ -302,19 +291,20 @@ export function AdjustmentEditor({
         {error}
       </p>
       <div className="flex gap-2.5">
-        <button
-          type="button"
-          onClick={remove}
-          onBlur={() => setConfirmDelete(false)}
+        <ConfirmButton
+          title="Delete this adjustment?"
+          message={`${walletName} goes back to what it'd be without it. This can't be undone.`}
+          confirmLabel="Delete adjustment"
+          onConfirm={remove}
           disabled={pending}
-          className={`h-14 flex-1 rounded-[18px] font-extrabold ${confirmDelete ? "bg-coral text-white" : "bg-card text-coral-text"}`}
+          className="h-14 flex-1 rounded-2xl bg-card font-extrabold text-coral-text"
         >
-          {confirmDelete ? "Tap again to delete" : "Delete"}
-        </button>
+          Delete
+        </ConfirmButton>
         <button
           type="submit"
           disabled={pending}
-          className="h-14 flex-[2] rounded-[18px] bg-sun text-[17px] font-extrabold text-ink disabled:opacity-60"
+          className="h-14 flex-[2] rounded-2xl bg-sun text-lg font-extrabold text-ink disabled:opacity-60"
         >
           {pending ? "Updating…" : "Update adjustment"}
         </button>

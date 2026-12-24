@@ -110,7 +110,7 @@ export function LogButton({
     }
   }
 
-  const buttonClass = `flex h-10 min-w-[100px] items-center justify-center rounded-full px-3 text-[13px] font-extrabold disabled:opacity-60 ${
+  const buttonClass = `flex h-11 min-w-[100px] items-center justify-center rounded-full px-3 text-footnote font-extrabold disabled:opacity-60 ${
     paid
       ? "border-2 border-line bg-card text-ink"
       : incoming
@@ -255,7 +255,7 @@ function WalletPicker({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-[28px] bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-[28px] lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
+      className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-3xl lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
     >
       <form
         className="flex max-h-[85dvh] flex-col gap-3 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
@@ -270,7 +270,7 @@ function WalletPicker({
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
             <h2 className="font-display text-xl font-semibold">{heading}</h2>
-            <p className="truncate text-[15px] text-muted">
+            <p className="truncate text-sm text-muted">
               {item.name} ·{" "}
               <strong className={incoming ? "text-sea" : "text-ink"}>
                 {incoming ? "+" : ""}
@@ -283,7 +283,7 @@ function WalletPicker({
             onClick={onClose}
             disabled={pending}
             aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card"
           >
             <CloseIcon size={16} />
           </button>
@@ -293,11 +293,11 @@ function WalletPicker({
           <div
             role="group"
             aria-labelledby={`log-estimate-${item.key}`}
-            className="flex flex-col gap-2 rounded-[20px] border-2 border-line px-4 py-3"
+            className="flex flex-col gap-2 rounded-2xl border-2 border-line px-4 py-3"
           >
             <p id={`log-estimate-${item.key}`} className="flex flex-col">
               <span className="font-bold">Is the estimate right?</span>
-              <span className="text-[13px] text-muted">
+              <span className="text-footnote text-muted">
                 {formatPeso(estimate)} is{" "}
                 {item.kind === "payday" ? "what the payroll calculator expects" : "an estimate"}.
               </span>
@@ -352,7 +352,7 @@ function WalletPicker({
         )}
 
         {breakdown && (
-          <div className="shrink-0 rounded-[20px] border-2 border-line px-4 py-3">
+          <div className="shrink-0 rounded-2xl border-2 border-line px-4 py-3">
             <PayLines
               id={item.key}
               breakdown={breakdown}
@@ -370,7 +370,7 @@ function WalletPicker({
           </div>
         )}
 
-        <fieldset className="flex min-h-0 flex-col overflow-y-auto rounded-[20px] bg-card px-1.5 py-1.5">
+        <fieldset className="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-card px-1.5 py-1.5">
           <legend className="sr-only">{heading}</legend>
           {wallets.map((w) => {
             const after = roundCents(incoming ? w.balance + amount : w.balance - amount);
@@ -379,7 +379,7 @@ function WalletPicker({
             return (
               <label
                 key={w.id}
-                className={`flex cursor-pointer items-center gap-3 rounded-[14px] px-2.5 py-2.5 ${
+                className={`flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 ${
                   selected ? "bg-sea-tint" : "hover:bg-line-soft"
                 }`}
               >
@@ -389,23 +389,23 @@ function WalletPicker({
                   value={w.id}
                   checked={selected}
                   onChange={() => setChosen(w.id)}
-                  className="h-5 w-5 shrink-0 accent-sea"
+                  className="h-5 w-5 shrink-0 accent-sea-mark"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-bold">{w.name}</span>
-                  <span className="text-[13px] text-muted">
+                  <span className="text-footnote text-muted">
                     {accountTypeLabel(w.type)}
                     {w.purpose !== "spending" && ` · ${purposeLabel(w.purpose)}`}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end">
                   <span
-                    className={`font-display text-[17px] font-semibold ${w.balance < 0 ? "text-coral-text" : ""}`}
+                    className={`font-display text-lg font-semibold ${w.balance < 0 ? "text-coral-text" : ""}`}
                   >
                     {formatPeso(w.balance)}
                   </span>
                   <span
-                    className={`text-[13px] ${short ? "font-bold text-coral-text" : "text-muted"}`}
+                    className={`text-footnote ${short ? "font-bold text-coral-text" : "text-muted"}`}
                   >
                     {short ? "Not enough · " : "After: "}
                     {formatPeso(after)}
@@ -423,7 +423,7 @@ function WalletPicker({
         <button
           type="submit"
           disabled={pending || (breakdown !== null && !valid)}
-          className={`h-14 shrink-0 rounded-[18px] text-[17px] font-extrabold disabled:opacity-60 ${
+          className={`h-14 shrink-0 rounded-2xl text-lg font-extrabold disabled:opacity-60 ${
             incoming ? "bg-sun text-ink" : "bg-sea text-white"
           }`}
         >
@@ -495,7 +495,7 @@ function PayLines({
         value={value}
         onChange={set}
         placeholder="0.00"
-        className={`${FIELD_CLASS} h-10 w-full pl-7 text-right`}
+        className={`${FIELD_CLASS} h-11 w-full pl-7 text-right`}
       />
     </div>
   );
@@ -503,7 +503,7 @@ function PayLines({
   const groupOf = (d: PayBreakdown["deductions"][number]) =>
     d.loanPaymentId ? "Salary loans" : isContribution(d.kind) ? "Contributions" : "Taken too";
   return (
-    <div className="flex flex-col gap-1.5 text-[15px]">
+    <div className="flex flex-col gap-1.5 text-sm">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={`pay-${id}-gross`} className="min-w-0 flex-1 truncate font-bold">
           Gross pay
@@ -516,7 +516,9 @@ function PayLines({
         return (
           <div key={`d${i}`} className="flex flex-col gap-1.5">
             {(i === 0 || groupOf(breakdown.deductions[i - 1]) !== group) && (
-              <span className="mt-1 text-[13px] font-extrabold text-muted uppercase">{group}</span>
+              <span className="mt-1 text-footnote font-extrabold text-muted uppercase">
+                {group}
+              </span>
             )}
             <div className="flex min-h-10 items-center justify-between gap-3">
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
@@ -524,7 +526,7 @@ function PayLines({
                   type="checkbox"
                   checked={on}
                   onChange={(e) => onTake(i, e.target.checked)}
-                  className="h-5 w-5 shrink-0 accent-sea"
+                  className="h-5 w-5 shrink-0 accent-sea-mark"
                 />
                 <span className={`truncate ${on ? "" : "text-muted line-through"}`}>
                   − {d.name}

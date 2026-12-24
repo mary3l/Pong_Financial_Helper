@@ -14,12 +14,12 @@ export const metadata = { title: "Payday and bills · Pong Money" };
 export default function PaydaySettingsPage() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-5xl">
-      <Link href="/settings" className="flex h-10 w-fit items-center font-extrabold text-sea-dark">
+      <Link href="/settings" className="flex h-11 w-fit items-center font-extrabold text-sea-dark">
         ‹ Settings
       </Link>
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-semibold">Payday and regular bills</h1>
-        <p className="text-[15px] text-muted">
+        <p className="text-sm text-muted">
           These tell me how long your money has to last: Safe to spend, your forecast and Bills by
           payday.
         </p>
