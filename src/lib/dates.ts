@@ -69,6 +69,19 @@ export function formatLongDay(date: string): string {
   return format(date, { weekday: "short", month: "short", day: "numeric" });
 }
 
+/** "Friday, Nov 2" */
+export function formatFullDay(date: string): string {
+  return format(date, { weekday: "long", month: "short", day: "numeric" });
+}
+
+/** "November", or "November 2025" outside the current year. Takes "2026-11" or any date in it. */
+export function formatMonthName(month: string, todayStr = today()): string {
+  const date = `${month.slice(0, 7)}-01`;
+  return month.slice(0, 4) === todayStr.slice(0, 4)
+    ? format(date, { month: "long" })
+    : formatMonth(date);
+}
+
 /** "Nov 2", or "Nov 2, 2025" outside the current year. */
 export function formatShortDay(date: string, todayStr = today()): string {
   return date.slice(0, 4) === todayStr.slice(0, 4)

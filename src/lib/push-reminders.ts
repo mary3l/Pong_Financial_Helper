@@ -80,14 +80,14 @@ export function pushReminders(
     const saving = open.filter((i) => isSaving(i) && i.dueOn === pay.dueOn && i.amount);
     const toSave = roundCents(saving.reduce((sum, i) => sum + i.amount!, 0));
     const parts = [
-      pay.amount ? formatPeso(pay.amount) : "",
+      pay.amount ? `${pay.estimate ? "About " : ""}${formatPeso(pay.amount)}` : "",
       toSave ? `${formatPeso(toSave)} to savings` : "",
     ].filter(Boolean);
     out.push({
       send_on: pay.dueOn,
       kind: "payday",
       source: `payday|${pay.dueOn}`,
-      title: "Payday",
+      title: "Did your pay come in?",
       body: parts.join(" · "),
       url: "/",
     });

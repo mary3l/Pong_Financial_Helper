@@ -54,9 +54,22 @@ test("setup asks for wallets, savings and what you owe before Home", async ({
 
   // Your pay: a government employee on ₱30,000 a month, cutoffs 1–15 and 16–end, paid the 15th and 30th.
   await expect(page).toHaveURL("/setup/pay");
-  await (await hydrated(page.getByRole("textbox", { name: "Gross pay per month" }))).fill("30000");
-  await expect(page.getByText("Gross pay · estimates")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
+  const next = page.getByRole("button", { name: "Next" });
+  await (await hydrated(page.getByRole("button", { name: "Government employee" }))).click();
+  await next.click();
+  await page.getByRole("button", { name: /^Twice a month/ }).click();
+  await next.click();
+  await page.getByRole("button", { name: /^Fixed monthly salary/ }).click();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "When are your paydays?" })).toBeVisible();
+  await next.click();
+  await page.getByRole("textbox", { name: "Monthly salary" }).fill("30000");
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Do you get PERA?" })).toBeVisible();
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Where does your pay go?" })).toBeVisible();
+  await next.click();
 
   // What the office takes: Pong's estimates, and the payday they leave.
   await expect(page).toHaveURL("/setup/deductions");
@@ -65,7 +78,7 @@ test("setup asks for wallets, savings and what you owe before Home", async ({
   await expect(taken.getByText("Withholding tax")).toBeVisible();
   // Half of ₱30,000 a payday, minus what's taken that payday.
   await expect(page.getByRole("region", { name: "Your next paydays" })).toContainText(
-    /payday: ₱15,000 − ₱[\d,.]+ = ₱[\d,.]+/,
+    /payday: ₱15,000 − ₱[\d,.]+ taken = ₱[\d,.]+/,
   );
   // GSIS from the payslip: ₱3,000 instead of the ₱2,700 estimate.
   await (await hydrated(page.getByRole("textbox", { name: /GSIS/ }))).fill("3000");
@@ -105,8 +118,14 @@ test("setup asks for wallets, savings and what you owe before Home", async ({
   // Pay: the typed GSIS is still GSIS (it can go back to the estimate), and
   // tax is worked out after it: (₱30,000 − ₱3,000 − ₱750 − ₱200) × 12, 15% over ₱250,000, ÷ 12.
   await page.goto("/payroll");
-  await expect(page.getByRole("button", { name: "Use estimate" })).toHaveCount(1);
   await expect(page.getByText("₱782.50")).toBeVisible();
+  await (await hydrated(page.getByRole("button", { name: "Change GSIS" }))).click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(/estimate/i)
+      .first(),
+  ).toBeVisible();
 });
 
 test("a student skips pay and deductions, and plans until the next allowance", async ({
@@ -121,10 +140,10 @@ test("a student skips pay and deductions, and plans until the next allowance", a
   await expect(page).toHaveURL("/setup/savings");
   await (await hydrated(page.getByRole("link", { name: "Skip for now" }))).click();
 
-  // Your pay: Student, with the next allowance a week from now.
+  // Your pay: Student, then only the next allowance a week from now.
   await expect(page).toHaveURL("/setup/pay");
   await (await hydrated(page.getByRole("button", { name: "Student" }))).click();
-  await expect(page.getByText("How do you earn?")).toBeHidden();
+  await page.getByRole("button", { name: "Next" }).click();
   const inAWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
   await page.getByLabel("Next allowance").fill(inAWeek);
   await page.getByRole("button", { name: "Next" }).click();

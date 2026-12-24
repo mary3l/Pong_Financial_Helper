@@ -21,13 +21,13 @@ import {
   roundCents,
 } from "@/lib/money";
 
-/** Opens Add prefilled for an item, linked so saving logs that occurrence. */
 /** A payday's salary loan payments: logging it pays them from the pay. */
 function salaryLoanIds(item: ForecastItem): string[] {
   if (item.kind !== "payday") return [];
   return (item.pay?.deductions ?? []).flatMap((d) => (d.loanPaymentId ? [d.loanPaymentId] : []));
 }
 
+/** Opens Add prefilled for an item, linked so saving logs that occurrence. */
 export function prefillHref(item: ForecastItem): string {
   const query = new URLSearchParams({
     type: item.flow === "in" ? "income" : "expense",
@@ -42,10 +42,10 @@ export function prefillHref(item: ForecastItem): string {
   return `/add?${query}`;
 }
 
-// "Mark paid" for money going out, "Add income" for money coming in. Either
-// first asks which wallet (showing each one's balance before and after), then
-// logs the real transaction at the scheduled amount; undo deletes it, which
-// un-marks the item. An installment logs a transfer plus its fee; utang and
+// "Mark paid" for money going out, "Add income" for money coming in ("Add
+// pay" for a payday, which also asks how much came in). Either first asks
+// which wallet (showing each one's balance before and after), then logs the
+// real transaction; undo deletes it, which un-marks the item. An installment logs a transfer plus its fee; utang and
 // pautang settle the whole balance (a transfer, never spending).
 export function LogButton({
   item,
@@ -69,7 +69,15 @@ export function LogButton({
   const setAside = item.setAsideTo !== undefined;
   const label =
     labelAs ??
-    (incoming ? "Add income" : setAside ? "Set aside" : early ? "Pay early" : "Mark paid");
+    (item.kind === "payday"
+      ? "Add pay"
+      : incoming
+        ? "Add income"
+        : setAside
+          ? "Set aside"
+          : early
+            ? "Pay early"
+            : "Mark paid");
   // Scheduled items are in pesos, so dollar wallets aren't offered.
   const wallets = accounts.filter((a) => paysInPesos(a) && !a.archived && a.id !== item.setAsideTo);
 
@@ -90,7 +98,8 @@ export function LogButton({
               ? logPlanned(item.id, walletId)
               : logRecurring(
                   item.id,
-                  item.dueOn,
+                  // A payday moved to another day is logged under its usual date.
+                  item.scheduledOn ?? item.dueOn,
                   walletId,
                   amount ?? item.amount ?? undefined,
                   // Unticked in the payday checklist: not taken this time, so not paid.
@@ -120,8 +129,8 @@ export function LogButton({
 
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
-      {item.amount === null && !paid ? (
-        // No amount saved (a payday without net pay): type it in Add.
+      {item.amount === null && item.kind !== "payday" && !paid ? (
+        // No amount saved: type it in Add.
         <Link href={prefillHref(item)} className={buttonClass}>
           {label}
         </Link>
@@ -156,10 +165,10 @@ export function LogButton({
           {error}
         </p>
       )}
-      {picking && item.amount !== null && (
+      {picking && (item.amount !== null || item.kind === "payday") && (
         <WalletPicker
           item={item}
-          amount={item.amount}
+          amount={item.amount ?? 0}
           wallets={wallets}
           label={label}
           pending={pending}
@@ -171,6 +180,48 @@ export function LogButton({
         />
       )}
     </div>
+  );
+}
+
+/** "Add your pay" on its own, opened from Home's "Did your pay come in?" and Pay. */
+export function AddPaySheet({
+  item,
+  accounts,
+  onClose,
+}: {
+  item: ForecastItem;
+  accounts: Account[];
+  onClose: () => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const wallets = accounts.filter((a) => paysInPesos(a) && !a.archived);
+  return (
+    <WalletPicker
+      item={item}
+      amount={item.amount ?? 0}
+      wallets={wallets}
+      label="Add"
+      pending={pending}
+      error={error}
+      onConfirm={(walletId, amount, loanIds) => {
+        setError(null);
+        startTransition(async () => {
+          const result = await logRecurring(
+            item.id,
+            item.scheduledOn ?? item.dueOn,
+            walletId,
+            amount,
+            loanIds ?? [],
+          );
+          if (result.error) setError(result.error);
+          else onClose();
+        });
+      }}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+    />
   );
 }
 
@@ -196,24 +247,24 @@ function WalletPicker({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const incoming = item.flow === "in";
+  const isPay = item.kind === "payday";
   // A payday your office takes contributions from: a checklist of gross pay
   // and each deduction, ticked and editable, and what lands is the rest.
-  const breakdown = item.kind === "payday" ? (item.pay ?? null) : null;
+  const breakdown = isPay ? (item.pay ?? null) : null;
   const [pay, setPay] = useState(() => payTexts(breakdown));
   // Every deduction starts ticked: taken this payday.
   const [taken, setTaken] = useState(() => breakdown?.deductions.map(() => true) ?? []);
-  // Any other estimate (a payday without a breakdown, a bill that varies):
-  // first asks whether it's right; "No" opens the amount. Installments,
-  // utang and planned items log their own amounts.
-  const editable =
-    !breakdown &&
-    item.estimate &&
-    (item.kind === "payday" || item.kind === "income" || item.kind === "bill");
+  // A payday without one: the amount that came in, starting with the estimate.
+  const typesPay = isPay && !breakdown;
+  // Any other estimate (a bill that varies): first asks whether it's right;
+  // "No" opens the amount. Installments, utang and planned items log their
+  // own amounts.
+  const editable = item.estimate && (item.kind === "income" || item.kind === "bill");
   const [changing, setChanging] = useState(false);
-  const [typed, setTyped] = useState(() => String(estimate));
+  const [typed, setTyped] = useState(() => (estimate > 0 ? String(estimate) : ""));
   const parsed = breakdown
     ? netOf(pay, taken)
-    : editable && changing
+    : typesPay || (editable && changing)
       ? parseAmount(typed)
       : estimate;
   const valid = Number.isFinite(parsed) && parsed > 0;
@@ -224,7 +275,7 @@ function WalletPicker({
   );
   const [problem, setProblem] = useState<string | null>(null);
   const [chosen, setChosen] = useState(
-    () => wallets.find((w) => w.id === item.accountId)?.id ?? wallets[0].id,
+    () => (wallets.find((w) => w.id === item.accountId) ?? wallets[0])?.id ?? "",
   );
 
   useEffect(() => {
@@ -238,11 +289,13 @@ function WalletPicker({
     };
   }, []);
 
-  const heading = incoming
-    ? "Where does it go?"
-    : item.setAsideTo !== undefined
-      ? "Move it from"
-      : "Pay it from";
+  const heading = isPay
+    ? "Add your pay"
+    : incoming
+      ? "Where does it go?"
+      : item.setAsideTo !== undefined
+        ? "Move it from"
+        : "Pay it from";
 
   return (
     <dialog
@@ -258,7 +311,7 @@ function WalletPicker({
       className="m-0 mt-auto w-full max-w-none rounded-t-3xl bg-mint p-0 text-left text-ink backdrop:bg-scrim/50 lg:m-auto lg:max-w-[440px] lg:rounded-3xl lg:shadow-[0_24px_60px_rgba(18,48,42,0.35)]"
     >
       <form
-        className="flex max-h-[85dvh] flex-col gap-3 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid)
@@ -298,8 +351,7 @@ function WalletPicker({
             <p id={`log-estimate-${item.key}`} className="flex flex-col">
               <span className="font-bold">Is the estimate right?</span>
               <span className="text-footnote text-muted">
-                {formatPeso(estimate)} is{" "}
-                {item.kind === "payday" ? "what the payroll calculator expects" : "an estimate"}.
+                {formatPeso(estimate)} is an estimate.
               </span>
             </p>
             <div className="flex gap-2">
@@ -351,6 +403,39 @@ function WalletPicker({
           </div>
         )}
 
+        {typesPay && (
+          <div className="flex shrink-0 flex-col gap-2 rounded-2xl bg-card px-4 py-3">
+            <label htmlFor={`log-pay-${item.key}`} className="font-bold">
+              How much came in?
+            </label>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="absolute top-1/2 left-4 -translate-y-1/2 font-display text-2xl font-semibold text-muted"
+              >
+                ₱
+              </span>
+              <AmountInput
+                id={`log-pay-${item.key}`}
+                value={typed}
+                onChange={(v) => {
+                  setProblem(null);
+                  setTyped(v);
+                }}
+                placeholder="0.00"
+                className="h-16 w-full rounded-2xl border-2 border-line bg-card px-10 text-center font-display text-3xl font-semibold outline-none focus:border-sea-mark"
+              />
+            </div>
+            {estimate > 0 && (
+              <p className="text-center text-footnote text-muted">
+                {item.estimate
+                  ? "This is the estimate. Change it if it's different."
+                  : "Change it if it's different."}
+              </p>
+            )}
+          </div>
+        )}
+
         {breakdown && (
           <div className="shrink-0 rounded-2xl border-2 border-line px-4 py-3">
             <PayLines
@@ -370,8 +455,12 @@ function WalletPicker({
           </div>
         )}
 
-        <fieldset className="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-card px-1.5 py-1.5">
-          <legend className="sr-only">{heading}</legend>
+        <fieldset
+          className={`flex flex-col rounded-2xl ${isPay ? "shrink-0" : "min-h-0 overflow-y-auto"} bg-card px-1.5 py-1.5`}
+        >
+          <legend className={isPay ? "float-left px-2.5 pt-1.5 pb-1 font-bold" : "sr-only"}>
+            {isPay ? "Where did it go?" : heading}
+          </legend>
           {wallets.map((w) => {
             const after = roundCents(incoming ? w.balance + amount : w.balance - amount);
             const short = !incoming && after < 0;
@@ -422,7 +511,7 @@ function WalletPicker({
 
         <button
           type="submit"
-          disabled={pending || (breakdown !== null && !valid)}
+          disabled={pending || (breakdown !== null && !valid) || (isPay && !chosen)}
           className={`h-14 shrink-0 rounded-2xl text-lg font-extrabold disabled:opacity-60 ${
             incoming ? "bg-sun text-ink" : "bg-sea text-white"
           }`}
@@ -431,39 +520,54 @@ function WalletPicker({
             ? "Saving…"
             : breakdown && !valid
               ? "Check the amounts"
-              : `${label} · ${formatPeso(amount)}`}
+              : isPay
+                ? valid
+                  ? `Add ${formatPeso(amount)}`
+                  : "Add"
+                : `${label} · ${formatPeso(amount)}`}
         </button>
       </form>
     </dialog>
   );
 }
 
-type PayTexts = { gross: string; deductions: string[] };
+type PayTexts = {
+  gross: string;
+  deductions: string[];
+  /** PERA that comes with it. */
+  allowance?: string;
+  /** Anything else taken, just this payday. */
+  extras?: { name: string; amount: string }[];
+};
 
 function payTexts(breakdown: PayBreakdown | null): PayTexts {
   return {
     gross: breakdown ? String(breakdown.gross) : "",
     deductions: breakdown ? breakdown.deductions.map((d) => String(d.amount)) : [],
+    ...(breakdown?.allowance ? { allowance: String(breakdown.allowance.amount) } : {}),
   };
 }
 
 /**
- * Gross minus each deduction that's ticked (all of them without `taken`), or
- * NaN while an amount doesn't parse. An unticked one isn't checked at all.
+ * Gross minus each deduction that's ticked (all of them without `taken`) and
+ * anything else taken, plus the allowance, or NaN while an amount doesn't
+ * parse. An unticked one isn't checked at all; a blank one is ₱0.
  */
 export function netOf(texts: PayTexts, taken?: boolean[]): number {
   const gross = parseAmount(texts.gross);
   const counted = texts.deductions.filter((_, i) => taken?.[i] ?? true);
-  const amounts = counted.map((t) => (t.trim() ? parseAmount(t) : 0));
-  if (!(gross > 0) || amounts.some((t) => !(t >= 0))) return NaN;
-  return roundCents(gross - amounts.reduce((sum, t) => sum + t, 0));
+  const amountOf = (t: string) => (t.trim() ? parseAmount(t) : 0);
+  const amounts = [...counted, ...(texts.extras ?? []).map((x) => x.amount)].map(amountOf);
+  const allowance = amountOf(texts.allowance ?? "");
+  if (!(gross > 0) || !(allowance >= 0) || amounts.some((t) => !(t >= 0))) return NaN;
+  return roundCents(gross - amounts.reduce((sum, t) => sum + t, 0) + allowance);
 }
 
 /**
  * A payday as a checklist: gross pay, then each deduction with a tick (taken
- * this payday) and its amount, and what lands in the bank. Gross, contributions
- * and tax can be changed; a salary loan pays its scheduled payment, so only
- * its tick can.
+ * this payday) and its amount, anything else taken just this once, PERA, and
+ * the net pay that lands. Amounts can be changed; a salary loan pays its
+ * scheduled payment, so only its tick can.
  */
 function PayLines({
   id,
@@ -499,6 +603,9 @@ function PayLines({
       />
     </div>
   );
+  const extras = texts.extras ?? [];
+  const setExtra = (i: number, patch: Partial<(typeof extras)[number]>) =>
+    onChange({ ...texts, extras: extras.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   // Contributions, then tax and the rest, then salary loans: a heading over each.
   const groupOf = (d: PayBreakdown["deductions"][number]) =>
     d.loanPaymentId ? "Salary loans" : isContribution(d.kind) ? "Contributions" : "Taken too";
@@ -550,8 +657,40 @@ function PayLines({
           </div>
         );
       })}
+      {extras.map((x, i) => (
+        <div key={`x${i}`} className="flex min-h-10 items-center justify-between gap-2">
+          <input
+            aria-label="What else was taken"
+            value={x.name}
+            maxLength={40}
+            onChange={(e) => setExtra(i, { name: e.target.value })}
+            placeholder="What for?"
+            className={`${FIELD_CLASS} h-11 flex-1 px-3`}
+          />
+          {amountField(`x${i}`, x.name || "Something else taken", x.amount, (v) =>
+            setExtra(i, { amount: v }),
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => onChange({ ...texts, extras: [...extras, { name: "", amount: "" }] })}
+        className="h-11 self-start font-extrabold text-sea-dark"
+      >
+        + Add another
+      </button>
+      {breakdown.allowance && (
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={`pay-${id}-allowance`} className="min-w-0 flex-1 truncate font-bold">
+            + {breakdown.allowance.name}
+          </label>
+          {amountField("allowance", breakdown.allowance.name, texts.allowance ?? "", (v) =>
+            onChange({ ...texts, allowance: v }),
+          )}
+        </div>
+      )}
       <div className="flex items-baseline justify-between gap-3 border-t-2 border-line-soft pt-1.5">
-        <span className="font-extrabold">= Lands in the bank</span>
+        <span className="font-extrabold">= Net pay</span>
         <span className={`font-extrabold ${net > 0 ? "" : "text-coral-text"}`}>
           {Number.isFinite(net) && net > 0 ? formatPeso(net) : "Check the amounts"}
         </span>

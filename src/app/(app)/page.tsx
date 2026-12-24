@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { after, connection } from "next/server";
 import { Suspense, cache } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { ForecastChart } from "@/components/forecast-chart";
 import { ChevronIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
+import { CheckPayMonth, DidPayComeIn, PayReceived } from "@/components/pay-prompt";
 import { Pong } from "@/components/pong";
 import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 import { TransactionList } from "@/components/transaction-list";
@@ -20,6 +22,7 @@ import {
   getUserCategories,
   getCapLines,
   getCashSpent,
+  getPayPrompt,
   getPlanInputs,
   getTransactions,
   withoutArchived,
@@ -32,7 +35,13 @@ import {
   formatShortDay,
   today as getToday,
 } from "@/lib/dates";
-import { itemLabel, lowestBetween, nextUnreceivedPayday, type ForecastItem } from "@/lib/forecast";
+import {
+  itemLabel,
+  lowestBetween,
+  nextUnreceivedPayday,
+  payText,
+  type ForecastItem,
+} from "@/lib/forecast";
 import { getUsdRate } from "@/lib/fx";
 import {
   accountTypeLabel,
@@ -48,6 +57,7 @@ import {
   purposeLabel,
   roundCents,
 } from "@/lib/money";
+import { NOT_YET_COOKIE, saidNotYet } from "@/lib/pay-prompt";
 import { PLAN_DAYS, planToday, weekStartOf } from "@/lib/payment-plan";
 import { isContribution } from "@/lib/payroll";
 import { dueDate, isOverdue } from "@/lib/people";
@@ -70,7 +80,9 @@ export default function HomePage() {
       </Suspense>
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex flex-col gap-5">
+          {/* Together, so Safe to spend doesn't jump down when there's a question about your pay. */}
           <Suspense fallback={<SafeToSpendSkeleton />}>
+            <PayQuestion />
             <SafeToSpend />
           </Suspense>
 
@@ -263,6 +275,29 @@ async function SafeToSpend() {
   );
 }
 
+/** What to ask about your pay today, leaving out a payday you said "Not yet" to. */
+const loadPayQuestion = cache(async () => {
+  const today = await loadToday();
+  const [prompt, jar] = await Promise.all([getPayPrompt(today), cookies()]);
+  const notYet =
+    prompt.waiting !== null &&
+    saidNotYet(jar.get(NOT_YET_COOKIE)?.value, prompt.waiting.item.key, today);
+  return notYet ? { ...prompt, waiting: null } : prompt;
+});
+
+/** First on Home: did your pay come in, is this month's right, or what just landed. */
+async function PayQuestion() {
+  const [today, { waiting, received, month }, { accounts }] = await Promise.all([
+    loadToday(),
+    loadPayQuestion(),
+    loadPlan(),
+  ]);
+  if (waiting)
+    return <DidPayComeIn key={waiting.item.key} {...waiting} accounts={accounts} today={today} />;
+  if (received) return <PayReceived {...received} accounts={accounts} today={today} />;
+  return month ? <CheckPayMonth {...month} today={today} /> : null;
+}
+
 async function Overdue() {
   const [today, { people }] = await Promise.all([loadToday(), loadPlan()]);
   const overdue = people.filter((p) => isOverdue(p, today));
@@ -286,11 +321,18 @@ async function Overdue() {
 }
 
 async function ComingUp() {
-  const [today, { items, accounts }] = await Promise.all([loadToday(), loadPlan()]);
+  const [today, { items, accounts }, { waiting }] = await Promise.all([
+    loadToday(),
+    loadPlan(),
+    loadPayQuestion(),
+  ]);
   // Everything still to come in the next 7 days, plus late planned items.
   // Once received or paid it's done and drops off (Plan still has its undo).
   const weekOut = addDays(today, 7);
-  const dueSoon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
+  // A payday that's being asked about at the top isn't listed twice.
+  const dueSoon = items.filter(
+    (i) => i.dueOn < weekOut && !i.transactionId && i.key !== waiting?.item.key,
+  );
   const hasScheduled = items.some((i) => i.kind !== "planned");
   return (
     <div className="rounded-2xl bg-card px-4 py-1.5">
@@ -566,9 +608,14 @@ function DueRow({
         {item.pay && !paid && (
           <details className="text-footnote text-muted">
             <summary className="w-fit cursor-pointer font-bold text-sea-dark">
-              {formatPeso(item.pay.gross)} −{" "}
-              {formatPeso(roundCents(item.pay.gross - (item.amount ?? 0)))} taken
+              {payText(item.pay)}
             </summary>
+            {item.pay.allowance && (
+              <p className="mt-1 flex justify-between gap-3">
+                <span>+ {item.pay.allowance.name}</span>
+                <span>{formatPeso(item.pay.allowance.amount)}</span>
+              </p>
+            )}
             {/* Contributions first, right after gross pay; then tax, the rest and salary loans. */}
             {[
               item.pay.deductions.filter((d) => isContribution(d.kind)),

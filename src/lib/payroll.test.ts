@@ -27,6 +27,10 @@ import {
   salaryLoansOf,
   withholdingTax,
   minutesLate,
+  monthToCheck,
+  paySummary,
+  paydayLabel,
+  paydaysIn,
   overtimeMinutes,
   pagibigContribution,
   paydayAmounts,
@@ -841,5 +845,268 @@ describe("salary loans", () => {
     );
     expect(amounts["2026-11-15"].amount).toBe(13000);
     expect(amounts["2026-11-30"]).toMatchObject({ amount: 11000, gross: 13000 });
+  });
+});
+
+describe("every kind of pay", () => {
+  // The amounts on a government payslip paid by the week, with nobody's details.
+  const taken = [
+    { id: "g", name: "GSIS", kind: "gsis" as const, amount: 1882.26, taken: "each" as const },
+    { id: "p", name: "PhilHealth", kind: "philhealth" as const, amount: 522.85 },
+    { id: "i", name: "Pag-IBIG", kind: "pagibig" as const, amount: 418.28 },
+    { id: "f", name: "Provident Fund", kind: "other" as const, amount: 209.14 },
+  ].map((d) => ({ ...d, taken: "each" as const }));
+  const salaried = (frequency: "weekly" | "twice_monthly" | "monthly"): PayrollRecords => ({
+    settings: {
+      ...settings,
+      monthlyPay: 20914,
+      dailyRate: 950.64,
+      overtimeRate: 1.25,
+      frequency,
+      employment: "government",
+      allowance: 2000,
+    },
+    days: [],
+    overtime: [],
+    deductions: taken,
+  });
+  const fridays = { frequency: "weekly" as const, day1: 5, day2: null };
+  const kinsenas = { frequency: "twice_monthly" as const, day1: 15, day2: 30 };
+  const list = (
+    records: PayrollRecords,
+    schedule: Parameters<typeof paydayAmounts>[1],
+    from: string,
+    until: string,
+  ) =>
+    Object.values(paydayAmounts(records, schedule, from, until, "2026-12-24")).map((a) => a.amount);
+  const total = (amounts: number[]) =>
+    Math.round(amounts.reduce((sum, a) => sum + a, 0) * 100) / 100;
+
+  it("matches the payslip in a month with 4 paydays", () => {
+    expect(list(salaried("weekly"), fridays, "2027-02-01", "2027-03-01")).toEqual([
+      6470, 4471.47, 4470, 4470,
+    ]);
+  });
+
+  it("divides by 5 in a month with 5 paydays, to the same total", () => {
+    const january = list(salaried("weekly"), fridays, "2027-01-01", "2027-02-01");
+    expect(january).toEqual([5576, 3577.47, 3576, 3576, 3576]);
+    expect(total(january)).toBe(19881.47);
+  });
+
+  it("says how each week is worked out: gross − taken + PERA = net", () => {
+    const amounts = paydayAmounts(
+      salaried("weekly"),
+      fridays,
+      "2027-02-01",
+      "2027-03-01",
+      "2026-12-24",
+    );
+    for (const a of Object.values(amounts)) {
+      const off = total(a.deductions!.map((d) => d.amount));
+      expect(total([a.gross!, -off, a.allowance?.amount ?? 0])).toBe(a.amount);
+      expect(a.share).toBe(true);
+    }
+    expect(amounts["2027-02-05"].allowance).toEqual({ name: "PERA", amount: 2000 });
+    expect(amounts["2027-02-12"].allowance).toBeUndefined();
+    expect(total(Object.values(amounts).map((a) => a.gross!))).toBe(20914);
+  });
+
+  it("takes a missed day off the week that pays for it", () => {
+    const records = salaried("weekly");
+    // Wednesday Feb 3 is in the week paid on Feb 12.
+    records.days = [
+      { date: "2027-02-03", status: "leave", leaveType: "sick", note: null, timeIn: null },
+    ];
+    expect(list(records, fridays, "2027-02-01", "2027-03-01")).toEqual([6470, 3520.83, 4470, 4470]);
+    records.days = [{ ...records.days[0], paid: true }];
+    expect(list(records, fridays, "2027-02-01", "2027-03-01")[1]).toBe(4471.47);
+  });
+
+  it("splits a monthly salary in half twice a month, PERA on the first", () => {
+    expect(list(salaried("twice_monthly"), kinsenas, "2027-03-01", "2027-04-01")).toEqual([
+      10940.73, 8940.74,
+    ]);
+  });
+
+  it("pays it all at once by the month", () => {
+    const monthly = { frequency: "monthly" as const, day1: 30, day2: null };
+    expect(list(salaried("monthly"), monthly, "2027-03-01", "2027-04-01")).toEqual([19881.47]);
+  });
+
+  it("takes absences and lates off, and adds overtime", () => {
+    const records = salaried("twice_monthly");
+    records.days = [
+      { date: "2027-02-17", status: "off", leaveType: null, note: null, timeIn: null },
+      { date: "2027-02-18", status: "worked", leaveType: null, note: null, timeIn: "08:30" },
+    ];
+    records.overtime = [{ date: "2027-02-19", start: "17:00", end: "19:00" }];
+    expect(list(records, kinsenas, "2027-03-15", "2027-03-16")).toEqual([10227.75]);
+  });
+
+  it("pays per day worked, deductions split over the paydays", () => {
+    const perDay: PayrollRecords = {
+      settings: { ...settings, dailyRate: 620, frequency: "twice_monthly", employment: "private" },
+      days: [],
+      overtime: [],
+      deductions: [{ id: "s", name: "SSS", kind: "sss", amount: 1216, taken: "each" }],
+    };
+    // 9 work days Feb 16–28, then 11 in Mar 1–15.
+    expect(list(perDay, kinsenas, "2027-03-01", "2027-04-01")).toEqual([4972, 6212]);
+    // Paid leave still gets the day's pay.
+    perDay.days = [
+      { date: "2027-02-17", status: "leave", leaveType: "sick", note: null, timeIn: null },
+    ];
+    expect(list(perDay, kinsenas, "2027-03-15", "2027-03-16")).toEqual([4352]);
+    perDay.days[0].paid = true;
+    expect(list(perDay, kinsenas, "2027-03-15", "2027-03-16")).toEqual([4972]);
+  });
+
+  it("spreads deductions over every work day paid daily", () => {
+    const daily: PayrollRecords = {
+      settings: { ...settings, dailyRate: 620, frequency: "daily", employment: "private" },
+      days: [],
+      overtime: [],
+      deductions: [{ id: "s", name: "SSS", kind: "sss", amount: 1216, taken: "each" }],
+    };
+    const everyWorkDay = {
+      frequency: "daily" as const,
+      day1: 1,
+      day2: null,
+      weekdays: [1, 2, 3, 4, 5],
+    };
+    const march = list(daily, everyWorkDay, "2027-03-01", "2027-04-01");
+    expect(march).toHaveLength(23);
+    expect(march[0]).toBe(567.13);
+    expect(total(march)).toBe(23 * 620 - 1216);
+  });
+
+  it("uses the amounts you typed for a month, and only that month", () => {
+    const records = salaried("weekly");
+    records.months = { "2027-01": [5576, 3577.47, 3076, 3576, 0], "2027-02": null };
+    expect(list(records, fridays, "2027-01-01", "2027-02-01")).toEqual([
+      5576, 3577.47, 3076, 3576, 0,
+    ]);
+    expect(list(records, fridays, "2027-02-01", "2027-03-01")[0]).toBe(6470);
+    // Typed for 5 paydays, but the payday moved to a weekday with 4: Pong's again.
+    const mondays = { ...fridays, day1: 1 };
+    expect(list(records, mondays, "2027-01-01", "2027-02-01")).toEqual([6470, 4471.47, 4470, 4470]);
+  });
+
+  it("still pays a salary loan from an amount you typed", () => {
+    const records = salaried("weekly");
+    records.months = { "2027-02": [6470, 4471.47, 4470, 3000] };
+    records.salaryLoans = [{ paymentId: "p1", name: "MPL", amount: 1470, month: "2027-02" }];
+    const last = paydayAmounts(records, fridays, "2027-02-26", "2027-02-27", "2026-12-24");
+    expect(last["2027-02-26"]).toMatchObject({ amount: 3000, gross: 4470, edited: true });
+    expect(last["2027-02-26"].deductions).toHaveLength(1);
+  });
+
+  it("leaves out pay from before you started, on a monthly salary", () => {
+    const records = salaried("twice_monthly");
+    records.settings.startedOn = "2027-02-22";
+    records.settings.allowance = 0;
+    records.deductions = [];
+    // Feb 1–15 was all before; Feb 16–28 is missing its first 4 work days.
+    expect(list(records, kinsenas, "2027-02-28", "2027-03-16")).toEqual([0, 6654.44]);
+  });
+
+  it("names each payday", () => {
+    const names = (schedule: Parameters<typeof paydayLabel>[1]) =>
+      paydaysIn("2027-01", schedule).map((d) => paydayLabel(d, schedule));
+    expect(names(fridays)).toEqual(["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"]);
+    expect(names(kinsenas)).toEqual(["1st payday", "2nd payday"]);
+    expect(names({ frequency: "monthly", day1: 30, day2: null })).toEqual(["Payday"]);
+    expect(names({ frequency: "daily", day1: 1, day2: null, weekdays: [1] })[0]).toBe("Mon");
+  });
+
+  describe("how a month is worked out", () => {
+    const sum = (
+      records: PayrollRecords,
+      schedule: Parameters<typeof paydaysIn>[1],
+      month: string,
+    ) => paySummary(records, schedule, paydaysIn(month, schedule), "2026-12-24");
+
+    it("weekly: the salary − what's taken, ÷ the paydays, + PERA", () => {
+      expect(sum(salaried("weekly"), fridays, "2027-01")).toEqual({
+        salary: 20914,
+        days: 25,
+        dailyRate: 950.64,
+        base: expect.any(Number),
+        missed: 0,
+        extra: 0,
+        taken: 3032.53,
+        allowance: 2000,
+        paydays: 5,
+        each: 3576,
+      });
+      // Something off one payday only: no usual week to show.
+      const records = salaried("weekly");
+      records.deductions = [...records.deductions!, { id: "u", name: "Union", amount: 100 }];
+      expect(sum(records, fridays, "2027-01")).toMatchObject({ taken: 3132.53, each: null });
+    });
+
+    it("twice a month: the whole salary, absences and overtime on their own", () => {
+      const records = salaried("twice_monthly");
+      records.days = [
+        { date: "2027-02-17", status: "off", leaveType: null, note: null, timeIn: null },
+        { date: "2027-02-18", status: "worked", leaveType: null, note: null, timeIn: "08:30" },
+        { date: "2027-02-20", status: "worked", leaveType: null, note: null, timeIn: null },
+      ];
+      records.overtime = [{ date: "2027-02-19", start: "17:00", end: "19:00" }];
+      expect(sum(records, kinsenas, "2027-03")).toMatchObject({
+        salary: 20914,
+        missed: 1010.06,
+        extra: 1247.72,
+        taken: 3032.53,
+        allowance: 2000,
+        each: null,
+      });
+    });
+
+    it("per day: the days and the rate, unless it changed", () => {
+      const perDay: PayrollRecords = {
+        settings: { ...settings, dailyRate: 620, frequency: "twice_monthly" },
+        days: [],
+        overtime: [],
+      };
+      expect(sum(perDay, kinsenas, "2027-03")).toMatchObject({
+        salary: null,
+        days: 20,
+        dailyRate: 620,
+        base: 12400,
+      });
+      perDay.changes = [{ ...settings, dailyRate: 700, from: "2027-03-01" }];
+      expect(sum(perDay, kinsenas, "2027-03")).toMatchObject({ dailyRate: null, base: 13280 });
+    });
+
+    it("has nothing to explain for a month you typed, or no paydays", () => {
+      const records = salaried("weekly");
+      records.months = { "2027-02": [1, 2, 3, 4] };
+      expect(sum(records, fridays, "2027-02")).toBeNull();
+      expect(paySummary(records, fridays, [], "2026-12-24")).toBeNull();
+    });
+  });
+
+  it("asks about a weekly month from 3 days before its first payday, once", () => {
+    const records: PayrollRecords = { ...salaried("weekly"), months: {} };
+    expect(monthToCheck(records, fridays, "2026-12-28")).toBeNull();
+    expect(monthToCheck(records, fridays, "2026-12-29")).toEqual({
+      month: "2027-01",
+      paydays: ["2027-01-01", "2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"],
+    });
+    expect(monthToCheck(records, fridays, "2027-01-02")).toBeNull();
+    expect(monthToCheck({ ...records, months: { "2027-01": null } }, fridays, "2027-01-01")).toBe(
+      null,
+    );
+    // Before migration 0035 there's nowhere to keep the answer.
+    expect(monthToCheck(salaried("weekly"), fridays, "2027-01-01")).toBeNull();
+    // Only for a salary paid by the week: per day and twice a month follow your days.
+    expect(
+      monthToCheck({ ...salaried("twice_monthly"), months: {} }, kinsenas, "2027-01-15"),
+    ).toBeNull();
+    const perDay: PayrollRecords = { ...salaried("weekly"), months: {} };
+    perDay.settings.monthlyPay = null;
+    expect(monthToCheck(perDay, fridays, "2027-01-01")).toBeNull();
   });
 });

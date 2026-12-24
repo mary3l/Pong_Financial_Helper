@@ -88,6 +88,7 @@ describe("pushReminders", () => {
         id: "p",
         name: "Pay",
         amount: 18500,
+        estimate: true,
         dueOn: "2026-12-15",
       }),
       item({
@@ -103,8 +104,8 @@ describe("pushReminders", () => {
         send_on: "2026-12-15",
         kind: "payday",
         source: "payday|2026-12-15",
-        title: "Payday",
-        body: "₱18,500 · ₱2,000 to savings",
+        title: "Did your pay come in?",
+        body: "About ₱18,500 · ₱2,000 to savings",
         url: "/",
       },
     ]);

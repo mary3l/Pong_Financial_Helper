@@ -1,5 +1,5 @@
 import { addDays, dateInMonth } from "@/lib/dates";
-import { roundCents } from "@/lib/money";
+import { formatPeso, roundCents } from "@/lib/money";
 import type { DeductionKind } from "@/lib/payroll";
 import { amountOn, nextOccurrence, occurrences, type Schedule } from "@/lib/schedule";
 
@@ -49,11 +49,11 @@ export type ForecastItem = {
   setAsideTo?: string | null;
   /** Contributions the payroll calculator manages (SSS, PhilHealth, Pag-IBIG). You pay them yourself. */
   fromPayroll?: boolean;
-  /** Payday: pay before what your office takes, and each contribution it takes. `amount` is what's left. */
+  /** Payday: pay before what your office takes or adds, and each one. `amount` is what lands. */
   pay?: PayBreakdown;
 };
 
-/** A payday's gross pay and what your office takes from it: contributions, tax, salary loan payments. */
+/** A payday's gross pay, what your office takes from it (contributions, tax, salary loan payments), and PERA. */
 export type PayBreakdown = {
   gross: number;
   deductions: {
@@ -66,7 +66,19 @@ export type PayBreakdown = {
     /** A salary loan's scheduled payment: logging the payday pays it. */
     loanPaymentId?: string;
   }[];
+  /** PERA or another allowance that comes with it. */
+  allowance?: { name: string; amount: number };
 };
+
+/** "₱14,300 − ₱3,756 taken + ₱2,000 PERA": how a payday's amount comes about. */
+export function payText(pay: PayBreakdown): string {
+  const taken = roundCents(pay.deductions.reduce((sum, d) => sum + d.amount, 0));
+  return [
+    formatPeso(pay.gross),
+    taken > 0 ? ` − ${formatPeso(taken)} taken` : "",
+    pay.allowance ? ` + ${formatPeso(pay.allowance.amount)} ${pay.allowance.name}` : "",
+  ].join("");
+}
 
 export type ScheduleInputs = {
   recurring: (Schedule & {
@@ -111,6 +123,11 @@ export type ScheduleInputs = {
       paidOn?: string;
       gross?: number;
       deductions?: PayBreakdown["deductions"];
+      allowance?: PayBreakdown["allowance"];
+      /** You typed it for the month: 0 means there's no pay that day. */
+      edited?: boolean;
+      /** A week's share of a salary: only the amount matters, unless a loan is paid from it. */
+      share?: boolean;
     }
   >;
   /** BNPL and loan payments (Phase 3). */
@@ -192,6 +209,12 @@ export function scheduledItems(
     }
     for (const date of occurrences(r, from, end)) {
       const payroll = r.kind === "payday" ? paydayAmounts[date] : undefined;
+      if (payroll?.edited && payroll.amount === 0) continue;
+      const taken = payroll?.deductions ?? [];
+      const showsPay =
+        payroll?.gross !== undefined &&
+        (!payroll.share || taken.some((d) => d.loanPaymentId)) &&
+        (taken.length > 0 || payroll.allowance !== undefined);
       items.push({
         key: `${r.kind}|${r.id}|${date}`,
         kind: r.kind,
@@ -208,17 +231,18 @@ export function scheduledItems(
         estimate: payroll ? payroll.estimate : r.amountVaries,
         transactionId: logged.get(`${r.id}|${date}`) ?? null,
         ...(r.payrollKey ? { fromPayroll: true } : {}),
-        ...(payroll?.deductions?.length
+        ...(showsPay
           ? {
               pay: {
-                gross: payroll.gross!,
-                deductions: payroll.deductions.map((d) => ({
+                gross: payroll!.gross!,
+                deductions: taken.map((d) => ({
                   name: d.name,
                   amount: d.amount,
                   ...(d.estimated ? { estimated: true } : {}),
                   ...(d.kind ? { kind: d.kind } : {}),
                   ...(d.loanPaymentId ? { loanPaymentId: d.loanPaymentId } : {}),
                 })),
+                ...(payroll!.allowance ? { allowance: payroll!.allowance } : {}),
               },
             }
           : {}),

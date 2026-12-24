@@ -39,8 +39,15 @@ async function Deductions() {
   const today = getToday();
   const [payroll, recurring] = await Promise.all([getPayroll(today), getRecurringItems()]);
   const payday = recurring.find((r) => r.kind === "payday");
-  // Nothing to take without pay set up, or for the self-employed: on to what you owe.
-  if (!payroll || payroll === "missing" || !payday || !isEmployee(payroll.settings.employment))
+  // Nothing to take without pay set up, from pay that changes each time, or
+  // for the self-employed: on to what you owe.
+  if (
+    !payroll ||
+    payroll === "missing" ||
+    !payday ||
+    payroll.settings.varies ||
+    !isEmployee(payroll.settings.employment)
+  )
     redirect("/setup/credit");
   return (
     <DeductionsStep

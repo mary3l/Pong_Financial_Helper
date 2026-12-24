@@ -42,6 +42,35 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe("logging pay that changes each time", () => {
+  const payday = {
+    id: "p1",
+    kind: "payday",
+    name: "Payday",
+    amount: 15000,
+    amount_varies: true,
+    account_id: "bank",
+    category: null,
+  };
+  const guess = () => db.table("recurring_items")[0].amount;
+
+  it("keeps what came in as the guess for the next one", async () => {
+    useDb({ accounts: wallets, recurring_items: [payday] });
+    expect(await logRecurring("p1", "2026-11-15", "bank", 18200)).toEqual({});
+    expect(guess()).toBe(18200);
+  });
+
+  it("leaves it when Pong works it out, or you set amounts per payday", async () => {
+    useDb({ accounts: wallets, recurring_items: [payday], payroll_settings: [{ user_id: "u" }] });
+    await logRecurring("p1", "2026-11-15", "bank", 18200);
+    expect(guess()).toBe(15000);
+
+    useDb({ accounts: wallets, recurring_items: [{ ...payday, pay_amounts: [14000, 16000] }] });
+    await logRecurring("p1", "2026-11-15", "bank", 18200);
+    expect(guess()).toBe(15000);
+  });
+});
+
 describe("logRecurring", () => {
   const bill = {
     id: "b1",

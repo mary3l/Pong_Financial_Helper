@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logRecurring } from "@/app/plan-actions";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
-import { LogButton } from "./log-button";
+import { LogButton, netOf } from "./log-button";
 
 // The Server Actions are tested on their own; here they're stand-ins so we can
 // see what the payday checklist sends.
@@ -65,7 +65,7 @@ const payday: ForecastItem = {
 async function openChecklist(item: ForecastItem = payday) {
   const user = userEvent.setup();
   render(<LogButton item={item} accounts={[bank]} />);
-  await user.click(screen.getByRole("button", { name: `Add income: ${item.name}` }));
+  await user.click(screen.getByRole("button", { name: `Add pay: ${item.name}` }));
   return { user, sheet: within(screen.getByRole("dialog")) };
 }
 
@@ -90,7 +90,7 @@ describe("payday checklist", () => {
   it("unticking one adds it back to what lands", async () => {
     const { user, sheet } = await openChecklist();
     await user.click(tick(sheet, "Withholding tax"));
-    expect(sheet.getByRole("button", { name: /Add income · ₱10,955.50/ })).toBeEnabled();
+    expect(sheet.getByRole("button", { name: "Add ₱10,955.50" })).toBeEnabled();
   });
 
   it("changing a contribution changes what lands, and that's what's logged", async () => {
@@ -98,7 +98,7 @@ describe("payday checklist", () => {
     const philhealth = sheet.getByRole("textbox", { name: "PhilHealth" });
     await user.clear(philhealth);
     await user.type(philhealth, "400", { skipClick: true });
-    await user.click(sheet.getByRole("button", { name: /Add income · ₱10,501$/ }));
+    await user.click(sheet.getByRole("button", { name: "Add ₱10,501" }));
     expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "bank", 10501, ["lp1"]);
   });
 
@@ -107,7 +107,7 @@ describe("payday checklist", () => {
     // Tick only: its amount is the loan's scheduled payment.
     expect(sheet.queryByRole("textbox", { name: "GSIS loan (3 of 24)" })).not.toBeInTheDocument();
     await user.click(tick(sheet, "GSIS loan (3 of 24)"));
-    await user.click(sheet.getByRole("button", { name: /Add income · ₱12,043.50/ }));
+    await user.click(sheet.getByRole("button", { name: "Add ₱12,043.50" }));
     expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "bank", 12043.5, []);
   });
 
@@ -120,9 +120,74 @@ describe("payday checklist", () => {
     expect(logRecurring).not.toHaveBeenCalled();
   });
 
-  it("a payday without a breakdown still asks whether the estimate is right", async () => {
-    const { sheet } = await openChecklist({ ...payday, pay: undefined });
-    expect(sheet.getByText("Is the estimate right?")).toBeInTheDocument();
+  it("adds PERA, and takes off anything else you add for this payday", async () => {
+    const { user, sheet } = await openChecklist({
+      ...payday,
+      amount: 12543.5,
+      pay: { ...payday.pay!, allowance: { name: "PERA", amount: 2000 } },
+    });
+    expect(sheet.getByRole("textbox", { name: "PERA" })).toHaveValue("2000");
+    expect(sheet.getByRole("button", { name: "Add ₱12,543.50" })).toBeEnabled();
+
+    await user.click(sheet.getByRole("button", { name: "+ Add another" }));
+    await user.type(sheet.getByRole("textbox", { name: "What else was taken" }), "Cash advance");
+    await user.tab();
+    expect(sheet.getByRole("textbox", { name: "Cash advance" })).toHaveFocus();
+    await user.keyboard("500");
+    await user.click(sheet.getByRole("button", { name: "Add ₱12,043.50" }));
+    expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "bank", 12043.5, ["lp1"]);
+  });
+
+  it("logs a payday that moved under its usual date", async () => {
+    const { user, sheet } = await openChecklist({
+      ...payday,
+      dueOn: "2026-12-01",
+      scheduledOn: "2026-11-30",
+    });
+    await user.click(sheet.getByRole("button", { name: "Add ₱10,543.50" }));
+    expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "bank", 10543.5, ["lp1"]);
+  });
+});
+
+describe("a payday with only an amount", () => {
+  const plain = { ...payday, pay: undefined };
+
+  it("asks how much came in, starting with the estimate, and where it went", async () => {
+    const { user, sheet } = await openChecklist(plain);
+    expect(sheet.getByRole("heading", { name: "Add your pay" })).toBeInTheDocument();
+    const amount = sheet.getByRole("textbox", { name: "How much came in?" });
+    expect(amount).toHaveValue("10543.5");
+    expect(sheet.getByRole("group", { name: "Where did it go?" })).toBeInTheDocument();
+    expect(sheet.getByText("After: ₱10,783.50")).toBeInTheDocument();
     expect(sheet.queryByRole("checkbox")).not.toBeInTheDocument();
+
+    await user.clear(amount);
+    await user.type(amount, "9800", { skipClick: true });
+    await user.click(sheet.getByRole("button", { name: "Add ₱9,800" }));
+    expect(logRecurring).toHaveBeenCalledWith("pay", "2026-11-30", "bank", 9800, []);
+  });
+
+  it("starts blank when there's no guess, and needs an amount", async () => {
+    const { user, sheet } = await openChecklist({ ...plain, amount: null });
+    expect(sheet.getByRole("textbox", { name: "How much came in?" })).toHaveValue("");
+    await user.click(sheet.getByRole("button", { name: "Add" }));
+    expect(sheet.getByRole("alert")).toHaveTextContent("Enter how much came in.");
+    expect(logRecurring).not.toHaveBeenCalled();
+  });
+});
+
+describe("netOf", () => {
+  it("is gross minus what's ticked and added, plus the allowance", () => {
+    const texts = {
+      gross: "10457",
+      deductions: ["941.13", "261.43"],
+      allowance: "2000",
+      extras: [{ name: "Loan", amount: "1000" }],
+    };
+    expect(netOf(texts)).toBe(10254.44);
+    expect(netOf(texts, [true, false])).toBe(10515.87);
+    // Blank is ₱0, anything that isn't an amount doesn't add up.
+    expect(netOf({ ...texts, extras: [{ name: "", amount: "" }] })).toBe(11254.44);
+    expect(netOf({ ...texts, allowance: "abc" })).toBeNaN();
   });
 });

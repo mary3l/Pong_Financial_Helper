@@ -15,6 +15,7 @@ import {
 import { addDays, formatShortDay, today as getToday } from "@/lib/dates";
 import { getUsdRate } from "@/lib/fx";
 import { formatPeso, isDebt, isSpendable, pesoTotal, roundCents } from "@/lib/money";
+import { payText } from "@/lib/forecast";
 import { paydayAmounts, salaryLoansOf, type PayrollRecords } from "@/lib/payroll";
 import { dueDate, isOverdue, type Person } from "@/lib/people";
 import { payPerMonth as monthlyPay } from "@/lib/schedule";
@@ -176,13 +177,18 @@ async function Wallets() {
               {pay
                 ? [
                     `${formatShortDay(pay.date, today)} payday`,
-                    pay.gross !== undefined
-                      ? `${formatPeso(pay.gross)} − ${formatPeso(roundCents(pay.gross - pay.amount))} taken`
+                    // A week of a salary: only what lands matters.
+                    pay.gross !== undefined && !pay.share
+                      ? payText({
+                          gross: pay.gross,
+                          deductions: pay.deductions ?? [],
+                          allowance: pay.allowance,
+                        })
                       : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")
-                : "Gross pay, contributions, tax, salary loans"}
+                : "When it comes in and how much"}
             </span>
           </span>
           {pay && (
@@ -411,13 +417,17 @@ function formatMonth(date: string): string {
   );
 }
 
-/** The next payday, with what your office takes from it. */
+/** The next payday, with what your office takes from it. Null: nothing to work it out from. */
 function nextPay(
   records: PayrollRecords,
   payday: Parameters<typeof paydayAmounts>[1],
   today: string,
 ) {
+  if (records.settings.varies) return null;
   const amounts = paydayAmounts(records, payday, today, addDays(today, 62), today);
-  const date = Object.keys(amounts).sort()[0];
+  // A week you typed as no pay isn't a payday.
+  const date = Object.keys(amounts)
+    .sort()
+    .find((d) => amounts[d].amount > 0);
   return date ? { date, ...amounts[date] } : null;
 }

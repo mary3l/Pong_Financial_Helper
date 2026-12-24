@@ -149,7 +149,7 @@ export function PaydayPicker({
 }: {
   value: PaydayChoice;
   onChange: (next: PaydayChoice) => void;
-  /** Which kinds to offer, in order. */
+  /** Which kinds to offer, in order. Just one: it's already picked, so no chips. */
   kinds: PayKind[];
   idPrefix: string;
   /** The heading the kind chips belong to. */
@@ -157,7 +157,7 @@ export function PaydayPicker({
 }) {
   const set = (patch: Partial<PaydayChoice>) => onChange({ ...value, ...patch });
   const daySelect = (id: string, day: number, onPick: (v: number) => void, label: string) => (
-    <div className="flex flex-1 flex-col gap-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
       <label htmlFor={id} className="text-sm font-bold">
         {label}
       </label>
@@ -178,18 +178,20 @@ export function PaydayPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
-        {kinds.map((k) => (
-          <ChoiceChip
-            key={k}
-            selected={value.kind === k}
-            onClick={() => set({ kind: k })}
-            className={value.kind === k ? "" : "bg-mint"}
-          >
-            {PAY_KIND_LABELS[k]}
-          </ChoiceChip>
-        ))}
-      </div>
+      {kinds.length > 1 && (
+        <div role="group" aria-labelledby={labelledBy} className="flex flex-wrap gap-2">
+          {kinds.map((k) => (
+            <ChoiceChip
+              key={k}
+              selected={value.kind === k}
+              onClick={() => set({ kind: k })}
+              className={value.kind === k ? "" : "bg-mint"}
+            >
+              {PAY_KIND_LABELS[k]}
+            </ChoiceChip>
+          ))}
+        </div>
+      )}
 
       {value.kind === "daily" && (
         <div className="flex flex-col gap-1.5">
@@ -274,7 +276,7 @@ export function PaydayPicker({
       )}
 
       {value.kind === "twice_monthly" && (
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           {daySelect(
             `${idPrefix}-day1`,
             value.twice[0],
