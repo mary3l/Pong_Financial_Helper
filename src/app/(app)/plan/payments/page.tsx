@@ -12,7 +12,7 @@ import {
 } from "@/lib/data";
 import { savePushReminders } from "@/lib/push-snapshot";
 import { addDays, formatRelativeDay, formatShortDay, today as getToday } from "@/lib/dates";
-import type { ForecastItem } from "@/lib/forecast";
+import { nextUnreceivedPayday, type ForecastItem } from "@/lib/forecast";
 import { asLineBills } from "@/lib/line-bills";
 import { formatPeso } from "@/lib/money";
 import {
@@ -25,22 +25,28 @@ import {
   type PaymentPlan,
 } from "@/lib/payment-plan";
 import { aheadCandidates } from "@/lib/pay-ahead";
-import { PlanTabs, SegmentLinks } from "../plan-tabs";
+import { PERIOD_DAYS, paymentsByPeriod } from "@/lib/pay-periods";
+import { ShareOfPay } from "../payment-sections";
+import { BillsViews, PlanTabs } from "../plan-tabs";
 import { PayAheadCalendar } from "./pay-ahead-calendar";
 import { CardSkeleton, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
-export const metadata = { title: "Payments · Pong Money" };
+export const metadata = { title: "Bills · Pong Money" };
 
-// The payment plan: Pong's daily amount, then every payment in order. Pay is
+// Plan › Bills: the payment plan. Pong's daily amount, then every payment in order. Pay is
 // green when it's safe to pay today (even early), grey with the first safe
 // day when it isn't; BNPL bills only on their due day, with each bill's cap
 // for new buys held on it. A long gap with nothing due gets a "Breathe" line.
+// Under the list, how much of your pay goes to BNPL and loans.
 // Calendar: plan the day you'll pay each loan payment or bill ahead (pay-ahead-calendar.tsx).
 export default function PaymentsPage({ searchParams }: PageProps<"/plan/payments">) {
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
       <h1 className="font-display text-3xl font-semibold">Plan</h1>
-      <PlanTabs current="payments" />
+      <PlanTabs current="bills" />
+      <Suspense fallback={<BillsViews current="list" />}>
+        <Views searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<PaymentsSkeleton />}>
         <Payments searchParams={searchParams} />
       </Suspense>
@@ -48,20 +54,30 @@ export default function PaymentsPage({ searchParams }: PageProps<"/plan/payments
   );
 }
 
-async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "searchParams">) {
+type Search = Pick<PageProps<"/plan/payments">, "searchParams">;
+
+/** Apart from the bills, so it stays put while they load. */
+async function Views({ searchParams }: Search) {
+  return <BillsViews current={(await searchParams).view === "calendar" ? "calendar" : "list"} />;
+}
+
+async function Payments({ searchParams }: Search) {
   const calendar = (await searchParams).view === "calendar";
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
   const [inputs, todays] = await Promise.all([
-    getPlanInputs(today, PLAN_DAYS),
+    getPlanInputs(today, Math.max(PLAN_DAYS, PERIOD_DAYS)),
     getTransactions({ from: today, to: today }),
   ]);
-  const { accounts, inWallets, rules, nextAllowance, allowanceReminder } = inputs;
+  const { accounts, inWallets, payday, rules, student, nextAllowance, allowanceReminder } = inputs;
   // Atome is one bill, not one row per purchase: what's on it is in Money.
-  const items = asLineBills(inputs.items, accounts);
+  const allItems = asLineBills(inputs.items, accounts);
   // Paying or removing something here takes its phone reminder away.
-  after(savePushReminders(items, today, allowanceReminder));
+  after(savePushReminders(allItems, today, allowanceReminder));
+  // The list and calendar show what the plan covers; the share of pay looks further.
+  const end = addDays(today, PLAN_DAYS);
+  const items = allItems.filter((i) => i.dueOn < end);
   if (!accounts.length) {
     return (
       <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
@@ -88,15 +104,6 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
   const creditLines = new Set(
     accounts.filter((a) => a.type === "credit_line" && a.creditKind !== "card").map((a) => a.id),
   );
-  const views = (
-    <SegmentLinks
-      label="Show payments as"
-      options={[
-        { href: "/plan/payments", label: "List", current: !calendar },
-        { href: "/plan/payments?view=calendar", label: "Calendar", current: calendar },
-      ]}
-    />
-  );
   if (calendar) {
     // Student mode: the next allowance stands in for payday.
     const paydays = [
@@ -108,36 +115,35 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
       ]),
     ].sort();
     return (
-      <div className="flex flex-col gap-3">
-        {views}
-        <PayAheadCalendar
-          start={start}
-          items={items}
-          held={held}
-          candidates={aheadCandidates(items, creditLines, today)}
-          today={today}
-          paydays={paydays}
-          accounts={accounts}
-          rules={rules}
-        />
-      </div>
+      <PayAheadCalendar
+        start={start}
+        items={items}
+        held={held}
+        candidates={aheadCandidates(items, creditLines, today)}
+        today={today}
+        paydays={paydays}
+        accounts={accounts}
+        rules={rules}
+      />
     );
   }
   const next = nextSegment(plan);
-  const end = addDays(today, PLAN_DAYS);
   // Paid and received items are done: they're off the list (undo is on the wallet's page).
-  const shown = [...items, ...held].filter(
-    (i) => i.amount !== null && !i.transactionId && i.dueOn < end,
-  );
+  const shown = [...items, ...held].filter((i) => !i.transactionId && i.dueOn < end);
   const dateOf = (i: ForecastItem) => (i.dueOn < today ? today : i.dueOn);
   const dates = [...new Set(shown.map(dateOf))].sort();
   const balance = new Map(plan.days.map((d) => [d.date, d.balance]));
   const gaps = breathers(dates, today);
   const gapAfter = (date: string | null) => gaps.find((g) => g.after === date);
+  // Student mode: the next allowance stands in for payday.
+  const nextPayday = student
+    ? nextAllowance
+    : payday
+      ? nextUnreceivedPayday(payday, allItems, today)
+      : null;
 
   return (
     <div className="flex flex-col gap-2">
-      {views}
       <section className="flex flex-col gap-2.5 rounded-2xl bg-sea p-4 text-white">
         <div className="grid grid-cols-2 gap-2">
           <Stretch
@@ -197,6 +203,18 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
           </div>
         );
       })}
+      {!dates.length && (
+        <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted">
+          Nothing to pay in the next {PLAN_DAYS} days.{" "}
+          <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
+            Add bills &amp; income
+          </Link>
+        </p>
+      )}
+      <ShareOfPay
+        periods={paymentsByPeriod({ items: allItems, today, nextPayday })}
+        today={today}
+      />
     </div>
   );
 }
@@ -259,12 +277,22 @@ function PaymentRow({
       : isBnplBill(item, creditLines)
         ? item.dueOn
         : earliestToPay(item, plan, today);
+  // Pay and income get their button a week ahead, as on Home. So does a bill with no amount
+  // yet: there's nothing to check against the plan until you type it.
+  const soon = item.dueOn < addDays(today, 7);
+  const canLog = incoming || item.amount === null ? soon : earliest === today;
+  // Set up in Manage. A loan, a BNPL bill or utang is changed on its own page in Money.
+  const editable = item.kind === "planned" || item.kind === "bill" || item.kind === "income";
+  const boughtOn = item.boughtOn
+    ? `Bought ${formatShortDay(item.boughtOn, today)} on ${accounts.find((a) => a.id === item.lenderId)?.name ?? "your card"}, paid with its bill`
+    : null;
   return (
     <li className="flex items-center gap-3 border-t border-line-soft py-2.5">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex flex-wrap items-baseline gap-x-2">
           <span className={`truncate font-bold ${incoming ? "text-sea-dark" : ""}`}>
             {item.name}
+            {item.estimate && <span className="font-normal text-muted"> (est.)</span>}
           </span>
           {late && (
             <span className="rounded-full bg-coral-tint px-2 text-xs font-extrabold text-coral-text">
@@ -277,16 +305,33 @@ function PaymentRow({
             </span>
           ) : null}
         </span>
-        {wallet && !item.billIds && <span className="text-footnote text-muted">{wallet}</span>}
+        {boughtOn ? (
+          <span className="text-footnote text-muted">{boughtOn}</span>
+        ) : (
+          wallet && !item.billIds && <span className="text-footnote text-muted">{wallet}</span>
+        )}
         <SeeBillItems item={item} />
+        {editable && (
+          <Link
+            href={`/plan/scheduled?edit=${item.id}`}
+            aria-label={`Edit ${item.name}`}
+            className="tap w-fit text-footnote font-extrabold text-sea-dark"
+          >
+            Edit
+          </Link>
+        )}
       </span>
-      <span className={`font-display text-lg font-semibold ${incoming ? "text-sea" : ""}`}>
-        {incoming ? "+" : ""}
-        {formatPeso(item.amount!)}
-      </span>
-      {incoming ? null : earliest === today ? (
-        <LogButton item={item} accounts={accounts} />
+      {item.amount === null ? (
+        <span className="text-right text-footnote text-muted">Amount not set</span>
       ) : (
+        <span className={`font-display text-lg font-semibold ${incoming ? "text-sea" : ""}`}>
+          {incoming ? "+" : ""}
+          {formatPeso(item.amount)}
+        </span>
+      )}
+      {canLog ? (
+        <LogButton item={item} accounts={accounts} />
+      ) : incoming || item.amount === null ? null : (
         <span className="flex shrink-0 flex-col items-center gap-0.5">
           <span
             aria-disabled="true"
@@ -304,7 +349,7 @@ function PaymentRow({
   );
 }
 
-/** Shaped like Payments: the summary card, then the weeks of bills. */
+/** Shaped like the list: the summary card, then the weeks of bills. */
 function PaymentsSkeleton() {
   return (
     <PageLoading className="flex flex-col gap-2">

@@ -149,7 +149,7 @@ export function AffordForm({
         credit: line ? { lineId: line.id, ratePerMonth: rate } : null,
       });
       if (result.error) setError(result.error);
-      // Scheduled is where it can be changed or removed.
+      // Bills › Manage is where it can be changed or removed.
       else router.push(`/plan/scheduled?added=${months > 1 ? months : 1}`);
     });
   }
@@ -440,8 +440,8 @@ export function AffordForm({
           </button>
           <p className="text-center text-footnote text-muted">
             {line
-              ? "They go in Plan › Scheduled on its due days, so your forecast counts them. When you buy it, log it in Add on the card and remove these."
-              : "Got it wrong later? Change or remove it any time in Plan › Scheduled."}
+              ? "They go in Plan › Bills on its due days, so your forecast counts them. When you buy it, log it in Add on the card and remove these."
+              : "Got it wrong later? Change or remove it any time in Plan › Bills › Manage."}
           </p>
         </div>
       </div>

@@ -185,7 +185,7 @@ describe("makeWishReal", () => {
     });
     useDb({ wishlist_items: [{ ...trip, status: "scheduled" }] });
     expect(await makeWishReal("w1", { date: "2027-03-15", strategy: { kind: "full" } })).toEqual({
-      error: "That plan is already in Scheduled.",
+      error: "That plan is already in Bills.",
     });
     expect(db.writes("planned_expenses", "insert")).toEqual([]);
   });

@@ -11,87 +11,104 @@ import type { PaydayBills } from "@/lib/office-days";
 import { groupByPayee, type PayTo, type PeriodPayments } from "@/lib/pay-periods";
 import { BillCalendarView, BillsViewSection } from "./bills-view";
 
-// Plan's payment sections: Bills by payday and BNPL & loan payments. Each
-// card shows how much goes where first. A credit line's bill is one payment
-// here: what's on it is only on its page in Money (line-bills.ts).
+// Forecast's Bills by payday (each card shows how much goes where first), and
+// Bills' share of pay. A credit line's bill is one payment here: what's on it
+// is only on its page in Money (line-bills.ts).
 
-/** Every BNPL and loan payment, a month at a time from payday: how much to pay where, against the pay that comes in. */
-export function PaymentsByPeriod({
-  periods,
-  accounts,
-  today,
-}: {
-  periods: PeriodPayments[];
-  accounts: Account[];
-  today: string;
-}) {
-  const lenderName = (id: string) => accounts.find((a) => a.id === id)?.name;
+/**
+ * Under the bills: how much of your pay goes to BNPL and loans, against
+ * Pong's guide. Shows the first month pay comes in; the rest is a tap away.
+ * What's paid to each is in the list above, so it isn't repeated here.
+ */
+export function ShareOfPay({ periods, today }: { periods: PeriodPayments[]; today: string }) {
+  if (!periods.some((p) => p.payments.length)) return null;
+  const range = (p: PeriodPayments) =>
+    `${formatShortDay(p.from, today)} – ${formatShortDay(p.to, today)}`;
+  const first = periods.find((p) => p.share !== null);
   return (
-    <section aria-labelledby="periods-heading" className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-0.5">
-        <h2 id="periods-heading" className="font-display text-xl font-semibold">
-          BNPL &amp; loan payments
-        </h2>
+    <section
+      aria-labelledby="share-heading"
+      className="flex flex-col gap-1.5 rounded-2xl bg-card px-4 pt-3.5 pb-1.5"
+    >
+      <h2 id="share-heading" className="font-display text-lg font-semibold">
+        {first ? `BNPL & loans: ${percentOf(first)}% of your pay` : "BNPL & loans"}
+      </h2>
+      {first ? (
+        <>
+          <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-line-soft">
+            <span
+              className={`block h-full rounded-full ${{ high: "bg-coral-mark", mid: "bg-sun", ok: "bg-sea-mark" }[levelOf(first)]}`}
+              style={{ width: `${Math.min(100, percentOf(first))}%` }}
+            />
+          </span>
+          <p className="text-footnote text-muted">
+            {range(first)} · {formatPeso(first.total)} of {formatPeso(first.income)}
+          </p>
+          <Guide period={first} />
+        </>
+      ) : (
         <p className="text-footnote text-muted">
-          How much goes to each, a month at a time from payday.
+          No pay is set to come in, so I can&apos;t compare.
         </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        {periods.map((p) => {
-          const percent = p.share === null ? null : Math.round(p.share * 100);
-          const level =
-            p.share === null ? null : p.share > 0.5 ? "high" : p.share > DEBT_SHARE ? "mid" : "ok";
-          const groups = groupByPayee(p.payments, lenderName, today);
-          return (
-            <article
-              key={p.from}
-              aria-label={`${formatShortDay(p.from, today)} to ${formatShortDay(p.to, today)}`}
-              className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="font-bold">
-                  {formatShortDay(p.from, today)} – {formatShortDay(p.to, today)}
-                </h3>
-                <span className="font-display text-2xl font-semibold">{formatPeso(p.total)}</span>
-              </div>
-              {percent !== null ? (
-                <div className="flex flex-col gap-1">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 overflow-hidden rounded-full bg-line-soft"
-                  >
-                    <span
-                      className={`block h-full rounded-full ${level === "high" ? "bg-coral-mark" : level === "mid" ? "bg-sun" : "bg-sea-mark"}`}
-                      style={{ width: `${Math.min(100, percent)}%` }}
-                    />
-                  </span>
-                  <p
-                    className={`text-footnote ${level === "high" ? "font-bold text-coral-text" : "text-muted"}`}
-                  >
-                    {percent}% of your {formatPeso(p.income)} pay.{" "}
-                    {level === "high"
-                      ? "Over half: hold off on new installments."
-                      : level === "mid"
-                        ? `Above Pong's ${Math.round(DEBT_SHARE * 100)}% guide.`
-                        : `Within Pong's ${Math.round(DEBT_SHARE * 100)}% guide.`}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-footnote text-muted">
+      )}
+      <details className="group">
+        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center text-footnote font-extrabold text-sea-dark [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">See each month ›</span>
+          <span className="hidden group-open:inline">Hide them</span>
+        </summary>
+        <ul className="flex flex-col border-t border-line-soft">
+          {periods.map((p) => (
+            <li key={p.from} className="flex flex-col border-b border-line-soft py-2.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="font-bold">{range(p)}</span>
+                <span className="font-display text-lg font-semibold">{formatPeso(p.total)}</span>
+              </span>
+              {p.share === null ? (
+                <span className="text-footnote text-muted">
                   {p.payments.length ? "No pay comes in these days." : "Nothing due."}
-                </p>
+                </span>
+              ) : (
+                <>
+                  <span className="text-footnote text-muted">
+                    {percentOf(p)}% of your {formatPeso(p.income)} pay.
+                  </span>
+                  <Guide period={p} />
+                </>
               )}
-              {groups.length > 0 && <PayeeList groups={groups} today={today} />}
-            </article>
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted">
-        Installments and loan payments set up in Pong. Bills are in What&apos;s coming, and split
-        bills that aren&apos;t on a credit line&apos;s bill yet aren&apos;t here. Pay is your
-        Payroll estimate until it comes in.
-      </p>
+            </li>
+          ))}
+        </ul>
+        <p className="py-2.5 text-xs text-muted">
+          Only BNPL and loan payments, not other bills. A split bill that isn&apos;t on a credit
+          line&apos;s bill yet isn&apos;t counted. Pay is an estimate until it comes in.
+        </p>
+      </details>
     </section>
+  );
+}
+
+const percentOf = (p: PeriodPayments) => Math.round((p.share ?? 0) * 100);
+
+function levelOf({ share }: PeriodPayments): "high" | "mid" | "ok" {
+  return share !== null && share > 0.5
+    ? "high"
+    : share !== null && share > DEBT_SHARE
+      ? "mid"
+      : "ok";
+}
+
+/** Whether it's more than Pong would put into debts. */
+function Guide({ period }: { period: PeriodPayments }) {
+  const level = levelOf(period);
+  const guide = `Pong's ${Math.round(DEBT_SHARE * 100)}% guide`;
+  return (
+    <p className={`text-footnote ${level === "high" ? "font-bold text-coral-text" : "text-muted"}`}>
+      {level === "high"
+        ? "Over half: hold off on new installments."
+        : level === "mid"
+          ? `Above ${guide}.`
+          : `Within ${guide}.`}
+    </p>
   );
 }
 

@@ -104,7 +104,7 @@ export async function reopenWish(id: string): Promise<WishActionResult> {
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
   if (!(await dropPlanPayments(supabase, id)))
-    return { error: "Couldn't take its payments out of Scheduled. Please try again." };
+    return { error: "Couldn't take its payments out of Bills. Please try again." };
   const { data, error } = await supabase
     .from("wishlist_items")
     .update({ status: "idea" })
@@ -160,7 +160,7 @@ export async function makeWishReal(
   if (missingTable(error)) return MISSING;
   if (error) return FAILED;
   if (!wish) return { error: "That plan is gone. Refresh and try again." };
-  if (wish.status === "scheduled") return { error: "That plan is already in Scheduled." };
+  if (wish.status === "scheduled") return { error: "That plan is already in Bills." };
 
   const s = choice.strategy;
   if (s.kind === "save") {
@@ -186,8 +186,7 @@ export async function makeWishReal(
     .from("wishlist_items")
     .update({ status: "scheduled" })
     .eq("id", id);
-  if (marked)
-    return { error: "It's in Scheduled, but I couldn't mark the plan. Refresh to see it." };
+  if (marked) return { error: "It's in Bills, but I couldn't mark the plan. Refresh to see it." };
 
   refresh();
   return {};
