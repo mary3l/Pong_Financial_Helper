@@ -66,7 +66,7 @@ Expect `true`.
 
 File: `migrations/0003_planning.sql`
 
-Adds `bill_payments` (Mark paid), `planned_expenses` and `budgets`.
+Adds `bill_payments` (Pay), `planned_expenses` and `budgets`.
 
 **Check**
 
@@ -82,7 +82,7 @@ Expect `3`.
 File: `migrations/0004_scheduled_cashflows.sql`
 
 Powers **Plan › Scheduled**: payroll, allowance, rent, tuition, once or on repeat, with
-**Add income** / **Mark paid** to log them in one tap.
+**Add income** / **Pay** to log them in one tap.
 
 - `recurring_items` can now be `income` too, and gets `category` and `ends_on`.
 - `planned_expenses` gets `type` (`expense` or `income`), so one-off income like a 13th

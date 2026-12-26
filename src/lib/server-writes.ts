@@ -33,7 +33,7 @@ export const FROM_PAY = " · from pay";
 /**
  * The wallet money comes from or lands in for a scheduled item: the one
  * saved with it if it's still in use, else your first cash, bank or e-wallet.
- * With `chosen` (picked in Mark paid), that one or null if it isn't a wallet in use.
+ * With `chosen` (picked in Pay), that one or null if it isn't a wallet in use.
  */
 export async function pickWallet(
   supabase: Client,

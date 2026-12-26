@@ -40,27 +40,31 @@ export function asLineBills(items: ForecastItem[], accounts: Line[]): ForecastIt
   if (!bills.size) return items;
   return sortItems([
     ...rest,
-    ...[...bills].map(([key, on]): ForecastItem => {
-      const fee = roundCents(on.reduce((sum, i) => sum + (i.fee ?? 0), 0));
-      return {
-        key,
-        kind: "installment",
-        flow: "out",
-        id: on[0].id,
-        name: names.get(on[0].lenderId!)!,
-        amount: roundCents(on.reduce((sum, i) => sum + (i.amount ?? 0), 0)),
-        dueOn: on[0].dueOn,
-        accountId: usualWallet(on),
-        category: null,
-        estimate: false,
-        transactionId: on[0].transactionId,
-        ...(on[0].paidOn ? { paidOn: on[0].paidOn } : {}),
-        lenderId: on[0].lenderId,
-        billIds: on.map((i) => i.id),
-        ...(fee ? { fee } : {}),
-      };
-    }),
+    ...[...bills].map(([key, on]) => ({ ...oneBill(on, names.get(on[0].lenderId!)!), key })),
   ]);
+}
+
+/** Payments due together as the one bill they make, called `name`: Pay pays all of them from one wallet. */
+export function oneBill(on: ForecastItem[], name: string): ForecastItem {
+  const [first] = on;
+  const fee = roundCents(on.reduce((sum, i) => sum + (i.fee ?? 0), 0));
+  return {
+    key: first.key,
+    kind: "installment",
+    flow: "out",
+    id: first.id,
+    name,
+    amount: roundCents(on.reduce((sum, i) => sum + (i.amount ?? 0), 0)),
+    dueOn: first.dueOn,
+    accountId: usualWallet(on),
+    category: null,
+    estimate: false,
+    transactionId: first.transactionId,
+    ...(first.paidOn ? { paidOn: first.paidOn } : {}),
+    lenderId: first.lenderId,
+    billIds: on.map((i) => i.id),
+    ...(fee ? { fee } : {}),
+  };
 }
 
 /** The wallet most of the bill is set to be paid from: a whole bill is paid from one. */

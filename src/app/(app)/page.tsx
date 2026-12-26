@@ -37,6 +37,7 @@ import {
   today as getToday,
 } from "@/lib/dates";
 import {
+  isLate,
   itemLabel,
   lowestBetween,
   nextUnreceivedPayday,
@@ -44,6 +45,7 @@ import {
   type ForecastItem,
 } from "@/lib/forecast";
 import { getUsdRate } from "@/lib/fx";
+import { dueText } from "@/lib/installments";
 import { asLineBills } from "@/lib/line-bills";
 import {
   accountTypeLabel,
@@ -67,8 +69,8 @@ import { savePushReminders } from "@/lib/push-snapshot";
 import { saveWidgetSnapshot } from "@/lib/widget-snapshot";
 import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 
-// Design canvas 2.1: Safe to spend (with its breakdown), Coming up (bills and
-// expenses with Mark paid, pay and income with Add income), the next 30 days,
+// Design canvas 2.1: Safe to spend (with its breakdown), Late and Next 7 days (bills and
+// expenses with Pay, pay and income with Add income), the next 30 days,
 // wallet balances and today's activity.
 //
 // The layout, headings and links show at once; each card fills in as soon as
@@ -126,19 +128,15 @@ export default function HomePage() {
             <Overdue />
           </Suspense>
 
-          <section aria-labelledby="due-heading" className="flex flex-col gap-2.5">
-            <div className="flex items-baseline justify-between">
-              <h2 id="due-heading" className="font-display text-xl font-semibold">
-                Coming up
-              </h2>
-              <Link href="/plan/scheduled" className="tap text-sm font-extrabold text-sea">
-                Scheduled ›
-              </Link>
-            </div>
-            <Suspense fallback={<RowsSkeleton rows={3} />}>
-              <ComingUp />
-            </Suspense>
-          </section>
+          <Suspense
+            fallback={
+              <NextDays>
+                <RowsSkeleton rows={3} />
+              </NextDays>
+            }
+          >
+            <ComingUp />
+          </Suspense>
 
           <section aria-labelledby="wallets-heading" className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
@@ -315,6 +313,24 @@ async function Overdue() {
   );
 }
 
+/** The heading over what's due soon: the same while it loads. */
+function NextDays({ children }: { children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="due-heading" className="flex flex-col gap-2.5">
+      <div className="flex items-baseline justify-between">
+        <h2 id="due-heading" className="font-display text-xl font-semibold">
+          Next 7 days
+        </h2>
+        <Link href="/plan/scheduled" className="tap text-sm font-extrabold text-sea">
+          Scheduled ›
+        </Link>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** What's late, with its total, then what comes in and goes out in the next 7 days. */
 async function ComingUp() {
   const [today, { items: all, accounts }, waiting] = await Promise.all([
     loadToday(),
@@ -323,37 +339,65 @@ async function ComingUp() {
   ]);
   // Atome is one row, not one per purchase: what's on its bill is in Money.
   const items = asLineBills(all, accounts);
-  // Everything still to come in the next 7 days, plus late planned items.
+  // Everything still to come in the next 7 days, plus what's late, on its own above.
   // Once received or paid it's done and drops off (Plan still has its undo).
   const weekOut = addDays(today, 7);
   const soon = items.filter((i) => i.dueOn < weekOut && !i.transactionId);
   // A payday from a few days ago you haven't added yet stays, first.
-  const dueSoon =
+  const open =
     waiting && !soon.some((i) => i.key === waiting.item.key) ? [waiting.item, ...soon] : soon;
+  const late = open.filter((i) => isLate(i, today));
+  const dueSoon = open.filter((i) => !isLate(i, today));
+  const lateTotal = roundCents(late.reduce((sum, i) => sum + (i.amount ?? 0), 0));
+  // A bill with no amount saved, or one that changes: the total isn't exact.
+  const about = late.some((i) => i.estimate || i.amount === null);
   const hasScheduled = items.some((i) => i.kind !== "planned");
+  const rows = (list: ForecastItem[]) => (
+    <ul className="flex flex-col">
+      {list.map((item) => (
+        <DueRow key={item.key} item={item} accounts={accounts} today={today} />
+      ))}
+    </ul>
+  );
   return (
-    <div className="rounded-2xl bg-card px-4 py-1.5">
-      {dueSoon.length ? (
-        <ul className="flex flex-col">
-          {dueSoon.map((item) => (
-            <DueRow key={item.key} item={item} accounts={accounts} today={today} />
-          ))}
-        </ul>
-      ) : (
-        <p className="py-3 text-sm text-muted">
-          {hasScheduled ? (
-            "Nothing coming in or going out in the next 7 days."
-          ) : (
-            <>
-              Nothing scheduled yet.{" "}
-              <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
-                Add bills, payroll and other income
-              </Link>
-            </>
-          )}
-        </p>
+    <>
+      {late.length > 0 && (
+        <section aria-labelledby="late-heading" className="flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between text-coral-text">
+            <h2 id="late-heading" className="font-display text-xl font-semibold">
+              Late
+            </h2>
+            {lateTotal > 0 && (
+              <span className="font-display text-xl font-semibold">
+                {about && <span className="text-sm">about </span>}
+                {formatPeso(lateTotal)}
+              </span>
+            )}
+          </div>
+          <div className="rounded-2xl bg-card px-4 py-1.5">{rows(late)}</div>
+        </section>
       )}
-    </div>
+      <NextDays>
+        <div className="rounded-2xl bg-card px-4 py-1.5">
+          {dueSoon.length ? (
+            rows(dueSoon)
+          ) : (
+            <p className="py-3 text-sm text-muted">
+              {hasScheduled || late.length > 0 ? (
+                "Nothing coming in or going out in the next 7 days."
+              ) : (
+                <>
+                  Nothing scheduled yet.{" "}
+                  <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
+                    Add bills, payroll and other income
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </NextDays>
+    </>
   );
 }
 
@@ -582,12 +626,16 @@ function DueRow({
   today: string;
 }) {
   const paid = Boolean(item.transactionId);
-  const late = item.dueOn < today && !paid;
+  const late = isLate(item, today);
   const wallet = accounts.find((a) => a.id === item.accountId);
   const incoming = item.flow === "in";
   const meta = [
     itemLabel(item),
-    late ? `Late, was ${formatShortDay(item.dueOn, today)}` : formatRelativeDay(item.dueOn, today),
+    late
+      ? dueText(item.dueOn, today)
+      : item.dueOn < today && !paid
+        ? `Expected ${formatShortDay(item.dueOn, today)}`
+        : formatRelativeDay(item.dueOn, today),
     // A credit line's bill is paid from whichever wallet you pick.
     wallet && !item.billIds && `${incoming ? "to" : "from"} ${wallet.name}`,
   ]

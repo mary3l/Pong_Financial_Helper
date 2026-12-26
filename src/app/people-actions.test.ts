@@ -1686,7 +1686,7 @@ describe("theyPaidInstallments", () => {
   it("won't mark your own plan as theirs", async () => {
     useDb({ installment_plans: [{ ...plan, person_id: null }], scheduled_payments: [payment] });
     expect(await theyPaidInstallments(["sp-3"])).toEqual({
-      error: "That one's yours to pay: use Pay bill.",
+      error: "That one's yours to pay: use Pay.",
     });
     expect(db.writeLog()).toEqual([]);
   });

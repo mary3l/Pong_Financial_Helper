@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { CalculatorIcon, CloseIcon } from "@/components/icons";
 import { Keypad } from "@/components/keypad";
+import { useScrollLock } from "@/components/scroll-lock";
 import {
   amountToExpression,
   evaluate,
@@ -141,15 +142,10 @@ function CalculatorSheet({
   });
   const value = evaluate(calc.expr);
 
+  useScrollLock();
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = overflow;
-    };
   }, []);
 
   function pressKey(key: Key) {

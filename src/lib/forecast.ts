@@ -7,7 +7,7 @@ import { amountOn, nextOccurrence, occurrences, type Schedule } from "@/lib/sche
 // your wallets. The payment plan (payment-plan.ts) builds on it. Pure, so the server and the browser share it.
 //
 // Only cash, bank and e-wallet money is counted. Scheduled items count until
-// they're logged ("Mark paid" or "Add income"): then the wallet balance
+// they're logged ("Pay" or "Add income"): then the wallet balance
 // already reflects them and the item drops out.
 
 export type ForecastKind =
@@ -360,6 +360,11 @@ export function paidInAdvance(
 /** Unlogged money going out: what you still owe. */
 export function isOwed(item: ForecastItem): boolean {
   return item.flow === "out" && !item.transactionId;
+}
+
+/** Money going out that was due before today and isn't paid. Pay you haven't added yet isn't late. */
+export function isLate(item: ForecastItem, today: string): boolean {
+  return isOwed(item) && item.dueOn < today;
 }
 
 /** "Bill", "Planned income", … for lists. */

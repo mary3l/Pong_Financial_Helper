@@ -245,9 +245,9 @@ export function BillsByPayday({
           {withOffice && (
             <>
               {" "}
-              Days off and leave you saved in the{" "}
+              Days off and leave you saved in{" "}
               <Link href="/payroll" className="font-extrabold text-sea-dark underline">
-                Pay
+                My pay
               </Link>{" "}
               are left out of the days you can still go in.
             </>

@@ -68,7 +68,7 @@ const NO_WALLET = { error: "Add a wallet first, so I know where the money goes."
 const PICK_WALLET = { error: "Pick a cash, bank or e-wallet." };
 
 /**
- * "Mark paid" for a bill, or "Add income" for a payday or recurring income:
+ * "Pay" for a bill, or "Add income" for a payday or recurring income:
  * logs the transaction today and links it to the scheduled date. Undo
  * deletes that transaction, which un-marks the occurrence. `walletId` is the
  * wallet picked for it; without one, the item's own wallet. `amount` is what
@@ -238,7 +238,7 @@ export async function undoPayday(transactionId: string): Promise<PlanResult> {
   return deleteTransaction(transactionId);
 }
 
-/** "Mark paid" or "Add income" for a planned item: logs it today and links the two. */
+/** "Pay" or "Add income" for a planned item: logs it today and links the two. */
 export async function logPlanned(id: string, walletId?: string): Promise<PlanResult> {
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
@@ -302,7 +302,7 @@ export type PlannedInput = {
   first: string;
   /** 1 for one-time; more splits it into monthly payments. */
   months: number;
-  /** The wallet it'll be paid from; null or missing for any. Mark paid starts on it. */
+  /** The wallet it'll be paid from; null or missing for any. Pay starts on it. */
   accountId?: string | null;
   /**
    * Bought on a card or BNPL: the line, and its fee in % a month. Then what's

@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useScrollLock } from "@/components/scroll-lock";
 
 // A route shown over the current page (see app/(app)/@modal). Full screen on
 // phones, a centered dialog from lg up. Esc and back both close it.
@@ -23,15 +24,10 @@ function ModalDialog({ label, children }: { label: string; children: React.React
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
 
+  useScrollLock();
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = overflow;
-    };
   }, []);
 
   return (

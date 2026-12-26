@@ -22,7 +22,7 @@ export function AddToBill({
       <span className="flex min-w-[12rem] flex-1 flex-col gap-0.5">
         <span className="text-footnote font-bold text-muted">Not on your {wallet} bill yet</span>
         <span className="text-sm leading-snug">
-          Add the whole {formatPeso(total)} to the next bill, so it&apos;s in Pay bill and your
+          Add the whole {formatPeso(total)} to the next bill, so it&apos;s paid with it and in your
           forecast.
         </span>
         <span role="alert" className="text-sm font-bold text-coral-text empty:hidden">

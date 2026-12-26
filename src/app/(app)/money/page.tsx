@@ -172,7 +172,7 @@ async function Wallets() {
           className="flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 py-2.5 text-ink hover:bg-sea-tint"
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-bold">Pay</span>
+            <span className="font-bold">My pay</span>
             <span className="text-footnote text-muted">
               {pay
                 ? [

@@ -58,11 +58,11 @@ async function payBill() {
       <Toaster />
     </>,
   );
-  await user.click(screen.getByRole("button", { name: "Mark paid: Atome" }));
+  await user.click(screen.getByRole("button", { name: "Pay: Atome" }));
   const sheet = within(screen.getByRole("dialog"));
   expect(sheet.getByText(/3 items/)).toBeInTheDocument();
   expect(sheet.getByRole("radio", { name: /Cash on Hand/ })).toBeChecked();
-  await user.click(sheet.getByRole("button", { name: "Mark paid · ₱7,730.29" }));
+  await user.click(sheet.getByRole("button", { name: "Pay · ₱7,730.29" }));
   return user;
 }
 

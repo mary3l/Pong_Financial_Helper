@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmSheet } from "@/components/confirm-sheet";
+import { useScrollLock } from "@/components/scroll-lock";
 
 // Every add and edit form opens in this: a sheet from the bottom on phones,
 // a centered dialog from sm up. Cancel, Esc and tapping outside all close it,
@@ -40,6 +41,7 @@ export function FormDialog({
   onClose,
   open = true,
   wide = false,
+  cancelLabel = "Cancel",
   children,
 }: {
   title: string;
@@ -47,8 +49,12 @@ export function FormDialog({
   open?: boolean;
   /** Room for wider forms (a table of shares, two columns). */
   wide?: boolean;
+  /** "Close" when there's nothing to cancel: a sheet you only read or act from. */
+  cancelLabel?: string;
   children: React.ReactNode;
 }) {
+  // One can open inside another, so each names itself.
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   // The latest onClose, so the effect below doesn't re-run on every render.
   const close = useRef(onClose);
@@ -65,14 +71,12 @@ export function FormDialog({
     const dialog = ref.current;
     if (!dialog || !open) return;
     if (!dialog.open) dialog.showModal();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
     return () => {
-      root.style.overflow = overflow;
       if (dialog.open) dialog.close();
     };
   }, [open]);
+
+  useScrollLock(open);
 
   if (!open) return null;
 
@@ -92,7 +96,7 @@ export function FormDialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="form-dialog-title"
+      aria-labelledby={titleId}
       onCancel={(e) => {
         // React bubbles cancel from a dialog inside this one (AmountInput's
         // calculator): Esc there closes only that one.
@@ -122,10 +126,10 @@ export function FormDialog({
           onClick={leave}
           className="-ml-2 h-11 justify-self-start rounded-xl px-2 text-lg font-bold text-sea-dark"
         >
-          Cancel
+          {cancelLabel}
         </button>
         <h2
-          id="form-dialog-title"
+          id={titleId}
           className="min-w-0 text-center font-display text-xl leading-tight font-semibold wrap-anywhere"
         >
           {title}

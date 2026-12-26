@@ -283,9 +283,7 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                             Edit
                           </Link>
                         )}
-                      {!cap && (soon || payEarly) && (
-                        <LogButton item={item} accounts={accounts} early={payEarly} />
-                      )}
+                      {!cap && (soon || payEarly) && <LogButton item={item} accounts={accounts} />}
                     </span>
                   </li>
                 );
@@ -301,8 +299,8 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
           )}
         </div>
         <p className="text-xs text-muted">
-          Counts cash, bank and e-wallets. Anything you&apos;ve marked paid or added is already in
-          your balance.{" "}
+          Counts cash, bank and e-wallets. Anything you&apos;ve paid or added is already in your
+          balance.{" "}
           <Link href="/plan/scheduled" className="font-extrabold text-sea-dark underline">
             Manage scheduled
           </Link>

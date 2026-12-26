@@ -10,6 +10,7 @@ import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { CloseIcon } from "@/components/icons";
 import { AddPaySheet } from "@/components/pay-sheet";
+import { useScrollLock } from "@/components/scroll-lock";
 import { showToast } from "@/components/toast";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
@@ -43,24 +44,25 @@ export function prefillHref(item: ForecastItem): string {
   return `/add?${query}`;
 }
 
-/** Paid a credit line's whole bill: says so, with Undo for all of it. */
-export function billPaidToast(name: string, total: number, ids: string[], wallet?: string) {
+/** Paid a credit line's bill, or one item on it: says so, with Undo for all of it. */
+function billPaidToast(name: string, total: number, ids: string[], wallet?: string) {
+  const what = ids.length > 1 ? `${name} bill` : name;
   showToast(
-    `${name} bill paid · ${formatPeso(total)}`,
-    [`${ids.length} ${ids.length === 1 ? "item" : "items"}`, wallet && `from ${wallet}`]
+    `${what} paid · ${formatPeso(total)}`,
+    [ids.length > 1 && `${ids.length} items`, wallet && `from ${wallet}`]
       .filter(Boolean)
       .join(" · "),
     {
       label: "Undo",
       run: async () => {
         const undone = await undoInstallments(ids);
-        showToast(undone.error ?? `${name} bill is back to unpaid`);
+        showToast(undone.error ?? `${what} is back to unpaid`);
       },
     },
   );
 }
 
-// "Mark paid" for money going out, "Add income" for money coming in ("Add
+// "Pay" for money going out, "Add income" for money coming in ("Add
 // pay" for a payday, which opens its own sheet). Either first asks
 // which wallet (showing each one's balance before and after), then logs the
 // real transaction; undo deletes it, which un-marks the item. An installment logs a transfer plus its fee; utang and
@@ -68,15 +70,15 @@ export function billPaidToast(name: string, total: number, ids: string[], wallet
 export function LogButton({
   item,
   accounts,
-  early = false,
   label: labelAs,
+  look = "pill",
 }: {
   item: ForecastItem;
   accounts: Account[];
-  /** Due a while from now: "Pay early" instead of "Mark paid". */
-  early?: boolean;
-  /** The button's word instead, like the payment plan's "Pay". */
+  /** The button's words instead, like "Pay only this". */
   label?: string;
+  /** "pill" on a row. With the amount on it: "bill" beside a bill's total, "wide" across a sheet. */
+  look?: "pill" | "bill" | "wide";
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -87,15 +89,9 @@ export function LogButton({
   const setAside = item.setAsideTo !== undefined;
   const label =
     labelAs ??
-    (item.kind === "payday"
-      ? "Add pay"
-      : incoming
-        ? "Add income"
-        : setAside
-          ? "Set aside"
-          : early
-            ? "Pay early"
-            : "Mark paid");
+    (item.kind === "payday" ? "Add pay" : incoming ? "Add income" : setAside ? "Set aside" : "Pay");
+  const shown =
+    look !== "pill" && item.amount !== null ? `${label} · ${formatPeso(item.amount)}` : label;
   // Scheduled items are in pesos, so dollar wallets aren't offered.
   const wallets = accounts.filter((a) => paysInPesos(a) && !a.archived && a.id !== item.setAsideTo);
 
@@ -146,16 +142,21 @@ export function LogButton({
     }
   }
 
-  const buttonClass = `flex h-11 min-w-[100px] items-center justify-center rounded-full px-3 text-footnote font-extrabold disabled:opacity-60 ${
+  const shape = {
+    pill: "h-11 min-w-[100px] rounded-full px-3 text-footnote",
+    bill: "min-h-14 rounded-2xl px-4 text-lg",
+    wide: "min-h-14 w-full rounded-2xl px-4 text-lg",
+  }[look];
+  const buttonClass = `flex items-center justify-center font-extrabold disabled:opacity-60 ${shape} ${
     paid
       ? "border-2 border-line bg-card text-ink"
-      : incoming
+      : incoming || look === "bill"
         ? "bg-sun text-ink"
         : "bg-sea text-white"
   }`;
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    <div className={`flex shrink-0 flex-col gap-1 ${look === "wide" ? "" : "items-end"}`}>
       {item.amount === null && item.kind !== "payday" && !paid ? (
         // No amount saved: type it in Add.
         <Link href={prefillHref(item)} className={buttonClass}>
@@ -166,14 +167,14 @@ export function LogButton({
           type="button"
           onClick={click}
           disabled={pending}
-          aria-label={paid ? `Undo ${item.name}` : `${label}: ${item.name}`}
+          aria-label={paid ? `Undo ${item.name}` : `${shown}: ${item.name}`}
           className={buttonClass}
         >
           {pending && !picking
             ? "Saving…"
             : paid
               ? `${incoming ? "Received" : setAside ? "Set aside" : "Paid"} · undo`
-              : label}
+              : shown}
         </button>
       )}
       {paid && !pending && !item.billIds && (
@@ -249,15 +250,10 @@ function WalletPicker({
     () => (wallets.find((w) => w.id === item.accountId) ?? wallets[0])?.id ?? "",
   );
 
+  useScrollLock();
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = overflow;
-    };
   }, []);
 
   const heading = incoming
@@ -293,9 +289,7 @@ function WalletPicker({
             <h2 className="font-display text-xl font-semibold">{heading}</h2>
             <p className="truncate text-sm text-muted">
               {item.name}
-              {item.billIds &&
-                ` · ${item.billIds.length} ${item.billIds.length === 1 ? "item" : "items"}`}{" "}
-              ·{" "}
+              {item.billIds && item.billIds.length > 1 && ` · ${item.billIds.length} items`} ·{" "}
               <strong className={incoming ? "text-sea" : "text-ink"}>
                 {incoming ? "+" : ""}
                 {formatPeso(amount)}

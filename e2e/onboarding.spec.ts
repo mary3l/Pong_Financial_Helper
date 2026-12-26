@@ -111,9 +111,9 @@ test("setup asks for wallets, savings and what you owe before Home", async ({
   await expect(wallets.getByText("Bank · Emergency fund")).toBeVisible();
   await expect(wallets.getByText("SPayLater")).toBeHidden();
 
-  // Money › Pay: the next payday's take-home, gross minus what's taken.
+  // Money › My pay: the next payday's take-home, gross minus what's taken.
   await page.goto("/money");
-  await expect(page.getByRole("link", { name: /Pay .*taken/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /My pay .*taken/ })).toBeVisible();
 
   // Pay: the typed GSIS is still GSIS (it can go back to the estimate), and
   // tax is worked out after it: (₱30,000 − ₱3,000 − ₱750 − ₱200) × 12, 15% over ₱250,000, ÷ 12.
@@ -163,5 +163,5 @@ test("a student skips pay and deductions, and plans until the next allowance", a
   await expect(page.getByRole("link", { name: /Next allowance ·/ })).toBeVisible();
   await page.goto("/settings");
   await expect(page.getByRole("checkbox", { name: /Student/ })).toBeChecked();
-  await expect(page.getByRole("link", { name: /^Pay\b/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^My pay\b/ })).toBeHidden();
 });

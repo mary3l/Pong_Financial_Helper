@@ -273,7 +273,7 @@ function ComingUp({
               </span>
               <span className="flex justify-end">
                 {(soon || payEarly || item.transactionId) && (
-                  <LogButton item={item} accounts={accounts} early={payEarly} />
+                  <LogButton item={item} accounts={accounts} />
                 )}
               </span>
             </li>

@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // Long-press the app icon to jump straight in.
     shortcuts: [
       {
-        name: "Input transaction",
+        name: "Add",
         short_name: "Add",
         url: "/add",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],

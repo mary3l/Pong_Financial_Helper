@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronIcon, CloseIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
+import { useScrollLock } from "@/components/scroll-lock";
 import { formatPesoShort } from "@/lib/bill-calendar";
 import type { Account } from "@/lib/data";
 import {
@@ -225,7 +226,7 @@ export function PayAheadCalendar({
                             <span className="font-sans text-xs font-bold text-muted"> est.</span>
                           )}
                         </span>
-                        <LogButton item={c} accounts={accounts} label="Pay" />
+                        <LogButton item={c} accounts={accounts} />
                       </li>
                     ))}
                   </ul>
@@ -343,15 +344,10 @@ function DaySheet({
   const ref = useRef<HTMLDialogElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
+  useScrollLock();
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = overflow;
-    };
   }, []);
 
   const day = (date: string) => (date === today ? "Today" : formatShortDay(date, today));

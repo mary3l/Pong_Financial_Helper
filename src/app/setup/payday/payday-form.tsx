@@ -289,7 +289,7 @@ export function PaydayForm({
                     href="/payroll"
                     className="text-sm font-extrabold text-sea-dark hover:underline"
                   >
-                    Change in Pay ›
+                    Change in My pay ›
                   </Link>
                 </div>
               ) : (

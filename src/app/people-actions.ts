@@ -1426,7 +1426,7 @@ export async function theyPaidInstallments(
   for (const p of payments) {
     if (p.transfer_txn_id || p.fee_txn_id) continue;
     const plan = plans?.find((x) => x.id === p.plan_id);
-    if (!plan?.person_id) return { error: "That one's yours to pay: use Pay bill." };
+    if (!plan?.person_id) return { error: "That one's yours to pay: use Pay." };
     if (!(Number(p.principal_part) > 0)) continue;
     const label = plan.months > 1 ? `${plan.name} ${p.seq} of ${plan.months}` : plan.name;
     const txnId = await record(
