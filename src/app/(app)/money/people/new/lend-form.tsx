@@ -426,7 +426,7 @@ export function LendForm({
           </label>
         ) : (
           <p className="text-xs text-muted">
-            With a pay-back date, it shows in Coming up and your forecast like a bill.
+            With a pay-back date, it shows in your bills and forecast.
           </p>
         )}
       </div>

@@ -5,13 +5,13 @@ import { Suspense, cache } from "react";
 import { SeeBillItems } from "@/components/bill-items";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { ForecastChart } from "@/components/forecast-chart";
-import { ChevronIcon } from "@/components/icons";
+import { CalculatorIcon, ChevronIcon, GroceryIcon, ScaleIcon, TrendIcon } from "@/components/icons";
 import { LogButton } from "@/components/log-button";
 import { DidPayComeIn } from "@/components/pay-prompt";
 import { Pong } from "@/components/pong";
 import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 import { TransactionList } from "@/components/transaction-list";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getStudentMode } from "@/lib/auth";
 import { creditRoom } from "@/lib/bnpl";
 import { categoryInfo, categoryLabel } from "@/lib/categories";
 import { goalRows } from "@/lib/goal-rows";
@@ -138,6 +138,20 @@ export default function HomePage() {
             <ComingUp />
           </Suspense>
 
+          <section aria-labelledby="tools-heading" className="flex flex-col gap-2.5 lg:hidden">
+            <h2 id="tools-heading" className="font-display text-xl font-semibold">
+              Tools
+            </h2>
+            <ul className="flex gap-2">
+              <Tool href="/grocery" name="Grocery mode" label="Grocery" Icon={GroceryIcon} />
+              <Tool href="/compare" name="Compare prices" label="Compare" Icon={ScaleIcon} />
+              <Tool href="/insights" name="Insights" label="Insights" Icon={TrendIcon} />
+              <Suspense fallback={<li className="flex-1 rounded-2xl bg-card" />}>
+                <MyPayTool />
+              </Suspense>
+            </ul>
+          </section>
+
           <section aria-labelledby="wallets-heading" className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
               <h2 id="wallets-heading" className="font-display text-xl font-semibold">
@@ -185,6 +199,42 @@ export default function HomePage() {
       </div>
     </div>
   );
+}
+
+/** A shortcut to a tool. On wide screens the sidebar has them. */
+function Tool({
+  href,
+  name,
+  label,
+  Icon,
+}: {
+  href: string;
+  /** Its full name, starting with the short one on the button. */
+  name: string;
+  label: string;
+  Icon: typeof GroceryIcon;
+}) {
+  return (
+    <li className="min-w-0 flex-1">
+      <Link
+        href={href}
+        aria-label={name}
+        className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-2 text-footnote font-extrabold text-ink transition-transform active:scale-[0.98]"
+      >
+        <span className="text-sea-dark">
+          <Icon size={24} />
+        </span>
+        {label}
+      </Link>
+    </li>
+  );
+}
+
+/** Student mode has no My pay. */
+async function MyPayTool() {
+  const { student } = await getStudentMode();
+  if (student) return null;
+  return <Tool href="/payroll" name="My pay" label="My pay" Icon={CalculatorIcon} />;
 }
 
 async function Header() {

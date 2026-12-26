@@ -408,7 +408,7 @@ export function DeletePerson({
                 Hides them from Utang &amp; pautang and from Add. Every record stays in Activity, so
                 your wallet balances don&apos;t change.
                 {balance !== 0 &&
-                  ` What's still open stops showing in Utang & pautang, Coming up and the forecast, so record a payment or forgive it first if it's settled.`}{" "}
+                  ` What's still open stops showing in Utang & pautang, your bills and the forecast, so record a payment or forgive it first if it's settled.`}{" "}
                 Adding someone with the same name brings them back.
               </p>
               <button

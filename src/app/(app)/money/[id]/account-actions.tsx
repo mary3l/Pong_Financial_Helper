@@ -720,7 +720,7 @@ export function UpcomingPayments({
           <form onSubmit={save} className="flex flex-col gap-3">
             <p className="text-footnote text-muted">
               A bill or an installment on {account.name}, like one its app already shows. It goes
-              into Coming up, your forecast and Safe to spend.
+              into your bills, your forecast and Safe to spend.
             </p>
             <div role="group" aria-label="Kind" className="flex flex-wrap gap-2">
               {[

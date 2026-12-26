@@ -37,6 +37,7 @@ import { AddPurchasesButton, AddSplitsButton } from "./add-splits";
 import { BillItem } from "./bill-item";
 import { WalletActivity } from "./wallet-activity";
 import { FormSkeleton, PageLoading } from "@/components/skeleton";
+import { Why } from "@/components/why";
 
 export const metadata = { title: "Account · Pong Money" };
 
@@ -433,11 +434,13 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
         </section>
       )}
       {!fromPay && (
-        <p className="-mt-2 text-xs leading-relaxed text-muted">
-          Paying is a transfer from your wallet to {account.name}. It&apos;s not a new expense: the
-          expense was logged when you {credit ? "bought the item" : "spent the money"}. Only the fee
-          or interest part is an expense.
-        </p>
+        <div className="-mt-3">
+          <Why question="Why isn't paying this counted as spending?">
+            You logged the expense when you {credit ? "bought the item" : "spent the money"}. Paying
+            only moves money from your wallet to {account.name}. Only the fee or interest part is a
+            new expense.
+          </Why>
+        </div>
       )}
 
       {credit && !account.archived && (
@@ -747,13 +750,17 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
               </ul>
             </section>
           ))}
-          <p className="text-xs text-muted">
-            {credit
-              ? `A purchase you log with + lands on the bill it's due with, and that bill's total goes up. So does one you plan in Plan › Bills › Manage with Paid from ${account.name}, by its statement cutoff. All of these are in your forecast and Safe to spend${plans.some((p) => p.personId) ? ", except what someone else pays: their money goes straight to the bill" : ""}.`
-              : fromPay
+          {credit ? (
+            <Why question="What goes on each bill?">
+              {`A purchase you log with + lands on the bill it's due with, and that bill's total goes up. So does one you plan in Plan › Bills › Manage with Paid from ${account.name}, by its statement cutoff. All of these are in your forecast and Safe to spend${plans.some((p) => p.personId) ? ", except what someone else pays: their money goes straight to the bill" : ""}.`}
+            </Why>
+          ) : (
+            <p className="text-xs text-muted">
+              {fromPay
                 ? "Your office takes each one from your pay. Logging that payday pays it."
                 : "All of these are in your forecast and Safe to spend."}
-          </p>
+            </p>
+          )}
         </section>
       )}
 
