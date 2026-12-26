@@ -40,7 +40,7 @@ test("adding an expense takes it off the Home balance", async ({ page }) => {
   await expect(wallets.getByText("₱850")).toBeVisible();
 });
 
-test("a bill added in Plan shows up on Plan › Payments", async ({ page }) => {
+test("a bill added in Plan shows up on Plan › Bills", async ({ page }) => {
   await page.goto("/plan/scheduled");
   await (await hydrated(page.getByRole("button", { name: "+ Add expense" }))).click();
 

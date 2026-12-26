@@ -12,7 +12,7 @@ import {
 import { today as getToday } from "@/lib/dates";
 import { countsAsSpending, isSpendable, roundCents } from "@/lib/money";
 import { bestPicks } from "@/lib/wishlist";
-import { PlanTabs } from "../plan-tabs";
+import { BudgetsViews, PlanTabs } from "../plan-tabs";
 import { WishlistManager, type WishRow } from "./wishlist-manager";
 import { Bone, CardSkeleton, PageLoading } from "@/components/skeleton";
 
@@ -22,12 +22,13 @@ export const metadata = { title: "Wishlist · Pong Money" };
 // verdict looks at most 400 days ahead.
 const HORIZON_DAYS = 420;
 
-/** Plan › Wishlist: plans you're thinking about, and when and how Pong would do each. */
+/** Plan › Budgets › Wishlist: plans you're thinking about, and when and how Pong would do each. */
 export default function WishlistPage() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
       <h1 className="font-display text-3xl font-semibold">Plan</h1>
-      <PlanTabs current="wishlist" />
+      <PlanTabs current="budgets" />
+      <BudgetsViews current="wishlist" />
       <Suspense fallback={<WishlistSkeleton />}>
         <Wishlist />
       </Suspense>

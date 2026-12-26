@@ -2,7 +2,7 @@ import { addDays } from "@/lib/dates";
 import { isOwed, monthlyDates, type ForecastItem } from "@/lib/forecast";
 import { roundCents } from "@/lib/money";
 
-// Forecast › Payments by pay period: every BNPL and loan payment, grouped
+// Plan › Bills, BNPL & loans: every BNPL and loan payment, grouped
 // into month-long periods starting on payday, against the pay that comes in
 // during each one. Pure, so it's easy to test.
 

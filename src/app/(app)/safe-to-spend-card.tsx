@@ -166,7 +166,7 @@ export function SafeToSpendCard({
             href="/plan/payments"
             className="font-extrabold text-white underline underline-offset-4"
           >
-            Payments
+            See your bills
           </Link>
         </p>
       </details>
@@ -236,7 +236,7 @@ export function pongSays(
     return {
       mood: "worried",
       message: "Bills ahead need more than you have. Let's go easy.",
-      link: { href: "/plan/payments", label: "See payments" },
+      link: { href: "/plan/payments", label: "See bills" },
     };
   }
   // Nothing spent this week yet: the amount says it all, so no bubble.

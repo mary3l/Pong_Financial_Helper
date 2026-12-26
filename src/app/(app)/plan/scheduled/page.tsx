@@ -2,13 +2,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getScheduled, getUserCategories } from "@/lib/data";
 import { today as getToday } from "@/lib/dates";
-import { PlanTabs } from "../plan-tabs";
+import { BillsViews, PlanTabs } from "../plan-tabs";
 import { ScheduledManager } from "./scheduled-manager";
 import { Bone, PageLoading, RowsSkeleton } from "@/components/skeleton";
 
-export const metadata = { title: "Scheduled · Pong Money" };
+export const metadata = { title: "Manage bills & income · Pong Money" };
 
-// Recurring and planned income and expenses: payroll, allowance, rent,
+// Plan › Bills › Manage: recurring and planned income and expenses: payroll, allowance, rent,
 // tuition, a 13th month pay. They feed the forecast as anticipated
 // cashflows; "Add income" / "Pay" logs the real transaction when it
 // happens.
@@ -16,7 +16,8 @@ export default function ScheduledPage({ searchParams }: PageProps<"/plan/schedul
   return (
     <div className="flex flex-col gap-4 lg:max-w-5xl">
       <h1 className="font-display text-3xl font-semibold">Plan</h1>
-      <PlanTabs current="scheduled" />
+      <PlanTabs current="bills" />
+      <BillsViews current="manage" />
       <Suspense>
         <JustAdded searchParams={searchParams} />
       </Suspense>

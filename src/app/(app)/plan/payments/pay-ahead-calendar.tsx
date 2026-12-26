@@ -29,7 +29,7 @@ import {
 } from "@/lib/pay-ahead";
 import { WORKER_RULES, type PaymentPlan, type PlanRules } from "@/lib/payment-plan";
 
-// Plan › Payments › Calendar: plan the day you'll pay each payment. Tap one
+// Plan › Bills › Calendar: plan the day you'll pay each payment. Tap one
 // to pick its day in a sheet; × on a planned one takes the plan off.
 // Grey days would take you under ₱1,000 before it's due; every planned
 // payment comes out of the plan, so the others' grey days move with it.

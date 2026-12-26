@@ -9,7 +9,7 @@ import {
   type PlanRules,
 } from "@/lib/payment-plan";
 
-// Plan › Payments › Calendar: pick the day you'll pay each loan payment, up
+// Plan › Bills › Calendar: pick the day you'll pay each loan payment, up
 // to its due date. Each one you lock comes out of the plan on that day, so
 // the days that are still safe for the others move with it. A day is safe
 // when paying then keeps every day until it's due at the plan's floor or more.

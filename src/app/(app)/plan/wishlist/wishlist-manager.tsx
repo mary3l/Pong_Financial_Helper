@@ -167,7 +167,7 @@ export function WishlistManager({
                     href="/plan/scheduled"
                     className="flex h-11 items-center px-1 text-sm font-extrabold text-sea-dark underline"
                   >
-                    In Scheduled
+                    In Bills
                   </Link>
                   <ChangePlanButton id={wish.id} />
                   <RemoveButton id={wish.id} name={wish.name} payments={upcoming?.count ?? 0} />
@@ -224,7 +224,7 @@ function WishCard({
       if (r.error) setError(r.error);
       else
         showToast(
-          `${wish.name} is in Scheduled · ${p.payments.length > 1 ? `${p.payments.length} ${p.strategy.kind === "save" ? "set-asides" : "payments"}` : formatShortDay(p.date, today)}`,
+          `${wish.name} is in Bills · ${p.payments.length > 1 ? `${p.payments.length} ${p.strategy.kind === "save" ? "set-asides" : "payments"}` : formatShortDay(p.date, today)}`,
         );
     });
   }
@@ -475,7 +475,7 @@ function RemoveButton({
       title={`Remove ${name}?`}
       message={
         payments
-          ? `${payments === 1 ? "Its unpaid payment comes" : `Its ${payments} unpaid payments come`} off Scheduled and your forecast too. Anything you already logged stays.`
+          ? `${payments === 1 ? "Its unpaid payment comes" : `Its ${payments} unpaid payments come`} off your bills and your forecast too. Anything you already logged stays.`
           : "It comes off your wishlist."
       }
       confirmLabel="Remove plan"

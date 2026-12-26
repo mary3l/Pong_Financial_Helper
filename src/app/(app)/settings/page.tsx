@@ -44,7 +44,7 @@ export default function SettingsPage() {
           <PaydayRow />
         </Suspense>
         <Row
-          title="Scheduled income & expenses"
+          title="Bills & income"
           detail="Payroll, allowance, rent, tuition: once or on repeat"
           href="/plan/scheduled"
         />

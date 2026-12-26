@@ -28,7 +28,7 @@ import {
 } from "@/lib/dates";
 import { formatPeso, pesoWalletsOnly, roundCents } from "@/lib/money";
 import { PLAN_DAYS, planSpend, planToday } from "@/lib/payment-plan";
-import { PlanTabs, SegmentLinks } from "../plan-tabs";
+import { BudgetsViews, PlanTabs, SegmentLinks } from "../plan-tabs";
 import { BudgetManager, type BudgetRow } from "./budget-manager";
 import { SuggestionCard } from "./suggestion-card";
 import { Bone, CardSkeleton, PageLoading, RowsSkeleton } from "@/components/skeleton";
@@ -44,6 +44,7 @@ export default function BudgetsPage({ searchParams }: PageProps<"/plan/budgets">
     <div className="flex flex-col gap-4 lg:max-w-3xl">
       <h1 className="font-display text-3xl font-semibold">Plan</h1>
       <PlanTabs current="budgets" />
+      <BudgetsViews current="budgets" />
       <Suspense fallback={<BudgetsSkeleton />}>
         <Budgets searchParams={searchParams} />
       </Suspense>

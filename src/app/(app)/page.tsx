@@ -321,8 +321,8 @@ function NextDays({ children }: { children: React.ReactNode }) {
         <h2 id="due-heading" className="font-display text-xl font-semibold">
           Next 7 days
         </h2>
-        <Link href="/plan/scheduled" className="tap text-sm font-extrabold text-sea">
-          Scheduled ›
+        <Link href="/plan/payments" className="tap text-sm font-extrabold text-sea">
+          All bills ›
         </Link>
       </div>
       {children}

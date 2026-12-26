@@ -749,7 +749,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
           ))}
           <p className="text-xs text-muted">
             {credit
-              ? `A purchase you log with + lands on the bill it's due with, and that bill's total goes up. So does one you plan in Plan › Scheduled with Paid from ${account.name}, by its statement cutoff. All of these are in your forecast and Safe to spend${plans.some((p) => p.personId) ? ", except what someone else pays: their money goes straight to the bill" : ""}.`
+              ? `A purchase you log with + lands on the bill it's due with, and that bill's total goes up. So does one you plan in Plan › Bills › Manage with Paid from ${account.name}, by its statement cutoff. All of these are in your forecast and Safe to spend${plans.some((p) => p.personId) ? ", except what someone else pays: their money goes straight to the bill" : ""}.`
               : fromPay
                 ? "Your office takes each one from your pay. Logging that payday pays it."
                 : "All of these are in your forecast and Safe to spend."}
