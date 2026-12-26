@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense } from "react";
+import { SeeBillItems } from "@/components/bill-items";
 import { LogButton } from "@/components/log-button";
 import {
   getCapLines,
@@ -12,6 +13,7 @@ import {
 import { savePushReminders } from "@/lib/push-snapshot";
 import { addDays, formatRelativeDay, formatShortDay, today as getToday } from "@/lib/dates";
 import type { ForecastItem } from "@/lib/forecast";
+import { asLineBills } from "@/lib/line-bills";
 import { formatPeso } from "@/lib/money";
 import {
   breathers,
@@ -51,11 +53,13 @@ async function Payments({ searchParams }: Pick<PageProps<"/plan/payments">, "sea
   // Read the clock only at request time (Cache Components).
   await connection();
   const today = getToday();
-  const [{ accounts, inWallets, items, rules, nextAllowance, allowanceReminder }, todays] =
-    await Promise.all([
-      getPlanInputs(today, PLAN_DAYS),
-      getTransactions({ from: today, to: today }),
-    ]);
+  const [inputs, todays] = await Promise.all([
+    getPlanInputs(today, PLAN_DAYS),
+    getTransactions({ from: today, to: today }),
+  ]);
+  const { accounts, inWallets, rules, nextAllowance, allowanceReminder } = inputs;
+  // Atome is one bill, not one row per purchase: what's on it is in Money.
+  const items = asLineBills(inputs.items, accounts);
   // Paying or removing something here takes its phone reminder away.
   after(savePushReminders(items, today, allowanceReminder));
   if (!accounts.length) {
@@ -273,7 +277,8 @@ function PaymentRow({
             </span>
           ) : null}
         </span>
-        {wallet && <span className="text-footnote text-muted">{wallet}</span>}
+        {wallet && !item.billIds && <span className="text-footnote text-muted">{wallet}</span>}
+        <SeeBillItems item={item} />
       </span>
       <span className={`font-display text-lg font-semibold ${incoming ? "text-sea" : ""}`}>
         {incoming ? "+" : ""}

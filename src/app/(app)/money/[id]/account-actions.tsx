@@ -8,6 +8,7 @@ import {
   fixBillDates,
   payInstallments,
   removePlan,
+  undoInstallments,
   updatePlan,
 } from "@/app/credit-actions";
 import { assignPlanToPerson, theyPaidInstallments } from "@/app/people-actions";
@@ -16,6 +17,7 @@ import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
+import { billPaidToast } from "@/components/log-button";
 import { showToast } from "@/components/toast";
 import type { Account, InstallmentPlan } from "@/lib/data";
 import { formatShortDay, isValidDate } from "@/lib/dates";
@@ -25,7 +27,16 @@ import { CreditLineForm } from "../credit-line-form";
 import { LoanEditForm } from "./loan-edit-form";
 
 /** Pays every installment due on the next bill date. */
-export function PayBillButton({ ids, total }: { ids: string[]; total: number }) {
+export function PayBillButton({
+  ids,
+  total,
+  name,
+}: {
+  ids: string[];
+  total: number;
+  /** The credit line or loan. */
+  name: string;
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -37,6 +48,7 @@ export function PayBillButton({ ids, total }: { ids: string[]; total: number }) 
           startTransition(async () => {
             const result = await payInstallments(ids);
             setError(result.error ?? null);
+            if (!result.error) billPaidToast(name, total, ids);
           })
         }
         className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
@@ -47,6 +59,34 @@ export function PayBillButton({ ids, total }: { ids: string[]; total: number }) 
         {error}
       </p>
     </div>
+  );
+}
+
+/** The bill you just paid, back to unpaid: every item on it, and the money back in your wallet. */
+export function UndoBillButton({ ids, name }: { ids: string[]; name: string }) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        aria-label={`Undo: ${name} bill paid`}
+        onClick={() =>
+          startTransition(async () => {
+            const result = await undoInstallments(ids);
+            setError(result.error ?? null);
+            if (!result.error) showToast(`${name} bill is back to unpaid`);
+          })
+        }
+        className="h-11 shrink-0 rounded-full border-2 border-line px-4 text-footnote font-extrabold text-ink disabled:opacity-60"
+      >
+        {pending ? "Undoing…" : "Undo"}
+      </button>
+      <span role="alert" className="text-xs font-bold text-coral-text empty:hidden">
+        {error}
+      </span>
+    </span>
   );
 }
 

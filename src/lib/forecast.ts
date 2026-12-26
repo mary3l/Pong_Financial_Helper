@@ -45,6 +45,8 @@ export type ForecastItem = {
   lastPayment?: boolean;
   /** Installments: the fee or interest in this payment, which paying early can cut. */
   fee?: number;
+  /** A credit line's whole bill (line-bills.ts): every payment on it. `id` is the first. */
+  billIds?: string[];
   /** A set-aside for a wishlist plan: the savings wallet it goes into. Marking it done is a transfer. */
   setAsideTo?: string | null;
   /** Contributions the payroll calculator manages (SSS, PhilHealth, Pag-IBIG). You pay them yourself. */
@@ -361,7 +363,9 @@ export function isOwed(item: ForecastItem): boolean {
 }
 
 /** "Bill", "Planned income", … for lists. */
-export function itemLabel(item: Pick<ForecastItem, "kind" | "flow" | "setAsideTo">): string {
+export function itemLabel(
+  item: Pick<ForecastItem, "kind" | "flow" | "setAsideTo" | "billIds">,
+): string {
   // Moved into savings (a payday saving or a plan's set-aside): not a bill.
   if (item.setAsideTo !== undefined) return "Savings";
   switch (item.kind) {
@@ -374,7 +378,7 @@ export function itemLabel(item: Pick<ForecastItem, "kind" | "flow" | "setAsideTo
     case "planned":
       return item.flow === "in" ? "Planned income" : "Planned";
     case "installment":
-      return "Installment";
+      return item.billIds ? "Bill" : "Installment";
     case "utang":
       return "Utang";
     case "pautang":

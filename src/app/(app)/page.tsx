@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { after, connection } from "next/server";
 import { Suspense, cache } from "react";
+import { SeeBillItems } from "@/components/bill-items";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { ForecastChart } from "@/components/forecast-chart";
 import { ChevronIcon } from "@/components/icons";
@@ -43,6 +44,7 @@ import {
   type ForecastItem,
 } from "@/lib/forecast";
 import { getUsdRate } from "@/lib/fx";
+import { asLineBills } from "@/lib/line-bills";
 import {
   accountTypeLabel,
   formatBalance,
@@ -248,7 +250,7 @@ const loadDay = cache(async () => {
   // doesn't wait for it: after() only keeps the server up until it's done.
   after(saveWidgetSnapshot({ perDay: day.week.morningPace, until: day.week.until }, today));
   // And the phone notifications (0033_push_notifications.sql).
-  after(savePushReminders(items, today, plan.allowanceReminder));
+  after(savePushReminders(asLineBills(items, accounts), today, plan.allowanceReminder));
   return { today, plan, day };
 });
 
@@ -314,11 +316,13 @@ async function Overdue() {
 }
 
 async function ComingUp() {
-  const [today, { items, accounts }, waiting] = await Promise.all([
+  const [today, { items: all, accounts }, waiting] = await Promise.all([
     loadToday(),
     loadPlan(),
     loadWaitingPay(),
   ]);
+  // Atome is one row, not one per purchase: what's on its bill is in Money.
+  const items = asLineBills(all, accounts);
   // Everything still to come in the next 7 days, plus late planned items.
   // Once received or paid it's done and drops off (Plan still has its undo).
   const weekOut = addDays(today, 7);
@@ -584,7 +588,8 @@ function DueRow({
   const meta = [
     itemLabel(item),
     late ? `Late, was ${formatShortDay(item.dueOn, today)}` : formatRelativeDay(item.dueOn, today),
-    wallet && `${incoming ? "to" : "from"} ${wallet.name}`,
+    // A credit line's bill is paid from whichever wallet you pick.
+    wallet && !item.billIds && `${incoming ? "to" : "from"} ${wallet.name}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -598,6 +603,7 @@ function DueRow({
         <span className={`text-footnote ${late ? "font-bold text-coral-text" : "text-muted"}`}>
           {meta}
         </span>
+        <SeeBillItems item={item} />
         {item.pay && !paid && (
           <details className="text-footnote text-muted">
             <summary className="w-fit cursor-pointer font-bold text-sea-dark">

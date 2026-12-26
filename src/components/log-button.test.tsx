@@ -17,6 +17,7 @@ vi.mock("@/app/plan-actions", () => ({
 vi.mock("@/app/credit-actions", () => ({
   payInstallments: vi.fn(async () => ({})),
   undoInstallment: vi.fn(async () => ({})),
+  undoInstallments: vi.fn(async () => ({})),
 }));
 vi.mock("@/app/people-actions", () => ({ settlePerson: vi.fn(async () => ({})) }));
 vi.mock("@/app/transaction-actions", () => ({ deleteTransaction: vi.fn(async () => ({})) }));

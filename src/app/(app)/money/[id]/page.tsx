@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { ScrollHere } from "@/components/bill-items";
 import { LogButton } from "@/components/log-button";
 import {
   getAccounts,
@@ -16,6 +17,7 @@ import {
 import { addDays, formatShortDay, isValidDate, today as getToday } from "@/lib/dates";
 import { scheduledItems, sortItems } from "@/lib/forecast";
 import { bnplFirstDue, dueText, misdatedPlans, statementFor } from "@/lib/installments";
+import { BILL_ITEMS_ID, UNDO_BILL_DAYS, lastPaidBill } from "@/lib/line-bills";
 import { formatPeso, isDebt, isSpendable, paysInPesos, roundCents } from "@/lib/money";
 import { offBill } from "@/lib/off-bill";
 import { nextOccurrence } from "@/lib/schedule";
@@ -29,6 +31,7 @@ import {
   PayBillButton,
   RemovePlanButton,
   TheyPaidButton,
+  UndoBillButton,
   UpcomingPayments,
 } from "./account-actions";
 import { AddPurchasesButton, AddSplitsButton } from "./add-splits";
@@ -162,6 +165,20 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
   const listed = credit
     ? plans.filter((p) => p.months > 1 && p.payments.some((x) => !x.transactionId))
     : plans;
+  // The bill you paid in the last few days, to undo in one tap. Only your part; the latest due are enough.
+  const myPaid = credit
+    ? plans
+        .filter((p) => !p.personId)
+        .flatMap((p) => p.payments)
+        .filter((p) => p.transactionId)
+        .sort((a, b) => b.dueOn.localeCompare(a.dueOn))
+        .slice(0, 100)
+    : [];
+  const paidBill = lastPaidBill(
+    myPaid,
+    await getTransactionDates(myPaid.map((p) => p.transactionId!)),
+    addDays(today, -UNDO_BILL_DAYS),
+  );
   const planOf = (paymentId: string) => plans.find((p) => p.id === planOfPayment.get(paymentId));
   const editPlan = (plan: (typeof plans)[number]) => {
     const unpaid = plan.payments.filter((p) => !p.transactionId);
@@ -379,7 +396,11 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
             </Link>
           ) : (
             nextMine.length > 0 && (
-              <PayBillButton ids={nextMine.map((p) => p.id)} total={nextMineTotal} />
+              <PayBillButton
+                ids={nextMine.map((p) => p.id)}
+                total={nextMineTotal}
+                name={account.name}
+              />
             )
           )}
           {nextTheirs.map((t) => (
@@ -393,6 +414,23 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
               <TheyPaidButton ids={t.ids} label={`${t.name} paid`} />
             </div>
           ))}
+        </section>
+      )}
+      {paidBill && (
+        <section
+          aria-label="Bill you paid"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2.5"
+        >
+          <span className="flex min-w-0 flex-col">
+            <span className="font-bold">
+              {formatShortDay(paidBill.dueOn, today)} bill · {formatPeso(paidBill.total)} paid
+            </span>
+            <span className="text-footnote text-muted">
+              {paidBill.paidOn === today ? "Today" : formatShortDay(paidBill.paidOn, today)} ·{" "}
+              {paidBill.ids.length} {paidBill.ids.length === 1 ? "item" : "items"}
+            </span>
+          </span>
+          <UndoBillButton ids={paidBill.ids} name={account.name} />
         </section>
       )}
       {!fromPay && (
@@ -567,8 +605,9 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
       )}
 
       {bills.length > 0 && (
-        <section aria-labelledby="upcoming-heading" className="flex flex-col gap-2">
-          <h2 id="upcoming-heading" className="font-display text-xl font-semibold">
+        <section aria-labelledby={BILL_ITEMS_ID} className="flex flex-col gap-2">
+          <ScrollHere id={BILL_ITEMS_ID} />
+          <h2 id={BILL_ITEMS_ID} className="scroll-mt-4 font-display text-xl font-semibold">
             {credit ? "Bills by due date" : "Upcoming payments"}
           </h2>
           {bills.map((bill) => (
