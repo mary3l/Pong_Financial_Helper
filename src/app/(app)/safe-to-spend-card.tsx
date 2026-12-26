@@ -7,7 +7,9 @@ import { PLAN_DAYS, type PlanToday } from "@/lib/payment-plan";
 // Home's Safe to spend card (design canvas 2.1), with Pong in the corner
 // saying how it's going. The amount is what's left of today's share of this
 // week's pool from the payment plan (weekPlan). Cash only; BNPL has its own
-// cap on each bill.
+// cap on each bill. One amount to read at a glance: how it's worked out, the
+// caps and the BNPL limit are in the details, so none of them looks like
+// money you have.
 
 export type PongLine = { mood: PongMood; message: string; link?: { href: string; label: string } };
 
@@ -40,6 +42,8 @@ export function SafeToSpendCard({
   const left = roundCents(allowance - spent);
   // Each line's cap on the bill today's buys land on.
   const current = day.caps.filter((c) => c.from <= today && today < c.until);
+  // The caps are in the details; one with nothing left says so without a tap.
+  const full = current.filter((c) => c.left <= 0);
   const amount = formatPeso(left);
   // Pong sits beside the amount, so longer amounts get a smaller size instead of running under him.
   const amountSize =
@@ -64,14 +68,9 @@ export function SafeToSpendCard({
           >
             {amount}
           </p>
-          {spent > 0 && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-snug text-sea-text">
-              <span>Spent today {formatPeso(spent)}</span>
-              {left < 0 && (
-                <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-extrabold text-ink">
-                  Over by {formatPeso(-left)}
-                </span>
-              )}
+          {left < 0 && (
+            <p className="w-fit rounded-full bg-sun px-2 py-0.5 text-xs font-extrabold text-ink">
+              Over by {formatPeso(-left)}
             </p>
           )}
           <p className="text-sm leading-snug text-sea-text">
@@ -108,31 +107,16 @@ export function SafeToSpendCard({
           )}
         </p>
       )}
-      {current.length > 0 && (
-        <div className="relative mt-1.5 flex flex-col gap-2 border-t border-dashed border-sea-light pt-3">
-          <h3 className="text-footnote font-bold text-sea-text">BNPL CAP · THIS BILL</h3>
-          <ul className="grid grid-cols-2 gap-1.5">
-            {current.map((c) => (
-              <li key={c.lineId} className="flex flex-col rounded-xl bg-sea-deep px-3 py-2">
-                <span className="text-xs font-extrabold text-sea-text">{c.name}</span>
-                <span className="font-display text-lg font-semibold">
-                  {c.left > 0 ? `Up to ${formatPeso(c.left)}` : "None"}
-                </span>
-                <span className="text-2xs text-sea-text">
-                  {formatPeso(c.used)} of {formatPeso(c.cap)} · bill {formatShortDay(c.due, today)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {limitLeft > 0 && (
-            <p className="text-xs text-sea-text">Limit left {formatPeso(limitLeft)}</p>
-          )}
-        </div>
+      {full.length > 0 && (
+        <p className="relative mt-1 rounded-2xl bg-sea-deep/60 px-3.5 py-2.5 text-sm leading-snug text-sea-text">
+          No BNPL room left on {new Intl.ListFormat("en").format(full.map((c) => c.name))} for this
+          bill.
+        </p>
       )}
       <details className="group relative">
         <summary className="flex h-11 w-fit cursor-pointer list-none items-center text-sm font-extrabold text-white underline underline-offset-4 [&::-webkit-details-marker]:hidden">
-          <span className="group-open:hidden">How is this computed?</span>
-          <span className="hidden group-open:inline">Hide breakdown</span>
+          <span className="group-open:hidden">See the details</span>
+          <span className="hidden group-open:inline">Hide the details</span>
         </summary>
         <dl className="flex flex-col gap-1.5 rounded-2xl bg-sea-deep px-4 py-3.5 text-sm">
           <BreakdownLine
@@ -156,6 +140,30 @@ export function SafeToSpendCard({
           <BreakdownLine label="Left this week" value={formatPeso(weekLeft)} divider />
           <BreakdownLine label="Always keep" value={formatPeso(day.plan.floor)} />
         </dl>
+        {current.length > 0 && (
+          <div className="flex flex-col gap-2 pt-3">
+            <h3 className="text-footnote font-bold text-sea-text">BNPL CAP · THIS BILL</h3>
+            <ul className="grid grid-cols-2 gap-1.5">
+              {current.map((c) => (
+                <li key={c.lineId} className="flex flex-col rounded-xl bg-sea-deep px-3 py-2">
+                  <span className="text-xs font-extrabold text-sea-text">{c.name}</span>
+                  <span className="font-display text-lg font-semibold">
+                    {c.left > 0 ? `Up to ${formatPeso(c.left)}` : "None"}
+                  </span>
+                  <span className="text-2xs text-sea-text">
+                    {formatPeso(c.used)} of {formatPeso(c.cap)} · bill{" "}
+                    {formatShortDay(c.due, today)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {limitLeft > 0 && (
+              <p className="text-xs text-sea-text">
+                BNPL limit you haven&apos;t used: {formatPeso(limitLeft)}
+              </p>
+            )}
+          </div>
+        )}
         <p className="pt-2 text-footnote leading-snug text-sea-text">
           {student && nextAllowance
             ? `Every bill, loan and BNPL bill until your allowance on ${formatShortDay(nextAllowance, today)} counts`

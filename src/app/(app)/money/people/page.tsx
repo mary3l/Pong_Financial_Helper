@@ -19,6 +19,7 @@ import { MoneyTabs } from "../money-tabs";
 import { Avatar } from "./avatar";
 import { RestorePerson, SettleButton } from "./person-actions";
 import { PageLoading, RowsSkeleton, TilesSkeleton } from "@/components/skeleton";
+import { Why } from "@/components/why";
 
 export const metadata = { title: "Utang & pautang · Pong Money" };
 
@@ -291,10 +292,10 @@ async function People({ searchParams }: Pick<PageProps<"/money/people">, "search
           )}
         </>
       )}
-      <p className="text-xs text-muted">
-        Lending moves money out of your wallet but isn&apos;t spending: it&apos;s still yours. Safe
-        to spend and the forecast never count pautang until it&apos;s paid back.
-      </p>
+      <Why question="Why isn't lending counted as spending?">
+        The money leaves your wallet, but it&apos;s still yours. Safe to spend and the forecast
+        never count pautang until it&apos;s paid back.
+      </Why>
     </>
   );
 }

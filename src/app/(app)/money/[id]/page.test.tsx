@@ -153,6 +153,14 @@ describe("a credit line's bill", () => {
     expect(bill().queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
   });
 
+  it("explains why paying isn't spending only when asked", async () => {
+    const user = await open(ATOME, atomePlans());
+    const answer = screen.getByText(/You logged the expense when you bought the item/);
+    expect(answer).not.toBeVisible();
+    await user.click(screen.getByText("Why isn't paying this counted as spending?"));
+    expect(answer).toBeVisible();
+  });
+
   it("asks which wallet before paying your part of the bill", async () => {
     const user = await open(ATOME, atomePlans());
     await user.click(screen.getByRole("button", { name: "Pay · ₱2,855.67: Atome" }));

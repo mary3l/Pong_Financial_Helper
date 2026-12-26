@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { planToday } from "@/lib/payment-plan";
+import { planToday, type PlanToday } from "@/lib/payment-plan";
 import { planRulesFor } from "@/lib/student";
 import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 
@@ -42,6 +42,49 @@ describe("SafeToSpendCard in student mode", () => {
     );
     expect(screen.getByText("Always keep").nextElementSibling).toHaveTextContent("₱500");
     expect(screen.getByText(/until your allowance on Dec 10 counts/)).toBeInTheDocument();
+  });
+});
+
+describe("SafeToSpendCard", () => {
+  const cap = {
+    due: "2026-12-16",
+    from: "2026-11-24",
+    until: "2026-12-24",
+    days: 30,
+    hold: 0,
+    cap: 1200,
+  };
+  const caps = [
+    { ...cap, lineId: "a", name: "Atome", used: 300, left: 900 },
+    { ...cap, lineId: "s", name: "SPayLater", used: 1000, left: 0 },
+  ];
+  const show = (over: Partial<PlanToday>) =>
+    render(
+      <SafeToSpendCard
+        day={{ ...day, ...over }}
+        pong={{ mood: "peek", message: "" }}
+        limitLeft={5481.71}
+        setAside={0}
+        today={today}
+      />,
+    );
+
+  it("shows one amount, with the rest in the details", () => {
+    show({ cash: 80, caps: [caps[0]] });
+    expect(screen.getByText("LEFT TODAY")).toBeVisible();
+    expect(screen.getByText(/^Budget /)).toBeVisible();
+    expect(screen.getByText("− Spent today")).not.toBeVisible();
+    expect(screen.getByText("Up to ₱900")).not.toBeVisible();
+    expect(screen.getByText(/₱5,481.71/)).not.toBeVisible();
+    expect(screen.queryByText(/^Over by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No BNPL room/)).not.toBeInTheDocument();
+  });
+
+  it("warns without a tap when you're over, or a line's cap is used up", () => {
+    const over = day.week.morningPace + 60;
+    show({ cash: over, caps });
+    expect(screen.getByText("Over by ₱60")).toBeVisible();
+    expect(screen.getByText("No BNPL room left on SPayLater for this bill.")).toBeVisible();
   });
 });
 

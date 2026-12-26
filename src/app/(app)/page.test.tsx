@@ -1,5 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getStudentMode } from "@/lib/auth";
 import * as data from "@/lib/data";
 import type { Account, PlanInputs } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
@@ -11,7 +12,10 @@ import HomePage from "./page";
 vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ name: "Mia" }) }));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: async () => ({ name: "Mia" }),
+  getStudentMode: vi.fn(async () => ({ student: false, nextAllowanceOn: null })),
+}));
 vi.mock("@/lib/fx", () => ({ getUsdRate: async () => null }));
 vi.mock("@/lib/push-snapshot", () => ({ savePushReminders: async () => {} }));
 vi.mock("@/lib/widget-snapshot", () => ({ saveWidgetSnapshot: async () => {} }));
@@ -124,5 +128,37 @@ describe("Home, what's due", () => {
     ]);
     const late = screen.getByRole("region", { name: "Late" });
     expect(late).toHaveTextContent("Lateabout ₱2,450");
+  });
+});
+
+describe("Home, tools", () => {
+  const tools = () =>
+    within(screen.getByRole("region", { name: "Tools" }))
+      .getAllByRole("link")
+      .map((l) => [l.getAttribute("aria-label"), l.getAttribute("href")]);
+
+  it("has the tools a tap away", async () => {
+    await open([payday]);
+    expect(tools()).toEqual([
+      ["Grocery mode", "/grocery"],
+      ["Compare prices", "/compare"],
+      ["Insights", "/insights"],
+      ["My pay", "/payroll"],
+    ]);
+  });
+
+  it("has no My pay in student mode", async () => {
+    vi.mocked(getStudentMode).mockResolvedValue({ student: true, nextAllowanceOn: null });
+    await open([]);
+    expect(tools().map(([name]) => name)).toEqual(["Grocery mode", "Compare prices", "Insights"]);
+    vi.mocked(getStudentMode).mockResolvedValue({ student: false, nextAllowanceOn: null });
+  });
+
+  it("opens every bill from Next 7 days", async () => {
+    const next = await open([payday]);
+    expect(next.getByRole("link", { name: "All bills ›" })).toHaveAttribute(
+      "href",
+      "/plan/payments",
+    );
   });
 });

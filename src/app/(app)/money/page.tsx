@@ -28,6 +28,7 @@ import {
   TilesSkeleton,
   TwoColumnSkeleton,
 } from "@/components/skeleton";
+import { Why } from "@/components/why";
 
 export const metadata = { title: "Money · Pong Money" };
 
@@ -296,10 +297,10 @@ async function Wallets() {
               + Loan (SLoan, MariLoan)
             </Link>
           </div>
-          <p className="text-xs text-muted">
+          <Why question="Why isn't paying a bill counted as spending?">
             A BNPL purchase is an expense on the day you buy. Paying the bill moves money to the
             credit line, so it&apos;s not spent twice. Only fees and interest count as spending.
-          </p>
+          </Why>
         </section>
       </div>
       <PeoplePanel people={people} today={today} />
