@@ -16,7 +16,7 @@ import {
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/data", () => ({
-  getPlanInputs: vi.fn(async () => ({ items: [], allowanceReminder: "2026-12-10" })),
+  getPlanInputs: vi.fn(async () => ({ items: [], accounts: [], allowanceReminder: "2026-12-10" })),
 }));
 vi.mock("@/lib/push-snapshot", () => ({ savePushReminders: vi.fn(async () => {}) }));
 vi.mock("@/lib/web-push", async (real) => ({

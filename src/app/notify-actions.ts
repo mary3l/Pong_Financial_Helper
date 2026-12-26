@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { SIGNED_OUT_ERROR, signedInClient } from "@/lib/auth";
 import { getPlanInputs } from "@/lib/data";
 import { today as getToday } from "@/lib/dates";
+import { asLineBills } from "@/lib/line-bills";
 import { PUSH_DAYS } from "@/lib/push-reminders";
 import { savePushReminders } from "@/lib/push-snapshot";
 import { isPushEndpoint, sendPush, vapidKeys } from "@/lib/web-push";
@@ -55,8 +56,8 @@ export async function savePushSubscription(input: PhoneInput): Promise<NotifyRes
   // Write the reminders now rather than waiting for Home to open.
   try {
     const today = getToday();
-    const { items, allowanceReminder } = await getPlanInputs(today, PUSH_DAYS);
-    await savePushReminders(items, today, allowanceReminder);
+    const { items, accounts, allowanceReminder } = await getPlanInputs(today, PUSH_DAYS);
+    await savePushReminders(asLineBills(items, accounts), today, allowanceReminder);
   } catch {
     // Home writes them next time it opens.
   }

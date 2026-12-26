@@ -15,6 +15,7 @@ import {
   payInstallments,
   removePlan,
   undoInstallment,
+  undoInstallments,
   updateCreditLine,
   updateLoan,
   updatePlan,
@@ -837,6 +838,21 @@ describe("payInstallments", () => {
     expect(db.writes("scheduled_payments")).toEqual([]);
   });
 
+  it("pays all of a bill or none: a later failure takes back the ones before it", async () => {
+    useDb(seed());
+    db.respond((q) =>
+      q.table === "transactions" &&
+      q.op === "insert" &&
+      (q.payload as Record<string, unknown>).amount === 2400
+        ? fail()
+        : undefined,
+    );
+    expect(await payInstallments(["sp-1", "sp-2"])).toEqual(FAILED);
+    expect(db.writes("transactions", "insert")).toHaveLength(3);
+    expect(db.table("transactions")).toEqual([]);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("doesn't count it twice when it was paid in another tab", async () => {
     useDb(seed());
     db.respond((q) =>
@@ -882,6 +898,37 @@ describe("undoInstallment", () => {
     expect(await undoInstallment("sp-1")).toEqual({
       error: "Couldn't undo that. Please try again.",
     });
+  });
+});
+
+describe("undoInstallments", () => {
+  it("does nothing for no ids", async () => {
+    expect(await undoInstallments([])).toEqual({});
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("un-pays the whole bill and nothing else", async () => {
+    useDb({
+      scheduled_payments: [
+        { id: "sp-1", transfer_txn_id: "t1", fee_txn_id: "t2" },
+        { id: "sp-2", transfer_txn_id: "t3", fee_txn_id: null },
+        { id: "sp-3", transfer_txn_id: null, fee_txn_id: null },
+        { id: "other", transfer_txn_id: "t4", fee_txn_id: null },
+      ],
+      transactions: [{ id: "t1" }, { id: "t2" }, { id: "t3" }, { id: "t4" }],
+    });
+    expect(await undoInstallments(["sp-1", "sp-2", "sp-3"])).toEqual({});
+    expect(db.table("transactions")).toEqual([{ id: "t4" }]);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("says so when the payments can't be read", async () => {
+    useDb();
+    db.respond((q) => (q.table === "scheduled_payments" ? fail() : undefined));
+    expect(await undoInstallments(["sp-1"])).toEqual({
+      error: "Couldn't undo that. Please try again.",
+    });
+    expect(db.writeLog()).toEqual([]);
   });
 });
 

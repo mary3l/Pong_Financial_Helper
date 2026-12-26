@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { WalletButtons } from "@/components/adjust-balance";
+import { SeeBillItems } from "@/components/bill-items";
 import { ChevronIcon } from "@/components/icons";
 import { Pong } from "@/components/pong";
 import { LogButton } from "@/components/log-button";
@@ -264,6 +265,11 @@ function ComingUp({
                 <span className={after < 0 ? "font-bold text-coral-text" : ""}>
                   {formatPeso(after)}
                 </span>
+                {item.billIds && (
+                  <span className="flex pt-0.5">
+                    <SeeBillItems item={item} />
+                  </span>
+                )}
               </span>
               <span className="flex justify-end">
                 {(soon || payEarly || item.transactionId) && (

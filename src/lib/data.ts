@@ -28,6 +28,7 @@ import {
 import { getUsdRate, type UsdRate } from "@/lib/fx";
 import type { Wish } from "@/lib/wishlist";
 import { onCardBills } from "@/lib/installments";
+import { asLineBills } from "@/lib/line-bills";
 import { budgetPeriod, type BudgetPeriod } from "@/lib/budget-plan";
 import type { PriceMemory } from "@/lib/grocery";
 import type { ListItem } from "@/lib/grocery-list";
@@ -1558,15 +1559,16 @@ export async function getTransactionDates(ids: string[]): Promise<Map<string, st
 /**
  * What's scheduled to go through one account in the next `days`: pay landing
  * in it, bills and planned expenses paid from it, installments it pays, and
- * on a credit line, what you'll buy on it (at the bill it lands on).
+ * on a credit line, what you'll buy on it (at the bill it lands on). A
+ * credit line's bill is one item, with the wallet most of it is paid from.
  */
 export async function getScheduledFor(
   accountId: string,
   today: string,
   days = 60,
 ): Promise<ForecastItem[]> {
-  const { items } = await getPlanInputs(today, days);
-  return items.filter((i) => i.accountId === accountId);
+  const { items, accounts } = await getPlanInputs(today, days);
+  return asLineBills(items, accounts).filter((i) => i.accountId === accountId);
 }
 
 /**

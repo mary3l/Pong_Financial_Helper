@@ -12,7 +12,8 @@ import { groupByPayee, type PayTo, type PeriodPayments } from "@/lib/pay-periods
 import { BillCalendarView, BillsViewSection } from "./bills-view";
 
 // Plan's payment sections: Bills by payday and BNPL & loan payments. Each
-// card shows how much goes where first; every payment is behind a tap.
+// card shows how much goes where first. A credit line's bill is one payment
+// here: what's on it is only on its page in Money (line-bills.ts).
 
 /** Every BNPL and loan payment, a month at a time from payday: how much to pay where, against the pay that comes in. */
 export function PaymentsByPeriod({
@@ -81,13 +82,6 @@ export function PaymentsByPeriod({
                 </p>
               )}
               {groups.length > 0 && <PayeeList groups={groups} today={today} />}
-              {p.payments.length > 1 && (
-                <ItemList
-                  label={`See all ${p.payments.length} payments`}
-                  items={p.payments}
-                  today={today}
-                />
-              )}
             </article>
           );
         })}
@@ -156,7 +150,7 @@ function PayeeList({ groups, today }: { groups: PayTo[]; today: string }) {
   );
 }
 
-/** Every payment on its own, behind a tap. */
+/** Every bill on its own, behind a tap. */
 function ItemList({
   label,
   items,

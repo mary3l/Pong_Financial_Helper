@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { payInstallments, undoInstallment } from "@/app/credit-actions";
+import { payInstallments, undoInstallments } from "@/app/credit-actions";
 import { settlePerson } from "@/app/people-actions";
 import { logPlanned, logRecurring, undoPayday } from "@/app/plan-actions";
 import { deleteTransaction } from "@/app/transaction-actions";
@@ -10,6 +10,7 @@ import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { CloseIcon } from "@/components/icons";
 import { AddPaySheet } from "@/components/pay-sheet";
+import { showToast } from "@/components/toast";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
 import {
@@ -40,6 +41,23 @@ export function prefillHref(item: ForecastItem): string {
     query.set("link", `${item.id}|${item.scheduledOn ?? item.dueOn}`);
   }
   return `/add?${query}`;
+}
+
+/** Paid a credit line's whole bill: says so, with Undo for all of it. */
+export function billPaidToast(name: string, total: number, ids: string[], wallet?: string) {
+  showToast(
+    `${name} bill paid · ${formatPeso(total)}`,
+    [`${ids.length} ${ids.length === 1 ? "item" : "items"}`, wallet && `from ${wallet}`]
+      .filter(Boolean)
+      .join(" · "),
+    {
+      label: "Undo",
+      run: async () => {
+        const undone = await undoInstallments(ids);
+        showToast(undone.error ?? `${name} bill is back to unpaid`);
+      },
+    },
+  );
 }
 
 // "Mark paid" for money going out, "Add income" for money coming in ("Add
@@ -88,8 +106,8 @@ export function LogButton({
         ? settlePerson(item.id, walletId)
         : item.kind === "installment"
           ? paid
-            ? undoInstallment(item.id)
-            : payInstallments([item.id], walletId)
+            ? undoInstallments(item.billIds ?? [item.id])
+            : payInstallments(item.billIds ?? [item.id], walletId)
           : paid
             ? item.kind === "payday"
               ? undoPayday(item.transactionId!)
@@ -105,7 +123,17 @@ export function LogButton({
                   salaryLoanIds(item),
                 ));
       if (result.error) setError(result.error);
-      else setPicking(false);
+      else {
+        setPicking(false);
+        // The bill leaves the list, and its undo with it.
+        if (item.billIds && !paid)
+          billPaidToast(
+            item.name,
+            item.amount ?? 0,
+            item.billIds,
+            accounts.find((a) => a.id === walletId)?.name,
+          );
+      }
     });
   }
 
@@ -148,7 +176,7 @@ export function LogButton({
               : label}
         </button>
       )}
-      {paid && !pending && (
+      {paid && !pending && !item.billIds && (
         <Link
           href={`/activity/${item.transactionId}`}
           className="text-xs font-extrabold text-sea-dark underline"
@@ -264,7 +292,10 @@ function WalletPicker({
           <div className="flex min-w-0 flex-col">
             <h2 className="font-display text-xl font-semibold">{heading}</h2>
             <p className="truncate text-sm text-muted">
-              {item.name} ·{" "}
+              {item.name}
+              {item.billIds &&
+                ` · ${item.billIds.length} ${item.billIds.length === 1 ? "item" : "items"}`}{" "}
+              ·{" "}
               <strong className={incoming ? "text-sea" : "text-ink"}>
                 {incoming ? "+" : ""}
                 {formatPeso(amount)}

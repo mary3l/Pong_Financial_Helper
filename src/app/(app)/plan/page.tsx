@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense } from "react";
+import { SeeBillItems } from "@/components/bill-items";
 import { ForecastChart } from "@/components/forecast-chart";
 import { Pong, type PongMood } from "@/components/pong";
 import { savePushReminders } from "@/lib/push-snapshot";
@@ -21,6 +22,7 @@ import {
   nextUnreceivedPayday,
   type DayBalance,
 } from "@/lib/forecast";
+import { asLineBills } from "@/lib/line-bills";
 import { formatPeso } from "@/lib/money";
 import { billsByPayday } from "@/lib/office-days";
 import { PERIOD_DAYS, paymentsByPeriod } from "@/lib/pay-periods";
@@ -61,7 +63,9 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
     getPayroll(today),
     getTransactions({ from: today, to: today }),
   ]);
-  const { accounts, inWallets, payday, items, rules, student, nextAllowance } = inputs;
+  const { accounts, inWallets, payday, rules, student, nextAllowance } = inputs;
+  // Atome is one bill, not one row per purchase: what's on it is in Money.
+  const items = asLineBills(inputs.items, accounts);
   // Paying or removing something here takes its phone reminder away.
   after(savePushReminders(items, today, inputs.allowanceReminder));
 
@@ -260,6 +264,11 @@ async function Forecast({ searchParams }: Pick<PageProps<"/plan">, "searchParams
                       <span className={balanceAfter < floor ? "font-bold text-coral-text" : ""}>
                         {formatPeso(balanceAfter)}
                       </span>
+                      {item.billIds && (
+                        <span className="flex pt-0.5">
+                          <SeeBillItems item={item} />
+                        </span>
+                      )}
                     </span>
                     <span className="flex items-center justify-end gap-1">
                       {!cap &&

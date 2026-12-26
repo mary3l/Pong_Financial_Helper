@@ -719,7 +719,8 @@ export async function updateLoan(accountId: string, input: LoanUpdate): Promise<
 /**
  * Pays installments today: the principal part as a transfer to the credit
  * line or loan, the fee part as an expense. `fromAccountId` overrides the
- * plan's usual wallet.
+ * plan's usual wallet. All of them or none: when one fails, the ones before
+ * it are taken back.
  */
 export async function payInstallments(
   ids: string[],
@@ -751,12 +752,23 @@ export async function payInstallments(
       return { error: "Pay from cash, a bank or an e-wallet." };
   }
 
+  // What this call logged so far. Deleting a payment's transactions un-pays it.
+  const logged: string[] = [];
+  const takeBack = async (result: CreditResult): Promise<CreditResult> => {
+    if (logged.length) {
+      await supabase.from("transactions").delete().in("id", logged);
+      refresh();
+    }
+    return result;
+  };
+
   for (const p of payments) {
     if (p.transfer_txn_id || p.fee_txn_id) continue;
     const plan = plans?.find((x) => x.id === p.plan_id);
-    if (!plan) return FAILED;
+    if (!plan) return takeBack(FAILED);
     const wallet = fromAccountId ?? (await pickWallet(supabase, plan.pay_from_account_id));
-    if (!wallet) return { error: "Add a wallet first, so I know where the money comes from." };
+    if (!wallet)
+      return takeBack({ error: "Add a wallet first, so I know where the money comes from." });
 
     const note =
       (plan.months > 1 ? `${plan.name} ${p.seq} of ${plan.months}` : plan.name) +
@@ -777,7 +789,7 @@ export async function payInstallments(
         })
         .select("id")
         .single();
-      if (error) return FAILED;
+      if (error) return takeBack(FAILED);
       transferId = data.id;
       created.push(data.id);
     }
@@ -796,7 +808,7 @@ export async function payInstallments(
         .single();
       if (error) {
         await supabase.from("transactions").delete().in("id", created);
-        return FAILED;
+        return takeBack(FAILED);
       }
       feeId = data.id;
       created.push(data.id);
@@ -812,8 +824,8 @@ export async function payInstallments(
     if (error || !updated.length) {
       // Paid in another tab meanwhile: don't count it twice.
       await supabase.from("transactions").delete().in("id", created);
-      if (error) return FAILED;
-    }
+      if (error) return takeBack(FAILED);
+    } else logged.push(...created);
   }
 
   refresh();
@@ -822,15 +834,23 @@ export async function payInstallments(
 
 /** Undo a payment: deletes its transfer and fee, which un-pays it. */
 export async function undoInstallment(id: string): Promise<CreditResult> {
+  return undoInstallments([id]);
+}
+
+/** Undo a whole bill: every payment in `ids`, in one go. Ones not paid are left alone. */
+export async function undoInstallments(ids: string[]): Promise<CreditResult> {
+  if (!ids.length) return {};
   const supabase = await signedInClient();
   if (!supabase) return { error: SIGNED_OUT_ERROR };
 
-  const { data } = await supabase
+  const { data, error: readError } = await supabase
     .from("scheduled_payments")
     .select("transfer_txn_id, fee_txn_id")
-    .eq("id", id)
-    .maybeSingle();
-  const txns = [data?.transfer_txn_id, data?.fee_txn_id].filter((t): t is string => Boolean(t));
+    .in("id", ids);
+  if (readError) return { error: "Couldn't undo that. Please try again." };
+  const txns = data
+    .flatMap((p) => [p.transfer_txn_id, p.fee_txn_id])
+    .filter((t): t is string => Boolean(t));
   if (!txns.length) {
     refresh();
     return {};
