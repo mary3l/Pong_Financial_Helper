@@ -10,7 +10,7 @@ export const metadata = { title: "Scheduled · Pong Money" };
 
 // Recurring and planned income and expenses: payroll, allowance, rent,
 // tuition, a 13th month pay. They feed the forecast as anticipated
-// cashflows; "Add income" / "Mark paid" logs the real transaction when it
+// cashflows; "Add income" / "Pay" logs the real transaction when it
 // happens.
 export default function ScheduledPage({ searchParams }: PageProps<"/plan/scheduled">) {
   return (

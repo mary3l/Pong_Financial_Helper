@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { itemLabel, project, type ForecastItem } from "./forecast";
-import { asLineBills, billHref, lastPaidBill } from "./line-bills";
+import { asLineBills, billHref, lastPaidBill, oneBill } from "./line-bills";
 
 const accounts = [
   { id: "atome", name: "Atome", type: "credit_line" },
@@ -117,6 +117,21 @@ describe("asLineBills", () => {
 
   it("links to the bills on the line's page", () => {
     expect(billHref("atome")).toBe("/money/atome#upcoming-heading");
+  });
+});
+
+describe("oneBill", () => {
+  it("is one payment for all of them, called what you say", () => {
+    expect(
+      oneBill([item("a", { accountId: "cash" }), item("b", { amount: 15.5 })], "Atome"),
+    ).toEqual(
+      expect.objectContaining({
+        name: "Atome",
+        amount: 115.5,
+        accountId: "cash",
+        billIds: ["a", "b"],
+      }),
+    );
   });
 });
 

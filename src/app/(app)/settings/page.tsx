@@ -198,7 +198,7 @@ async function PayRow() {
   if (student) return null;
   return (
     <Row
-      title="Pay"
+      title="My pay"
       detail="Days worked, late, overtime, SSS, PhilHealth, Pag-IBIG, tax"
       href="/payroll"
     />

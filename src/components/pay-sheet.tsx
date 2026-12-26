@@ -5,6 +5,7 @@ import { logRecurring, undoPayday } from "@/app/plan-actions";
 import { AmountInput } from "@/components/amount-input";
 import { FIELD_CLASS } from "@/components/choice-chip";
 import { CloseIcon } from "@/components/icons";
+import { useScrollLock } from "@/components/scroll-lock";
 import { showToast } from "@/components/toast";
 import type { Account } from "@/lib/data";
 import { formatFullDay, today } from "@/lib/dates";
@@ -71,17 +72,12 @@ export function AddPaySheet({
   const wallet = wallets.find((w) => w.id === chosen);
   const after = (w: Account) => formatPeso(roundCents(w.balance + (valid ? amount : 0)));
 
+  useScrollLock();
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
     // Not the box: on a phone that would open the keyboard over it.
     headingRef.current?.focus();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = overflow;
-    };
   }, []);
 
   function close() {

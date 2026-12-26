@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useScrollLock } from "@/components/scroll-lock";
 
 // Asks before something you can't take back: a sheet from the bottom on
 // phones, a small dialog from sm up. The red button says what it does, and
@@ -29,17 +30,12 @@ export function ConfirmSheet({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const downOnBackdrop = useRef(false);
 
+  useScrollLock();
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
     // Start on the safe button, so Enter can't delete anything by itself.
     cancelRef.current?.focus();
-    const root = document.documentElement;
-    const overflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = overflow;
-    };
   }, []);
 
   return (

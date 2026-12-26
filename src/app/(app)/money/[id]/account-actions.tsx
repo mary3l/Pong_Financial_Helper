@@ -6,7 +6,6 @@ import {
   addUpcomingPayments,
   deleteLoanForGood,
   fixBillDates,
-  payInstallments,
   removePlan,
   undoInstallments,
   updatePlan,
@@ -17,7 +16,6 @@ import { AmountInput } from "@/components/amount-input";
 import { ChoiceChip, FIELD_CLASS } from "@/components/choice-chip";
 import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
-import { billPaidToast } from "@/components/log-button";
 import { showToast } from "@/components/toast";
 import type { Account, InstallmentPlan } from "@/lib/data";
 import { formatShortDay, isValidDate } from "@/lib/dates";
@@ -26,41 +24,9 @@ import { formatPeso, parseAmount, roundCents } from "@/lib/money";
 import { CreditLineForm } from "../credit-line-form";
 import { LoanEditForm } from "./loan-edit-form";
 
-/** Pays every installment due on the next bill date. */
-export function PayBillButton({
-  ids,
-  total,
-  name,
-}: {
-  ids: string[];
-  total: number;
-  /** The credit line or loan. */
-  name: string;
-}) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() =>
-          startTransition(async () => {
-            const result = await payInstallments(ids);
-            setError(result.error ?? null);
-            if (!result.error) billPaidToast(name, total, ids);
-          })
-        }
-        className="min-h-14 flex-[2] rounded-2xl bg-sun px-4 text-lg font-extrabold text-ink disabled:opacity-60"
-      >
-        {pending ? "Paying…" : `Pay bill · ${formatPeso(total)}`}
-      </button>
-      <p role="alert" className="text-xs font-bold text-coral-text empty:hidden">
-        {error}
-      </p>
-    </div>
-  );
-}
+/** Edit and Remove side by side in a bill item's sheet. */
+const SHEET_BUTTON =
+  "min-h-12 w-full rounded-2xl border-2 border-line px-4 font-extrabold hover:bg-card disabled:opacity-60";
 
 /** The bill you just paid, back to unpaid: every item on it, and the money back in your wallet. */
 export function UndoBillButton({ ids, name }: { ids: string[]; name: string }) {
@@ -264,6 +230,7 @@ export function EditPlanButton({
   lineName,
   byHand,
   unpaid,
+  wide = false,
 }: {
   id: string;
   name: string;
@@ -272,6 +239,8 @@ export function EditPlanButton({
   byHand: boolean;
   /** The payments left: how many, the next one's amount and due date, and the fee in each. */
   unpaid: { count: number; amount: number; dueOn: string; fee: number; principal: number } | null;
+  /** Half of a row of two, in a bill item's sheet. */
+  wide?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(savedName);
@@ -325,7 +294,11 @@ export function EditPlanButton({
         aria-haspopup="dialog"
         aria-label={`Edit ${savedName}`}
         onClick={start}
-        className="h-11 rounded-full px-3 text-xs font-extrabold text-sea-dark hover:bg-sea-tint"
+        className={
+          wide
+            ? `${SHEET_BUTTON} text-ink`
+            : "h-11 rounded-full px-3 text-xs font-extrabold text-sea-dark hover:bg-sea-tint"
+        }
       >
         Edit
       </button>
@@ -421,16 +394,19 @@ export function RemovePlanButton({
   id,
   name,
   deletesPurchase = false,
+  wide = false,
 }: {
   id: string;
   name: string;
   /** Remove deletes the purchase too (see removePlan), so the confirm says so. */
   deletesPurchase?: boolean;
+  /** Half of a row of two, in a bill item's sheet. */
+  wide?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
-    <span className="flex flex-col items-end">
+    <span className={`flex flex-col ${wide ? "" : "items-end"}`}>
       <ConfirmButton
         title={`${deletesPurchase ? "Delete" : "Remove"} ${name}?`}
         message={
@@ -448,7 +424,11 @@ export function RemovePlanButton({
         }
         disabled={pending}
         aria-label={`Remove ${name}`}
-        className="h-11 rounded-full px-3 text-xs font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
+        className={
+          wide
+            ? `${SHEET_BUTTON} text-coral-text`
+            : "h-11 rounded-full px-3 text-xs font-extrabold text-coral-text hover:bg-coral-tint disabled:opacity-60"
+        }
       >
         {pending ? "Removing…" : "Remove"}
       </ConfirmButton>

@@ -17,7 +17,7 @@ import {
 import { addDays, formatShortDay, isValidDate, today as getToday } from "@/lib/dates";
 import { scheduledItems, sortItems } from "@/lib/forecast";
 import { bnplFirstDue, dueText, misdatedPlans, statementFor } from "@/lib/installments";
-import { BILL_ITEMS_ID, UNDO_BILL_DAYS, lastPaidBill } from "@/lib/line-bills";
+import { BILL_ITEMS_ID, UNDO_BILL_DAYS, lastPaidBill, oneBill } from "@/lib/line-bills";
 import { formatPeso, isDebt, isSpendable, paysInPesos, roundCents } from "@/lib/money";
 import { offBill } from "@/lib/off-bill";
 import { nextOccurrence } from "@/lib/schedule";
@@ -28,20 +28,20 @@ import {
   DeleteLoanForGood,
   EditPlanButton,
   FixBillDatesButton,
-  PayBillButton,
   RemovePlanButton,
   TheyPaidButton,
   UndoBillButton,
   UpcomingPayments,
 } from "./account-actions";
 import { AddPurchasesButton, AddSplitsButton } from "./add-splits";
+import { BillItem } from "./bill-item";
 import { WalletActivity } from "./wallet-activity";
 import { FormSkeleton, PageLoading } from "@/components/skeleton";
 
 export const metadata = { title: "Account · Pong Money" };
 
 // Design canvas 4.2 (SPayLater detail) and the same view for a loan: what
-// you owe, the next bill with Pay bill, active plans and upcoming payments.
+// you owe, the next bill with Pay, active plans and upcoming payments.
 // A wallet (cash, bank, e-wallet) shows its ins and outs per kinsenas instead.
 export default function AccountPage({ params, searchParams }: PageProps<"/money/[id]">) {
   return (
@@ -110,7 +110,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
     const personId = plans.find((p) => p.id === planOfPayment.get(paymentId))?.personId;
     return personId ? { id: personId, name: personName.get(personId) ?? "Someone" } : null;
   };
-  // Unpaid installments, late ones first, as forecast items for Mark paid.
+  // Unpaid installments, late ones first, as forecast items for Pay.
   // On a credit line, also what you plan to buy on it (Plan › Scheduled), on the bill it lands on.
   const planned =
     account.type === "credit_line"
@@ -139,11 +139,10 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
   const nextDue = bills.find((b) => b.dueOn === next?.dueOn);
   const nextBill = nextDue?.items ?? [];
   const nextTotal = nextDue?.total ?? 0;
-  // Pay bill is your part; each person pays theirs. Something you haven't bought yet isn't on it.
+  // Pay is for your part; each person pays theirs. Something you haven't bought yet isn't on it.
   const nextMine = nextBill.filter((p) => !payerOf(p.id) && !p.boughtOn);
   // A salary loan: your office takes its payments from your pay, so there's nothing to pay here.
   const fromPay = plans.some((p) => p.kind === "loan" && p.payBy === "salary");
-  const nextMineTotal = roundCents(nextMine.reduce((sum, p) => sum + (p.amount ?? 0), 0));
   const nextTheirs = [
     ...new Map(
       nextBill.flatMap((p) => {
@@ -180,7 +179,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
     addDays(today, -UNDO_BILL_DAYS),
   );
   const planOf = (paymentId: string) => plans.find((p) => p.id === planOfPayment.get(paymentId));
-  const editPlan = (plan: (typeof plans)[number]) => {
+  const editPlan = (plan: (typeof plans)[number], wide = false) => {
     const unpaid = plan.payments.filter((p) => !p.transactionId);
     return (
       <EditPlanButton
@@ -188,6 +187,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
         name={plan.name}
         lineName={account.name}
         byHand={!plan.sourceTxnId}
+        wide={wide}
         unpaid={
           unpaid.length
             ? {
@@ -229,15 +229,18 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
   const defaultDue = account.dueDay
     ? nextOccurrence({ frequency: "monthly", day1: account.dueDay, day2: null }, today)
     : addDays(today, 30);
+  // When each item still to pay was bought: two with the same name and price are told apart by it.
+  const purchaseDates = credit
+    ? await getTransactionDates(
+        plans.flatMap((p) =>
+          p.sourceTxnId && p.payments.some((x) => !x.transactionId) ? [p.sourceTxnId] : [],
+        ),
+      )
+    : new Map<string, string>();
   // Purchases on the wrong bill for the cutoff: logged before it was saved, when Pong had to guess.
   const misdated =
     credit && account.cutoffDay && account.dueDay
-      ? misdatedPlans(
-          plans,
-          await getTransactionDates(plans.flatMap((p) => (p.sourceTxnId ? [p.sourceTxnId] : []))),
-          account,
-          today,
-        )
+      ? misdatedPlans(plans, purchaseDates, account, today)
       : [];
   // With a cutoff day: when this statement closes, and which bill a purchase today lands on.
   const cutoff =
@@ -396,11 +399,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
             </Link>
           ) : (
             nextMine.length > 0 && (
-              <PayBillButton
-                ids={nextMine.map((p) => p.id)}
-                total={nextMineTotal}
-                name={account.name}
-              />
+              <LogButton item={oneBill(nextMine, account.name)} accounts={accounts} look="bill" />
             )
           )}
           {nextTheirs.map((t) => (
@@ -435,7 +434,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
       )}
       {!fromPay && (
         <p className="-mt-2 text-xs leading-relaxed text-muted">
-          Pay bill = a transfer from your wallet to {account.name}. It&apos;s not a new expense: the
+          Paying is a transfer from your wallet to {account.name}. It&apos;s not a new expense: the
           expense was logged when you {credit ? "bought the item" : "spent the money"}. Only the fee
           or interest part is an expense.
         </p>
@@ -541,7 +540,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
             <p className="text-sm leading-snug text-muted">
               You split {notOnBill.length === 1 ? "this" : `these ${notOnBill.length}`} with{" "}
               {account.name} before splits went on its bill. {formatPeso(notOnBillTotal)} is in what
-              you owe, but not in Pay bill or your forecast yet.
+              you owe, but not on a bill or in your forecast yet.
             </p>
             <ul className="flex flex-col gap-3">
               {notOnBill.map((split) => (
@@ -646,6 +645,58 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                   const plan = planOf(item.id);
                   // A one-payment bill is only here, so it's edited here.
                   const single = credit && plan?.months === 1 ? plan : null;
+                  // On a credit line, one line each: what you can do with it is a tap away.
+                  if (credit && !item.boughtOn) {
+                    const bought = plan?.sourceTxnId && purchaseDates.get(plan.sourceTxnId);
+                    return (
+                      <li key={item.key} className="border-b border-line-soft last:border-0">
+                        <BillItem
+                          name={item.name}
+                          meta={[
+                            bought
+                              ? `Bought ${formatShortDay(bought, today)}`
+                              : !plan?.sourceTxnId && "Added by hand",
+                            split &&
+                              `Split bill, ${split.others.length + (split.mine ? 1 : 0)} people`,
+                            payer && `${payer.name} pays this`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          where={`On the ${formatShortDay(bill.dueOn, today)} ${account.name} bill`}
+                          amount={item.amount ?? 0}
+                        >
+                          {split && <SplitBreakdown split={split} />}
+                          {payer ? (
+                            <span className="flex justify-center">
+                              <TheyPaidButton ids={[item.id]} label="They paid" />
+                            </span>
+                          ) : (
+                            <LogButton
+                              item={oneBill([item], item.name)}
+                              accounts={accounts}
+                              label="Pay only this"
+                              look="wide"
+                            />
+                          )}
+                          {single ? (
+                            <div className="grid grid-cols-2 gap-2">
+                              {editPlan(single, true)}
+                              <RemovePlanButton
+                                id={single.id}
+                                name={single.name}
+                                deletesPurchase={deletesPurchase(single)}
+                                wide
+                              />
+                            </div>
+                          ) : (
+                            <p className="text-center text-footnote text-muted">
+                              Paid over {plan?.months} months. Edit or remove it under Installments.
+                            </p>
+                          )}
+                        </BillItem>
+                      </li>
+                    );
+                  }
                   return (
                     <li
                       key={item.key}
@@ -654,21 +705,6 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                       <div className="flex items-center gap-3">
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-bold">{item.name}</span>
-                          {single && (
-                            <span className="-ml-3 flex items-center">
-                              {editPlan(single)}
-                              <RemovePlanButton
-                                id={single.id}
-                                name={single.name}
-                                deletesPurchase={deletesPurchase(single)}
-                              />
-                            </span>
-                          )}
-                          {split && (
-                            <span className="text-footnote text-muted">
-                              Split bill · {split.others.length + (split.mine ? 1 : 0)} people
-                            </span>
-                          )}
                           {payer && (
                             <span className="text-footnote font-bold text-sea-dark">
                               {payer.name} pays this
@@ -697,7 +733,7 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                         ) : payer ? (
                           <TheyPaidButton ids={[item.id]} label="They paid" />
                         ) : fromPay ? (
-                          // Paid when you log that payday: Mark paid here would pay it twice.
+                          // Paid when you log that payday: Pay here would pay it twice.
                           <span className="shrink-0 text-footnote font-bold text-muted">
                             From pay
                           </span>
@@ -705,7 +741,6 @@ async function Account({ params, searchParams }: PageProps<"/money/[id]">) {
                           <LogButton item={item} accounts={accounts} />
                         )}
                       </div>
-                      {split && <SplitBreakdown split={split} />}
                     </li>
                   );
                 })}

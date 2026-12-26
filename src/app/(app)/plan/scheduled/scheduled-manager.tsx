@@ -294,7 +294,7 @@ export function ScheduledManager({
         <p className="text-sm leading-relaxed text-muted">
           Everything you expect to come in or go out, once or on repeat. It all counts in your
           forecast. When the day comes, tap <strong className="text-ink">Add income</strong> or{" "}
-          <strong className="text-ink">Mark paid</strong> to log it in one go.
+          <strong className="text-ink">Pay</strong> to log it in one go.
         </p>
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
           {section("in")}
@@ -351,7 +351,7 @@ function PlanGroup({
   const total = parts.reduce((sum, p) => sum + (p.amount ?? 0), 0);
   const even = parts.every((p) => p.amount === first.amount);
   const of = Number(first.name.match(PART)?.[2]) || parts.length;
-  // Mark paid for the next one stays a tap away while it's closed.
+  // Pay for the next one stays a tap away while it's closed.
   const next = first.next;
   const soon = next && next.dueOn < addDays(today, 8);
 

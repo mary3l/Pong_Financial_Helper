@@ -64,7 +64,7 @@ function BottomNavBar({ isActive }: { isActive: IsActive }) {
       </nav>
       <Link
         href="/add"
-        aria-label="Input transaction"
+        aria-label="Add"
         className="pointer-events-auto flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full bg-sun text-ink shadow-[0_6px_20px_rgba(18,48,42,0.2)]"
       >
         <PlusIcon size={28} />
@@ -89,7 +89,7 @@ function BottomTab({ href, label, Icon, active }: (typeof TABS)[number] & { acti
   );
 }
 
-/** Desktop: sidebar with the Add button on top. Student mode has no Pay. */
+/** Desktop: sidebar with the Add button on top. Student mode has no My pay. */
 export function Sidebar({ student = false }: { student?: boolean }) {
   return (
     <Suspense fallback={<SidebarPanel isActive={noneActive} student={student} />}>
@@ -114,7 +114,7 @@ function SidebarPanel({ isActive, student }: { isActive: IsActive; student: bool
         className="flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-sun font-extrabold text-ink"
       >
         <PlusIcon size={20} />
-        Input transaction
+        Add
       </Link>
       <nav aria-label="Main" className="flex flex-col gap-1">
         {TABS.map(({ href, label, Icon }) => {
@@ -170,7 +170,7 @@ function SidebarPanel({ isActive, student }: { isActive: IsActive; student: bool
             }`}
           >
             <CalculatorIcon size={22} />
-            Pay
+            My pay
           </Link>
         )}
         <Link

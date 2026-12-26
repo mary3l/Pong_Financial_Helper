@@ -285,7 +285,7 @@ function PaymentRow({
         {formatPeso(item.amount!)}
       </span>
       {incoming ? null : earliest === today ? (
-        <LogButton item={item} accounts={accounts} label="Pay" />
+        <LogButton item={item} accounts={accounts} />
       ) : (
         <span className="flex shrink-0 flex-col items-center gap-0.5">
           <span

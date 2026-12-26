@@ -324,7 +324,7 @@ export type UpcomingInput = {
  * Payments you expect on SPayLater, Atome or a bank's credit line: a bill
  * the provider's app already shows, or an installment that's already
  * running ("4 of 6"). Saved as a plan with no purchase behind it, so
- * they're in Coming up, the forecast and Safe to spend, and Pay bill moves
+ * they're in Coming up, the forecast and Safe to spend, and Pay moves
  * money to the credit line as usual. The interest or fee part is an expense.
  */
 export async function addUpcomingPayments(
