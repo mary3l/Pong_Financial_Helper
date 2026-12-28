@@ -3,6 +3,7 @@ import { Pong, type PongMood } from "@/components/pong";
 import { addDays, formatShortDay } from "@/lib/dates";
 import { formatPeso, roundCents } from "@/lib/money";
 import { PLAN_DAYS, type PlanToday } from "@/lib/payment-plan";
+import { shortfallTitle, type Shortfall } from "@/lib/shortfall";
 
 // Home's Safe to spend card (design canvas 2.1), with Pong in the corner
 // saying how it's going. The amount is what's left of today's share of this
@@ -11,7 +12,14 @@ import { PLAN_DAYS, type PlanToday } from "@/lib/payment-plan";
 // caps and the BNPL limit are in the details, so none of them looks like
 // money you have.
 
-export type PongLine = { mood: PongMood; message: string; link?: { href: string; label: string } };
+export type PongLine = {
+  mood: PongMood;
+  message: string;
+  link?: { href: string; label: string };
+  /** The news itself, over the message, with a button to act on it: you're short. */
+  title?: string;
+  button?: { href: string; label: string };
+};
 
 export function SafeToSpendCard({
   day,
@@ -92,20 +100,33 @@ export function SafeToSpendCard({
         />
       </div>
       {pong.message && (
-        <p className="relative mt-1 rounded-[18px_6px_18px_18px] bg-sea-deep/60 px-3.5 py-2.5 text-sm leading-snug text-sea-text">
-          {pong.message}
-          {pong.link && (
-            <>
-              {" "}
-              <Link
-                href={pong.link.href}
-                className="font-extrabold text-white underline underline-offset-4"
-              >
-                {pong.link.label}
-              </Link>
-            </>
+        <div className="relative mt-1 flex flex-col gap-2.5 rounded-[18px_6px_18px_18px] bg-sea-deep/60 px-3.5 py-2.5 text-sm leading-snug text-sea-text">
+          <p>
+            {pong.title && (
+              <strong className="block text-lg leading-snug text-white">{pong.title}</strong>
+            )}
+            {pong.message}
+            {pong.link && (
+              <>
+                {" "}
+                <Link
+                  href={pong.link.href}
+                  className="font-extrabold text-white underline underline-offset-4"
+                >
+                  {pong.link.label}
+                </Link>
+              </>
+            )}
+          </p>
+          {pong.button && (
+            <Link
+              href={pong.button.href}
+              className="mb-1 flex min-h-11 items-center justify-center rounded-xl bg-sun px-4 text-base font-extrabold text-ink"
+            >
+              {pong.button.label}
+            </Link>
           )}
-        </p>
+        </div>
       )}
       {full.length > 0 && (
         <p className="relative mt-1 rounded-2xl bg-sea-deep/60 px-3.5 py-2.5 text-sm leading-snug text-sea-text">
@@ -210,11 +231,16 @@ export function pongSays(
     hasPayday,
     student = false,
     nextAllowance = null,
+    shortfall = null,
+    today = "",
   }: {
     hasWallets: boolean;
     hasPayday: boolean;
     student?: boolean;
     nextAllowance?: string | null;
+    /** Bills ahead need more than you have now, and today's date to say when. */
+    shortfall?: Shortfall | null;
+    today?: string;
   },
 ): PongLine {
   if (!hasWallets) {
@@ -238,6 +264,20 @@ export function pongSays(
       mood: "listen",
       message: "When's payday? Tell me and I'll plan around it.",
       link: { href: "/settings/payday", label: "Set payday" },
+    };
+  }
+  if (shortfall) {
+    const { cause } = shortfall;
+    return {
+      mood: "worried",
+      title: shortfallTitle(shortfall, today),
+      message:
+        cause.dueOn < today
+          ? `${cause.name} is late. Let's fix it.`
+          : cause.dueOn === today
+            ? `${cause.name} is due today. Let's fix it.`
+            : `Let's fix it before ${cause.name} is due.`,
+      button: { href: "/shortfall", label: "Fix it" },
     };
   }
   if (plan.short) {

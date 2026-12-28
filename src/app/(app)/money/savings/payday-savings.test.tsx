@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { removePaydaySaving, savePaydaySaving } from "@/app/saving-actions";
+import { removePaydaySaving, savePaydaySaving, undoSkip } from "@/app/saving-actions";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
 import { formatPeso } from "@/lib/money";
@@ -11,6 +11,7 @@ import { PaydaySavings } from "./payday-savings";
 vi.mock("@/app/saving-actions", () => ({
   savePaydaySaving: vi.fn(async () => ({})),
   removePaydaySaving: vi.fn(async () => ({})),
+  undoSkip: vi.fn(async () => ({})),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -191,5 +192,21 @@ describe("PaydaySavings", () => {
       "/settings/payday",
     );
     expect(screen.queryByRole("button", { name: /Save every payday/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("a payday you skipped", () => {
+  it("shows under its saving, with Undo", async () => {
+    const user = renderIt({
+      savings: [{ id: "s1", toAccountId: "maribank", accountId: null, amount: 1000 }],
+      skips: [
+        { savingId: "s1", dueOn: "2026-12-15" },
+        { savingId: "gone", dueOn: "2026-12-30" },
+      ],
+    });
+    expect(screen.getByText("Skipped Dec 15")).toBeVisible();
+    expect(screen.queryByText("Skipped Dec 30")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo: save on Dec 15 again" }));
+    expect(undoSkip).toHaveBeenCalledWith("s1", "2026-12-15");
   });
 });

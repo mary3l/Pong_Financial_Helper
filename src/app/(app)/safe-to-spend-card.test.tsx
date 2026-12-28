@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { planToday, type PlanToday } from "@/lib/payment-plan";
+import type { ForecastItem } from "@/lib/forecast";
+import { planToday, WORKER_RULES, type PlanToday } from "@/lib/payment-plan";
+import { findShortfall } from "@/lib/shortfall";
 import { planRulesFor } from "@/lib/student";
 import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 
@@ -113,5 +115,46 @@ describe("pongSays", () => {
     expect(pongSays(day, { hasWallets: true, hasPayday: false }).link?.href).toBe(
       "/settings/payday",
     );
+  });
+});
+
+describe("when bills ahead need more than you have", () => {
+  const bill = (dueOn: string): ForecastItem => ({
+    key: "bill|m",
+    kind: "bill",
+    flow: "out",
+    id: "m",
+    name: "Meralco",
+    amount: 3000,
+    dueOn,
+    accountId: null,
+    category: "bills",
+    estimate: false,
+    transactionId: null,
+  });
+  const say = (dueOn: string) => {
+    const money = { items: [bill(dueOn)], today, rules: WORKER_RULES };
+    const short = planToday({ inWallets: 3000, cash: 0, ...money });
+    const shortfall = findShortfall({ start: 3000, ...money });
+    return {
+      short,
+      pong: pongSays(short, { hasWallets: true, hasPayday: true, shortfall, today }),
+    };
+  };
+
+  it("says how much and by when, with Fix it", () => {
+    const { short, pong } = say("2026-12-08");
+    render(<SafeToSpendCard day={short} pong={pong} limitLeft={0} setAside={0} today={today} />);
+    expect(screen.getByText("₱1,000 short by Dec 8")).toBeVisible();
+    expect(screen.getByText(/Let's fix it before Meralco is due/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Fix it" })).toHaveAttribute("href", "/shortfall");
+  });
+
+  it("says when the bill is late or due today", () => {
+    expect(say("2026-12-01").pong).toMatchObject({
+      title: "₱1,000 short today",
+      message: "Meralco is late. Let's fix it.",
+    });
+    expect(say(today).pong.message).toBe("Meralco is due today. Let's fix it.");
   });
 });

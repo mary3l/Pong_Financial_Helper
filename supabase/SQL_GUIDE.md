@@ -923,6 +923,35 @@ Then, in [Check access and connections](#check-access-and-connections):
 
 ---
 
+## Step 36 · Skip a payday saving
+
+File: `migrations/0036_saving_skips.sql`
+
+- `saving_skips`: a payday you left out of a payday saving, from Fix it (Home, when bills ahead
+  need more than you have). Only that payday is skipped; the others still save. Money › Savings
+  shows it with Undo.
+- `recurring_item_id`: the payday saving it skips. Removing that saving removes its skips.
+
+Until you run this, Fix it doesn't offer to skip a payday saving. Moving a planned purchase and
+asking for pautang work without it.
+
+**Check**
+
+```sql
+select to_regclass('public.saving_skips') is not null;
+```
+
+Expect `true`.
+
+Then, in [Check access and connections](#check-access-and-connections):
+
+- The CRUD check shows `saving_skips` with every column `true` and one policy.
+- The connections check lists `saving_skips_user_id_fkey` (`user_id → auth.users (id)`, on delete
+  `cascade`) and `saving_skips_recurring_item_id_user_id_fkey`:
+  `saving_skips (recurring_item_id, user_id) → recurring_items (id, user_id)`, on delete `cascade`.
+
+---
+
 ## Check access and connections
 
 Two read-only checks you can run any time. They only look; they change nothing.
@@ -1074,7 +1103,8 @@ select
           where table_name = 'recurring_items' and column_name = 'to_account_id') as step_32,
   to_regclass('public.push_reminders') is not null        as step_33,
   to_regclass('public.grocery_list_items') is not null    as step_34,
-  to_regclass('public.payroll_months') is not null        as step_35;
+  to_regclass('public.payroll_months') is not null        as step_35,
+  to_regclass('public.saving_skips') is not null          as step_36;
 ```
 
 The first `false` is the step to run next.

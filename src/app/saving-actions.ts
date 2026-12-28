@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { SIGNED_OUT_ERROR, signedInClient } from "@/lib/auth";
+import { isValidDate } from "@/lib/dates";
 import { MAX_AMOUNT, isSpendable, roundCents, type AccountType } from "@/lib/money";
 import { isSavingsWallet } from "@/lib/wallet-interest";
 
@@ -107,6 +108,49 @@ export async function removePaydaySaving(id: string): Promise<SavingResult> {
     .eq("kind", "saving")
     .select("id");
   if (error || !data.length) return { error: "Couldn't remove that. Please try again." };
+  refresh();
+  return {};
+}
+
+const NO_SKIPS = { error: "To skip a payday, run step 36 in supabase/SQL_GUIDE.md first." };
+/** The table isn't there before 0036. */
+const missingSkips = (error: { code?: string } | null) =>
+  error?.code === "42P01" || error?.code === "PGRST205";
+
+/** Leaves out one payday of a payday saving (migration 0036). The others still save. */
+export async function skipSaving(id: string, dueOn: string): Promise<SavingResult> {
+  if (!UUID.test(id) || !isValidDate(dueOn)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+  const { data: saving } = await supabase
+    .from("recurring_items")
+    .select("id")
+    .eq("id", id)
+    .eq("kind", "saving")
+    .maybeSingle();
+  if (!saving) return { error: "That payday saving is gone. Refresh and try again." };
+  const { error } = await supabase
+    .from("saving_skips")
+    .insert({ recurring_item_id: id, due_on: dueOn });
+  if (missingSkips(error)) return NO_SKIPS;
+  // 23505: skipped already, on another phone say.
+  if (error && error.code !== "23505") return FAILED;
+  refresh();
+  return {};
+}
+
+/** Saves on that payday again. */
+export async function undoSkip(id: string, dueOn: string): Promise<SavingResult> {
+  if (!UUID.test(id) || !isValidDate(dueOn)) return FAILED;
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+  const { error } = await supabase
+    .from("saving_skips")
+    .delete()
+    .eq("recurring_item_id", id)
+    .eq("due_on", dueOn);
+  if (missingSkips(error)) return NO_SKIPS;
+  if (error) return FAILED;
   refresh();
   return {};
 }

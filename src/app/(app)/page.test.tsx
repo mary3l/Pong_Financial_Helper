@@ -76,6 +76,7 @@ async function open(items: ForecastItem[]) {
     nextAllowance: null,
     allowanceReminder: null,
     rules: WORKER_RULES,
+    savingSkips: [],
   } as PlanInputs);
   await act(async () => {
     render(<HomePage />);

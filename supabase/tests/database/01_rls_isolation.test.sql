@@ -22,12 +22,16 @@ insert into tests.tables (name) values
   ('payroll_overtime'), ('payroll_pay_changes'), ('payroll_cutoff_changes'),
   ('user_categories'), ('spending_goals'), ('wishlist_items'),
   ('push_subscriptions'), ('notify_settings'), ('push_reminders'),
-  ('grocery_list_items'), ('payroll_months');
+  ('grocery_list_items'), ('payroll_months'), ('saving_skips');
 grant select on tests.tables to anon, authenticated;
 
 -- Each user's wallet id, for the "guessed id" test (the test knows it; RLS doesn't help).
 create table tests.wallets (owner uuid primary key, wallet uuid not null);
 grant select on tests.wallets to authenticated;
+
+-- …and each user's recurring item id, for the same test on skips.
+create table tests.recurring (owner uuid primary key, item uuid not null);
+grant select on tests.recurring to authenticated;
 
 create function tests.as_user(uid uuid) returns void language plpgsql as $$
 begin
@@ -124,13 +128,16 @@ begin
     values (uid, today + 1, 'bill', 'bill|x|tomorrow', 'Rent due tomorrow', '₱8,000', '/plan/payments');
   insert into public.grocery_list_items (user_id, name, qty, product_id)
     values (uid, 'Milk', 2, product);
+  insert into public.saving_skips (user_id, recurring_item_id, due_on)
+    values (uid, bill, today + 3);
+  insert into tests.recurring (owner, item) values (uid, bill);
 end $$;
 
 select tests.seed('11111111-1111-1111-1111-111111111111', 'key-of-a');
 select tests.seed('22222222-2222-2222-2222-222222222222', 'key-of-b');
 
--- 6 checks per table (5 as user A, 1 signed out) + 5 more.
-select plan(27 * 6 + 5);
+-- 6 checks per table (5 as user A, 1 signed out) + 6 more.
+select plan(28 * 6 + 6);
 
 -- As user A ---------------------------------------------------------------------
 
@@ -185,6 +192,14 @@ select throws_ok(
          (select wallet from tests.wallets where owner = '22222222-2222-2222-2222-222222222222')),
   '23503', null,
   'planned_expenses: user A can''t set money aside into user B''s wallet'
+);
+
+select throws_ok(
+  format($$ insert into public.saving_skips (recurring_item_id, due_on)
+            values (%L, current_date + 9) $$,
+         (select item from tests.recurring where owner = '22222222-2222-2222-2222-222222222222')),
+  '23503', null,
+  'saving_skips: user A can''t skip user B''s payday saving'
 );
 
 select is(
