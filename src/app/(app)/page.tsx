@@ -66,6 +66,7 @@ import { PLAN_DAYS, planToday, weekStartOf } from "@/lib/payment-plan";
 import { isContribution } from "@/lib/payroll";
 import { dueDate, isOverdue } from "@/lib/people";
 import { savePushReminders } from "@/lib/push-snapshot";
+import { findShortfall } from "@/lib/shortfall";
 import { saveWidgetSnapshot } from "@/lib/widget-snapshot";
 import { SafeToSpendCard, pongSays } from "./safe-to-spend-card";
 
@@ -313,6 +314,15 @@ async function SafeToSpend() {
     hasPayday: Boolean(payday),
     student,
     nextAllowance,
+    // From what's in your wallets now, with today's spending already out.
+    shortfall: findShortfall({
+      start: plan.inWallets,
+      // A card's bill by its name, not one purchase on it.
+      items: asLineBills(plan.items, accounts),
+      today,
+      rules: plan.rules,
+    }),
+    today,
   });
   return (
     <SafeToSpendCard

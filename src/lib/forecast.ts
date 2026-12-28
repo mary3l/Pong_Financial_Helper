@@ -49,7 +49,7 @@ export type ForecastItem = {
   billIds?: string[];
   /** A set-aside for a wishlist plan: the savings wallet it goes into. Marking it done is a transfer. */
   setAsideTo?: string | null;
-  /** Contributions the payroll calculator manages (SSS, PhilHealth, Pag-IBIG). You pay them yourself. */
+  /** The payroll calculator manages it: contributions you pay yourself (SSS, PhilHealth, Pag-IBIG) and income tax. */
   fromPayroll?: boolean;
   /** Payday: pay before what your office takes or adds, and each one. `amount` is what lands. */
   pay?: PayBreakdown;
@@ -101,6 +101,8 @@ export type ScheduleInputs = {
     toAccountId?: string | null;
   })[];
   billPayments: { recurringItemId: string; dueOn: string; transactionId: string }[];
+  /** Paydays a payday saving is skipped on (0036): nothing is owed then. */
+  savingSkips?: { recurringItemId: string; dueOn: string }[];
   planned: {
     id: string;
     type: "expense" | "income" | "set_aside";
@@ -112,6 +114,8 @@ export type ScheduleInputs = {
     transactionId: string | null;
     /** A set-aside: the savings wallet it goes into. */
     toAccountId?: string | null;
+    /** Set when the payroll calculator manages it (income tax). */
+    payrollKey?: string | null;
   }[];
   /**
    * Payroll calculator: each payday's own amount by date, replacing the
@@ -171,20 +175,28 @@ export const LATE_BILL_DAYS = 31;
  * from before `from` never are: money you haven't received doesn't count.
  */
 export function scheduledItems(
-  { recurring, billPayments, planned, installments = [], paydayAmounts = {} }: ScheduleInputs,
+  {
+    recurring,
+    billPayments,
+    planned,
+    installments = [],
+    paydayAmounts = {},
+    savingSkips = [],
+  }: ScheduleInputs,
   from: string,
   until: string,
 ): ForecastItem[] {
   const logged = new Map(
     billPayments.map((p) => [`${p.recurringItemId}|${p.dueOn}`, p.transactionId]),
   );
+  const skipped = new Set(savingSkips.map((s) => `${s.recurringItemId}|${s.dueOn}`));
   const items: ForecastItem[] = [];
   const payday = recurring.find((r) => r.kind === "payday");
 
   for (const r of recurring) {
     const end = r.endsOn && r.endsOn < until ? addDays(r.endsOn, 1) : until;
     if (r.kind === "saving") {
-      if (payday) items.push(...savingItems(r, payday, logged, from, end));
+      if (payday) items.push(...savingItems(r, payday, logged, skipped, from, end));
       continue;
     }
     if (r.kind === "bill" && r.startsOn) {
@@ -269,6 +281,7 @@ export function scheduledItems(
       transactionId: p.transactionId,
       // Money out of your spending all the same: it's set aside, not spent.
       ...(p.type === "set_aside" ? { setAsideTo: p.toAccountId ?? null } : {}),
+      ...(p.payrollKey ? { fromPayroll: true } : {}),
     });
   }
 
@@ -302,12 +315,14 @@ export function scheduledItems(
  * A payday saving (pay yourself first): money out on every one of your
  * paydays, whatever they are now, into its savings wallet. It counts as a
  * bill does (held back from Safe to spend, late until it's set aside) but
- * Set aside logs a transfer. Never before the day it was added.
+ * Set aside logs a transfer. Never before the day it was added, nor on a
+ * payday you skipped.
  */
 function savingItems(
   r: ScheduleInputs["recurring"][number],
   payday: Schedule,
   logged: Map<string, string>,
+  skipped: Set<string>,
   from: string,
   end: string,
 ): ForecastItem[] {
@@ -318,7 +333,7 @@ function savingItems(
       (d) => !logged.has(`${r.id}|${d}`),
     ),
     ...occurrences(payday, r.startsOn && r.startsOn > from ? r.startsOn : from, end),
-  ];
+  ].filter((d) => logged.has(`${r.id}|${d}`) || !skipped.has(`${r.id}|${d}`));
   return dates.map((date) => ({
     key: `saving|${r.id}|${date}`,
     kind: "bill",

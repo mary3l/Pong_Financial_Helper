@@ -107,6 +107,12 @@ async function Savings() {
                 accountId: r.accountId,
                 amount: r.amount!,
               }))}
+            // One payday left out from Fix it (0036), to undo here.
+            skips={
+              plan.savingSkips === "missing"
+                ? []
+                : plan.savingSkips.map((s) => ({ savingId: s.recurringItemId, dueOn: s.dueOn }))
+            }
             into={into}
             start={plan.inWallets}
             items={plan.items}

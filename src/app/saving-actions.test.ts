@@ -3,7 +3,7 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { SIGNED_OUT_ERROR } from "@/lib/auth";
 import { fail, fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
-import { removePaydaySaving, savePaydaySaving } from "./saving-actions";
+import { removePaydaySaving, savePaydaySaving, skipSaving, undoSkip } from "./saving-actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -135,5 +135,47 @@ describe("removePaydaySaving", () => {
       error: "Couldn't remove that. Please try again.",
     });
     expect(db.table("recurring_items")).toEqual([{ id: GCASH, kind: "payday" }]);
+  });
+});
+
+describe("skipSaving and undoSkip", () => {
+  const recurring_items = [payday, { id: SAVING, kind: "saving" }, { id: GCASH, kind: "bill" }];
+  const skips = () => db.table("saving_skips");
+
+  it("skips one payday, and undoes only that one", async () => {
+    useDb({ recurring_items });
+    expect(await skipSaving(SAVING, "2026-12-30")).toEqual({});
+    expect(await skipSaving(SAVING, "2027-01-15")).toEqual({});
+    expect(skips()).toEqual([
+      expect.objectContaining({ recurring_item_id: SAVING, due_on: "2026-12-30" }),
+      expect.objectContaining({ recurring_item_id: SAVING, due_on: "2027-01-15" }),
+    ]);
+    expect(await undoSkip(SAVING, "2026-12-30")).toEqual({});
+    expect(skips().map((s) => s.due_on)).toEqual(["2027-01-15"]);
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it("only a payday saving, on a real date, signed in", async () => {
+    useDb({ recurring_items });
+    expect(await skipSaving(GCASH, "2026-12-30")).toEqual({
+      error: "That payday saving is gone. Refresh and try again.",
+    });
+    expect((await skipSaving(SAVING, "payday")).error).toBeTruthy();
+    expect((await undoSkip("x", "2026-12-30")).error).toBeTruthy();
+    expect(skips()).toEqual([]);
+    useDb({ recurring_items }, { user: null });
+    expect(await skipSaving(SAVING, "2026-12-30")).toEqual({ error: SIGNED_OUT_ERROR });
+    expect(await undoSkip(SAVING, "2026-12-30")).toEqual({ error: SIGNED_OUT_ERROR });
+  });
+
+  it("is fine when it's skipped already, and asks for step 36 before the migration", async () => {
+    const step = { error: "To skip a payday, run step 36 in supabase/SQL_GUIDE.md first." };
+    useDb({ recurring_items });
+    db.respond((q) => (q.table === "saving_skips" ? fail("23505", "duplicate") : undefined));
+    expect(await skipSaving(SAVING, "2026-12-30")).toEqual({});
+    useDb({ recurring_items });
+    db.respond((q) => (q.table === "saving_skips" ? fail("PGRST205", "no table") : undefined));
+    expect(await skipSaving(SAVING, "2026-12-30")).toEqual(step);
+    expect(await undoSkip(SAVING, "2026-12-30")).toEqual(step);
   });
 });

@@ -130,7 +130,7 @@ export function buildPaymentPlan({
 }
 
 /** What each day's items do to your wallets, day 0 being today. */
-function dailyChanges(items: ForecastItem[], today: string, days: number): number[] {
+export function dailyChanges(items: ForecastItem[], today: string, days: number): number[] {
   const change = new Array<number>(days).fill(0);
   for (const item of items) {
     const effect = itemEffect(item);

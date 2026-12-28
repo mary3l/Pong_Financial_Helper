@@ -454,6 +454,22 @@ export async function getBillPayments(from: string): Promise<BillPayment[]> {
   }));
 }
 
+/** A payday one of your payday savings is skipped on (migration 0036). */
+export type SavingSkip = { recurringItemId: string; dueOn: string };
+
+/** Skipped payday savings on or after `from`. "missing" until migration 0036 is run. */
+export async function getSavingSkips(from: string): Promise<SavingSkip[] | "missing"> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("saving_skips")
+    .select("recurring_item_id, due_on")
+    .gte("due_on", from)
+    .order("due_on");
+  if (error?.code === "42P01" || error?.code === "PGRST205") return "missing";
+  if (error) throw dbError(error);
+  return data.map((s) => ({ recurringItemId: s.recurring_item_id, dueOn: s.due_on }));
+}
+
 /**
  * Which of these transactions paid a bill, a planned item or an installment.
  * Those were already counted in Safe to spend as "due before payday", so
@@ -1336,6 +1352,8 @@ export type PlanInputs = {
   allowanceReminder: string | null;
   /** How the payment plan is worked out: pass to planToday and affordVerdict. */
   rules: PlanRules;
+  /** Payday savings skipped lately or ahead; "missing" until migration 0036 is run. */
+  savingSkips: SavingSkip[] | "missing";
 };
 
 /**
@@ -1424,15 +1442,18 @@ export async function getBnplCap(
 
 /** Everything the forecast, Safe to spend and Due soon work from. */
 export async function getPlanInputs(today: string, days: number): Promise<PlanInputs> {
-  const [accounts, allRecurring, billPayments, planned, plans, people, mode] = await Promise.all([
-    getAccounts(),
-    getRecurringItems(),
-    getBillPayments(addDays(today, -LATE_BILL_DAYS)),
-    getPlannedExpenses(today),
-    getInstallmentPlans(),
-    getPeople(),
-    getStudentMode(),
-  ]);
+  const [accounts, allRecurring, billPayments, planned, plans, people, mode, skips] =
+    await Promise.all([
+      getAccounts(),
+      getRecurringItems(),
+      getBillPayments(addDays(today, -LATE_BILL_DAYS)),
+      getPlannedExpenses(today),
+      getInstallmentPlans(),
+      getPeople(),
+      getStudentMode(),
+      getSavingSkips(addDays(today, -LATE_BILL_DAYS)),
+    ]);
+  const savingSkips = skips === "missing" ? [] : skips;
   // Student mode: no payday, so no payday savings either. Both stay saved, hidden.
   const recurring = activeSavings(allRecurring, accounts).filter(
     (r) => !mode.student || (r.kind !== "payday" && r.kind !== "saving"),
@@ -1447,7 +1468,7 @@ export async function getPlanInputs(today: string, days: number): Promise<PlanIn
   const items = sortItems([
     ...onCardBills(
       scheduledItems(
-        { recurring, billPayments, planned, installments, paydayAmounts },
+        { recurring, billPayments, planned, installments, paydayAmounts, savingSkips },
         today,
         until,
       ),
@@ -1469,6 +1490,7 @@ export async function getPlanInputs(today: string, days: number): Promise<PlanIn
     nextAllowance: upcomingAllowance(mode, today),
     allowanceReminder: upcomingAllowance(mode, addDays(today, -1)),
     rules: planRulesFor(mode, today),
+    savingSkips: skips,
   };
 }
 
@@ -1600,18 +1622,24 @@ async function withPaidDates(items: ForecastItem[]): Promise<ForecastItem[]> {
 
 /** Plan › Scheduled: every recurring and planned item, and what's coming. */
 export async function getScheduled(today: string) {
-  const [accounts, allRecurring, billPayments, planned, plans] = await Promise.all([
+  const [accounts, allRecurring, billPayments, planned, plans, skips] = await Promise.all([
     getAccounts(),
     getRecurringItems(),
     getBillPayments(addDays(today, -LATE_BILL_DAYS)),
     getPlannedExpenses(today),
     getInstallmentPlans(),
+    getSavingSkips(addDays(today, -LATE_BILL_DAYS)),
   ]);
+  const savingSkips = skips === "missing" ? [] : skips;
   const recurring = activeSavings(allRecurring, accounts);
   // 45 days covers the next occurrence of every schedule.
   const until = addDays(today, 45);
   const paydayAmounts = await payrollAmounts(recurring, today, until, salaryLoansOf(plans));
-  const items = scheduledItems({ recurring, billPayments, planned, paydayAmounts }, today, until);
+  const items = scheduledItems(
+    { recurring, billPayments, planned, paydayAmounts, savingSkips },
+    today,
+    until,
+  );
   return { accounts, recurring, planned, items, payroll: paydayAmounts !== undefined };
 }
 

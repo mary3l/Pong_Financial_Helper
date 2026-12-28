@@ -294,6 +294,29 @@ export async function logPlanned(id: string, walletId?: string): Promise<PlanRes
   return {};
 }
 
+/**
+ * Moves a planned purchase you haven't paid to another day (Fix it, when bills
+ * ahead need more than you have). Undo moves it back, even to a day gone by.
+ */
+export async function movePlanned(id: string, dueOn: string): Promise<PlanResult> {
+  if (typeof id !== "string" || !id) return { error: "Couldn't find that planned item." };
+  if (!isValidDate(dueOn)) return { error: "Pick a date." };
+  const supabase = await signedInClient();
+  if (!supabase) return { error: SIGNED_OUT_ERROR };
+  const { data, error } = await supabase
+    .from("planned_expenses")
+    .update({ due_on: dueOn })
+    .eq("id", id)
+    .eq("type", "expense")
+    .is("transaction_id", null)
+    .select("id");
+  if (error) return FAILED;
+  if (!data.length) return { error: "That's already paid or removed. Refresh and try again." };
+
+  refresh();
+  return {};
+}
+
 export type PlannedInput = {
   name: string;
   amount: number;

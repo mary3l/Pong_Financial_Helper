@@ -7,6 +7,7 @@ import {
   addPlannedExpense,
   logPlanned,
   logRecurring,
+  movePlanned,
   removeBudget,
   saveBudget,
   applySuggestedBudgets,
@@ -533,5 +534,39 @@ describe("a payday with a salary loan", () => {
     // The payday, and the loan's transfer and fee: deleting those un-pays the
     // payment (on delete set null, migration 0005; the fake has no foreign keys).
     expect(db.table("transactions")).toEqual([]);
+  });
+});
+
+describe("movePlanned", () => {
+  const row = { type: "expense", due_on: "2026-11-25", transaction_id: null };
+  const planned_expenses = [
+    { ...row, id: "shoes" },
+    { ...row, id: "paid", transaction_id: "t1" },
+    { ...row, id: "trip", type: "set_aside" },
+  ];
+  const dates = () => db.table("planned_expenses").map((r) => r.due_on);
+
+  it("moves a purchase you haven't paid, and back to a day gone by", async () => {
+    useDb({ planned_expenses });
+    expect(await movePlanned("shoes", "2026-11-30")).toEqual({});
+    expect(dates()).toEqual(["2026-11-30", "2026-11-25", "2026-11-25"]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(await movePlanned("shoes", "2026-11-10")).toEqual({});
+    expect(dates()[0]).toBe("2026-11-10");
+  });
+
+  it("leaves paid ones, set-asides and ones that are gone", async () => {
+    useDb({ planned_expenses });
+    const error = "That's already paid or removed. Refresh and try again.";
+    for (const id of ["paid", "trip", "nope"])
+      expect(await movePlanned(id, "2026-11-30")).toEqual({ error });
+    expect(dates()).toEqual(["2026-11-25", "2026-11-25", "2026-11-25"]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("needs a real date and a signed-in user", async () => {
+    expect(await movePlanned("shoes", "soon")).toEqual({ error: "Pick a date." });
+    useDb({ planned_expenses }, { user: null });
+    expect(await movePlanned("shoes", "2026-11-30")).toEqual({ error: SIGNED_OUT_ERROR });
   });
 });

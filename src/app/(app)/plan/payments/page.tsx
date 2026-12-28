@@ -24,6 +24,7 @@ import {
   PLAN_DAYS,
   type PaymentPlan,
 } from "@/lib/payment-plan";
+import { findShortfall, shortfallTitle } from "@/lib/shortfall";
 import { aheadCandidates } from "@/lib/pay-ahead";
 import { PERIOD_DAYS, paymentsByPeriod } from "@/lib/pay-periods";
 import { ShareOfPay } from "../payment-sections";
@@ -128,6 +129,7 @@ async function Payments({ searchParams }: Search) {
     );
   }
   const next = nextSegment(plan);
+  const shortfall = findShortfall({ start: inWallets, items, today, rules });
   // Paid and received items are done: they're off the list (undo is on the wallet's page).
   const shown = [...items, ...held].filter((i) => !i.transactionId && i.dueOn < end);
   const dateOf = (i: ForecastItem) => (i.dueOn < today ? today : i.dueOn);
@@ -155,11 +157,21 @@ async function Payments({ searchParams }: Search) {
           )}
         </div>
         <p className="text-footnote text-sea-text">
-          {plan.short
-            ? "Short · bills ahead need more than you have"
-            : `Lowest ${formatPeso(plan.lowest.balance)} · ${formatShortDay(plan.lowest.date, today)}`}
+          {shortfall
+            ? shortfallTitle(shortfall, today)
+            : plan.short
+              ? "Short · bills ahead need more than you have"
+              : `Lowest ${formatPeso(plan.lowest.balance)} · ${formatShortDay(plan.lowest.date, today)}`}
           {lines.length > 0 && ` · BNPL ${formatPeso(capPerDay)} a day each`}
         </p>
+        {shortfall && (
+          <Link
+            href="/shortfall"
+            className="flex min-h-11 items-center justify-center rounded-xl bg-sun px-4 font-extrabold text-ink"
+          >
+            Fix it
+          </Link>
+        )}
       </section>
 
       {gapAfter(null) && <Breathe days={gapAfter(null)!.days} />}

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { removePaydaySaving, savePaydaySaving } from "@/app/saving-actions";
+import { removePaydaySaving, savePaydaySaving, undoSkip } from "@/app/saving-actions";
 import { FIELD_CLASS } from "@/components/choice-chip";
 import { ConfirmButton } from "@/components/confirm-sheet";
 import { FormDialog } from "@/components/form-dialog";
+import { showToast } from "@/components/toast";
 import type { Account } from "@/lib/data";
 import type { ForecastItem } from "@/lib/forecast";
 import { formatShortDay } from "@/lib/dates";
@@ -45,6 +46,7 @@ type Guide = {
 
 export function PaydaySavings({
   savings,
+  skips = [],
   into,
   from,
   perYear,
@@ -58,6 +60,8 @@ export function PaydaySavings({
   goals = {},
 }: Partial<Guide> & {
   savings: PaydaySaving[];
+  /** Paydays one of them is skipped on, lately or ahead. */
+  skips?: { savingId: string; dueOn: string }[];
   /** Your peso savings wallets, to save into. */
   into: Account[];
   /** Your peso spending wallets, to save from. */
@@ -81,7 +85,7 @@ export function PaydaySavings({
         Every payday
       </h3>
       {savings.map((s) => (
-        <div key={s.id} className="flex items-center gap-3">
+        <div key={s.id} className="flex flex-wrap items-center gap-x-3">
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-bold">
               {formatPeso(s.amount)} → {name(s.toAccountId) ?? "a savings wallet"}
@@ -98,6 +102,11 @@ export function PaydaySavings({
           >
             Edit
           </button>
+          {skips
+            .filter((k) => k.savingId === s.id)
+            .map((k) => (
+              <SkippedDay key={k.dueOn} {...k} day={formatShortDay(k.dueOn, today)} />
+            ))}
         </div>
       ))}
       {perYear === null ? (
@@ -130,6 +139,30 @@ export function PaydaySavings({
         />
       )}
     </section>
+  );
+}
+
+/** A payday you skipped from Fix it: undo it and it's owed again. */
+function SkippedDay({ savingId, dueOn, day }: { savingId: string; dueOn: string; day: string }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <span className="flex w-full items-center justify-between gap-3 text-footnote text-muted">
+      Skipped {day}
+      <button
+        type="button"
+        disabled={pending}
+        aria-label={`Undo: save on ${day} again`}
+        onClick={() =>
+          startTransition(async () => {
+            const { error } = await undoSkip(savingId, dueOn);
+            showToast(error ?? `Saving on ${day} again`);
+          })
+        }
+        className="h-11 rounded-full px-3 text-sm font-extrabold text-sea-dark hover:bg-mint disabled:opacity-60"
+      >
+        Undo
+      </button>
+    </span>
   );
 }
 
